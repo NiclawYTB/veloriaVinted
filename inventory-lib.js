@@ -10,7 +10,7 @@
   function estimateDelta(price, cost) {
     const salePrice = Number(price);
     const purchaseCost = normalizeCost(cost);
-    if (!Number.isFinite(salePrice) || purchaseCost == null) return null;
+    if (price == null || price === '' || !Number.isFinite(salePrice) || purchaseCost == null) return null;
     return Math.round((salePrice - purchaseCost + Number.EPSILON) * 100) / 100;
   }
 
@@ -24,7 +24,7 @@
       if (cost == null) continue;
       trackedCost += cost;
       trackedCount++;
-      if (item.status === 'online' && Number.isFinite(Number(item.price))) {
+      if (item.status === 'online' && item.price != null && item.price !== '' && Number.isFinite(Number(item.price))) {
         onlineEstimatedDelta += Number(item.price) - cost;
         onlineTrackedCount++;
       }
@@ -37,10 +37,10 @@
     };
   }
 
-  function csvCell(value) {
+  function csvCell(value, numeric = false) {
     let text = String(value == null ? '' : value);
     // Neutralise les formules lors d'une ouverture dans un tableur.
-    if (/^[\\s]*[=+@\\-]/.test(text)) text = "'" + text;
+    if (!numeric && /^\\s*[=+@-]/.test(text)) text = "'" + text;
     return '"' + text.replace(/"/g, '""') + '"';
   }
 
@@ -61,7 +61,9 @@
         csvMoney(delta), item.views, item.favourites, item.url,
       ]);
     }
-    return '\uFEFF' + rows.map((row) => row.map(csvCell).join(';')).join('\r\n');
+    return '\uFEFF' + rows.map((row, rowIndex) => row.map((value, columnIndex) =>
+      csvCell(value, rowIndex > 0 && [3, 4, 5, 6, 7].includes(columnIndex))
+    ).join(';')).join('\r\n');
   }
 
   const api = { normalizeCost, estimateDelta, summarize, toCsv };
