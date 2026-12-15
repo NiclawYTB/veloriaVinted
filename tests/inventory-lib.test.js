@@ -1,0 +1,46 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const V = require('../inventory-lib.js');
+
+test('normalizeCost accepte les décimales françaises et arrondit aux centimes', () => {
+  assert.equal(V.normalizeCost('12,345'), 12.35);
+  assert.equal(V.normalizeCost(' 8.5 '), 8.5);
+  assert.equal(V.normalizeCost(''), null);
+  assert.equal(V.normalizeCost(null), null);
+});
+
+test('normalizeCost refuse les montants négatifs et non numériques', () => {
+  assert.equal(V.normalizeCost('-2'), null);
+  assert.equal(V.normalizeCost('abc'), null);
+});
+
+test('estimateDelta calcule un écart uniquement avec deux montants valides', () => {
+  assert.equal(V.estimateDelta(25, 12.5), 12.5);
+  assert.equal(V.estimateDelta(10, 12), -2);
+  assert.equal(V.estimateDelta(10, ''), null);
+});
+
+test('summarize distingue le coût suivi de l’écart estimé des annonces en ligne', () => {
+  const items = [
+    { id: 'a', status: 'online', price: 25 },
+    { id: 'b', status: 'online', price: 10 },
+    { id: 'c', status: 'sold', price: 30 },
+  ];
+  assert.deepEqual(V.summarize(items, { a: 12, b: 4, c: 15 }), {
+    trackedCost: 31,
+    trackedCount: 3,
+    onlineEstimatedDelta: 19,
+    onlineTrackedCount: 2,
+  });
+});
+
+test('toCsv exporte les coûts et neutralise les formules de tableur', () => {
+  const csv = V.toCsv([
+    { id: '1', title: '=HYPERLINK("x")', status: 'online', price: 20, views: 3, favourites: 2, url: 'https://vinted.fr/items/1' },
+  ], { '1': 8.5 });
+  assert.match(csv, /^\uFEFF/);
+  assert.match(csv, /'=HYPERLINK/);
+  assert.match(csv, /20,00/);
+  assert.match(csv, /8,50/);
+  assert.match(csv, /11,50/);
+});
