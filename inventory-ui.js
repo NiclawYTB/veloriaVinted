@@ -13,17 +13,6 @@
     decorate();
   }
 
-  function currentItems() {
-    return new Map(((self.VPPanelData && self.VPPanelData.items) || []).map((item) => [String(item.id), item]));
-  }
-
-  function itemMap() {
-    return chrome.storage.local.get('vp_cache').then((stored) => {
-      const items = stored.vp_cache && Array.isArray(stored.vp_cache.items) ? stored.vp_cache.items : [];
-      return new Map(items.map((item) => [String(item.id), item]));
-    });
-  }
-
   function addFinancialStats() {
     const root = $('#stats');
     if (!root || $('.inventory-stats', root)) return;
