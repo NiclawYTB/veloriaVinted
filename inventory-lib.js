@@ -66,7 +66,39 @@
     ).join(';')).join('\r\n');
   }
 
-  const api = { normalizeCost, estimateDelta, summarize, toCsv };
+  function createBackup(costs, exportedAt = new Date().toISOString()) {
+    const cleanCosts = {};
+    for (const [id, raw] of Object.entries(costs || {})) {
+      if (!/^[A-Za-z0-9_-]{1,128}$/.test(id)) continue;
+      const value = normalizeCost(raw);
+      if (value != null) cleanCosts[id] = value;
+    }
+    return JSON.stringify({ app: 'veloria-vinted', schemaVersion: 1, exportedAt, costs: cleanCosts }, null, 2);
+  }
+
+  function parseBackup(text) {
+    if (typeof text !== 'string' || text.length > 1024 * 1024) {
+      throw new Error('Fichier invalide ou trop volumineux (1 Mo maximum).');
+    }
+    let payload;
+    try { payload = JSON.parse(text); }
+    catch { throw new Error('Le fichier ne contient pas un JSON valide.'); }
+    if (!payload || payload.app !== 'veloria-vinted' || payload.schemaVersion !== 1 ||
+        !payload.costs || typeof payload.costs !== 'object' || Array.isArray(payload.costs)) {
+      throw new Error('Ce fichier n’est pas une sauvegarde Veloria compatible.');
+    }
+    const cleanCosts = {};
+    let skipped = 0;
+    for (const [id, raw] of Object.entries(payload.costs)) {
+      if (!/^[A-Za-z0-9_-]{1,128}$/.test(id)) { skipped++; continue; }
+      const value = normalizeCost(raw);
+      if (value == null) { skipped++; continue; }
+      cleanCosts[id] = value;
+    }
+    return { costs: cleanCosts, imported: Object.keys(cleanCosts).length, skipped };
+  }
+
+  const api = { normalizeCost, estimateDelta, summarize, toCsv, createBackup, parseBackup };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.VPInventory = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

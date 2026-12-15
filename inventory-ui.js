@@ -109,6 +109,69 @@
     }
   });
 
+  function downloadText(content, type, filename) {
+    const blob = new Blob([content], { type });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function showBackupMessage(text, kind = 'info') {
+    const message = $('#msg');
+    if (!message) return;
+    message.hidden = false;
+    message.className = kind === 'error' ? 'msg' : 'msg info';
+    message.textContent = text;
+  }
+
+  $('#export-backup')?.addEventListener('click', () => {
+    const content = V.createBackup(costs);
+    const date = new Date().toISOString().slice(0, 10);
+    downloadText(content, 'application/json;charset=utf-8', 'veloria-sauvegarde-' + date + '.json');
+    showBackupMessage('Sauvegarde des prix d’achat téléchargée. Elle ne contient pas tes annonces ni tes identifiants Vinted.');
+  });
+
+  $('#import-backup')?.addEventListener('click', () => $('#backup-file')?.click());
+
+  $('#backup-file')?.addEventListener('change', async (event) => {
+    const file = event.target.files && event.target.files[0];
+    event.target.value = '';
+    if (!file) return;
+    if (file.size > 1024 * 1024) {
+      showBackupMessage('Fichier trop volumineux : limite de 1 Mo.', 'error');
+      return;
+    }
+    try {
+      const parsed = V.parseBackup(await file.text());
+      if (!parsed.imported) {
+        showBackupMessage('Aucun prix valide trouvé dans cette sauvegarde.', 'error');
+        return;
+      }
+      const accepted = window.confirm(
+        'Importer ' + parsed.imported + ' prix d’achat ? Les identifiants présents dans la sauvegarde remplaceront les valeurs locales correspondantes. Les autres seront conservés.'
+      );
+      if (!accepted) return;
+      costs = { ...costs, ...parsed.costs };
+      await chrome.storage.local.set({ [COSTS_KEY]: costs });
+      document.querySelectorAll('.inventory-cost-input').forEach((input) => {
+        const id = input.dataset.costId;
+        input.value = Object.prototype.hasOwnProperty.call(costs, id) ? costs[id] : '';
+        updateCard(id);
+      });
+      document.querySelectorAll('#stats .inventory-stats').forEach((node) => node.remove());
+      addFinancialStats();
+      showBackupMessage('Import terminé : ' + parsed.imported + ' prix importés' +
+        (parsed.skipped ? ', ' + parsed.skipped + ' entrée(s) ignorée(s).' : '.'));
+    } catch (error) {
+      showBackupMessage(error.message || 'Impossible de lire cette sauvegarde.', 'error');
+    }
+  });
+
   $('#export-csv')?.addEventListener('click', async () => {
     const stored = await chrome.storage.local.get('vp_cache');
     const items = stored.vp_cache && Array.isArray(stored.vp_cache.items) ? stored.vp_cache.items : [];

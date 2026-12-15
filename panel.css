@@ -20,6 +20,7 @@ button, input, select { font: inherit; }
 .btn { border: 1px solid var(--teal); background: #fff; color: var(--teal); padding: 7px 14px; border-radius: 6px; cursor: pointer; }
 .btn.primary { background: var(--teal); color: #fff; }
 .btn.primary:hover { background: var(--teal-d); }
+#backup-file { display: none; }
 .btn:disabled { opacity: .55; cursor: wait; }
 
 .msg { margin: 12px 24px 0; padding: 10px 14px; border-radius: 6px; background: #fdecea; color: var(--red); }

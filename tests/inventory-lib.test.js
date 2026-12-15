@@ -44,3 +44,27 @@ test('toCsv exporte les coûts et neutralise les formules de tableur', () => {
   assert.match(csv, /8,50/);
   assert.match(csv, /11,50/);
 });
+
+
+test('createBackup exporte uniquement les coûts valides dans un format versionné', () => {
+  const backup = JSON.parse(V.createBackup({ '123': '12,50', bad: '-1' }, '2026-12-16T00:00:00.000Z'));
+  assert.equal(backup.app, 'veloria-vinted');
+  assert.equal(backup.schemaVersion, 1);
+  assert.deepEqual(backup.costs, { '123': 12.5 });
+  assert.equal(backup.exportedAt, '2026-12-16T00:00:00.000Z');
+});
+
+test('parseBackup valide le format et ignore les entrées invalides', () => {
+  const result = V.parseBackup(JSON.stringify({
+    app: 'veloria-vinted',
+    schemaVersion: 1,
+    costs: { '123': 8.5, 'bad id': 4, '456': -2 },
+  }));
+  assert.deepEqual(result, { costs: { '123': 8.5 }, imported: 1, skipped: 2 });
+});
+
+test('parseBackup refuse les fichiers étrangers, JSON invalides et trop volumineux', () => {
+  assert.throws(() => V.parseBackup('{'), /JSON valide/);
+  assert.throws(() => V.parseBackup(JSON.stringify({ app: 'other', schemaVersion: 1, costs: {} })), /compatible/);
+  assert.throws(() => V.parseBackup('x'.repeat(1024 * 1024 + 1)), /1 Mo maximum/);
+});
