@@ -17,7 +17,7 @@ marque, taille, état, plateforme, couleurs, colis, prix, description. **C'est t
 
 | Où | Quoi |
 |---|---|
-| **Icône de l'extension** | Ouvre le **panel « Mes annonces »** (v0.6.0) : toutes tes annonces Vinted (en ligne, brouillons, réservées, vendues), chiffres clés (valeur en ligne, vues, favoris), recherche, filtres, tri, grille ou liste, liens **Voir** et **Modifier / ↻**. La lecture se fait avec ta session, dans un onglet Vinted déjà ouvert ou, sinon, dans un onglet épinglé en arrière-plan. La dernière lecture est gardée : réouverture instantanée, relecture automatique après 30 min ou avec **Actualiser**. Tu peux aussi saisir le prix d'achat de chaque article (stocké localement), voir l'écart estimé avec le prix affiché et exporter l'inventaire en CSV, sauvegarder/restaurer les prix d'achat en JSON, gérer les SKU, les quantités et les emplacements de stock, puis exporter le stock en CSV. Leboncoin : prochaine étape. |
+| **Icône de l'extension** | Ouvre le **panel « Mes annonces »** (v0.9.0) : toutes tes annonces Vinted (en ligne, brouillons, réservées, vendues), chiffres clés (valeur en ligne, vues, favoris), recherche, filtres, tri, grille ou liste, liens **Voir** et **Modifier / ↻**. La lecture se fait avec ta session, dans un onglet Vinted déjà ouvert ou, sinon, dans un onglet épinglé en arrière-plan. La dernière lecture est gardée : réouverture instantanée, relecture automatique après 30 min ou avec **Actualiser**. Tu peux aussi saisir le prix d'achat de chaque article (stocké localement), voir l'écart estimé avec le prix affiché et exporter l'inventaire en CSV, sauvegarder/restaurer les prix d'achat en JSON, gérer les SKU, les quantités et les emplacements de stock, puis exporter le stock en CSV. Le prix d’achat suit l’annonce quand tu la republies. Leboncoin : prochaine étape. |
 | Page d'une de tes annonces, ou sa page « Modifier » | **↻ Republier** (en bas à droite) : l'onglet ouvre la page Modifier, crée le brouillon puis l'ouvre. |
 | Ton profil | **↻ Republier** (en bas à droite) → touche les annonces à republier → **Continuer** → formulaire → **Lancer**. Les brouillons et les annonces vendues ou réservées ne sont pas sélectionnables. |
 | Pendant un lot | Panneau de suivi sur ton profil (pastille sur les autres pages) : avancement, compte à rebours, **Pause / Reprendre / Arrêter**. Badge sur l'icône de l'extension, notification à la fin ou en cas de pause. |
@@ -86,7 +86,7 @@ En-têtes : `x-csrf-token` (celui écrit dans la page, identique à celui du sit
 ```bash
 npm test
 ```
-47 tests existants + 8 tests du module inventaire + 4 tests du stock :
+Tests unitaires :
 - `lib.js` : lecture de la page, lignes T et JSON, brouillon, nouveaux essais, calendrier, file d'attente ;
 - service worker avec un faux `chrome.*` : onglet de travail, prise en charge unique, délais, pause et reprise, redémarrage du navigateur, rechargement de l'extension, arrêt pendant une annonce, alarme en retard hors plage, redirection vers la connexion, échecs en série ;
 - `inventory-lib.js` : validation des coûts, calcul d'écart, agrégats, neutralisation des formules CSV et validation des sauvegardes JSON ; `stock-lib.js` : SKU, quantités, synthèse et export CSV.

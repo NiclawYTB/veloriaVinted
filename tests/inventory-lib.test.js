@@ -68,3 +68,8 @@ test('parseBackup refuse les fichiers étrangers, JSON invalides et trop volumin
   assert.throws(() => V.parseBackup(JSON.stringify({ app: 'other', schemaVersion: 1, costs: {} })), /compatible/);
   assert.throws(() => V.parseBackup('x'.repeat(1024 * 1024 + 1)), /1 Mo maximum/);
 });
+
+test('toCsv neutralise aussi les cellules qui commencent par une tabulation ou un retour chariot', () => {
+  const csv = V.toCsv([{ id: '1', title: '\t=1+1', status: 'online', price: 1, views: 0, favourites: 0, url: '' }], {});
+  assert.match(csv, /"'\t=1\+1"/);
+});

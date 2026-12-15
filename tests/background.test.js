@@ -96,6 +96,27 @@ test('lot : onglet de travail en arrière-plan, tâche prise en charge une seule
   assert.equal(other.job, null, 'un autre onglet ne reçoit jamais la tâche');
 });
 
+test('republication : le prix d’achat suit l’annonce sur le brouillon, sans écraser une valeur existante', async () => {
+  const b = browser();
+  b.state.local.vp_purchase_costs = { 1: 12.5, 2: 3, 92: 99 };
+  await sleep(20);
+  await startLot(b, {}, ['1']);
+  await finishCurrent(b);
+  assert.equal(b.state.local.vp_purchase_costs['91'], 12.5);
+  assert.equal(b.state.local.vp_purchase_costs['1'], 12.5, 'l’ancien est gardé');
+  const b2 = browser();
+  b2.state.local.vp_purchase_costs = { 2: 3, 92: 99 };
+  await sleep(20);
+  await startLot(b2, {}, ['2']);
+  await finishCurrent(b2);
+  assert.equal(b2.state.local.vp_purchase_costs['92'], 99);
+  const b3 = browser();
+  await sleep(20);
+  await startLot(b3, {}, ['3']);
+  await finishCurrent(b3);
+  assert.equal(b3.state.local.vp_purchase_costs, undefined, 'rien créé sans prix d’achat');
+});
+
 test('lot : un 2e lot est refusé tant que le premier tourne', async () => {
   const b = browser();
   await sleep(20);
