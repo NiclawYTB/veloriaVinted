@@ -27,7 +27,7 @@ test('toCsv exporte SKU, quantité et emplacement avec neutralisation CSV', () =
   const csv = S.toCsv([{ id: '1', title: '=FORMULA', status: 'online', price: 12.5 }], {
     '1': { sku: '+SKU', quantity: 2, location: 'Étagère A' },
   });
-  assert.match(csv, /^\\uFEFF/);
+  assert.match(csv, /^\uFEFF/);
   assert.match(csv, /'=FORMULA/);
   assert.match(csv, /'\+SKU/);
   assert.match(csv, /Étagère A/);

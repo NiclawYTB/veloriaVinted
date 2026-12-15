@@ -27,7 +27,7 @@
 
   function csvCell(value) {
     let text = String(value == null ? '' : value);
-    if (/^\\s*[=+@-]/.test(text)) text = "'" + text;
+    if (/^\s*[=+@-]/.test(text)) text = "'" + text;
     return '"' + text.replace(/"/g, '""') + '"';
   }
 
@@ -37,7 +37,7 @@
       const record = normalizeRecord(records && records[item.id], item.id) || { sku: 'VL-' + item.id, quantity: 0, location: '' };
       rows.push([item.id, record.sku, item.title, record.quantity, record.location, item.status, item.price == null ? '' : Number(item.price).toFixed(2).replace('.', ',')]);
     }
-    return '\\uFEFF' + rows.map((row) => row.map(csvCell).join(';')).join('\\r\\n');
+    return '\uFEFF' + rows.map((row) => row.map(csvCell).join(';')).join('\r\n');
   }
 
   const api = { normalizeQuantity, normalizeRecord, summarize, toCsv };
