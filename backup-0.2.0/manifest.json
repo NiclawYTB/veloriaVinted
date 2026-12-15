@@ -1,0 +1,51 @@
+{
+  "manifest_version": 3,
+  "name": "Vinted Relist",
+  "version": "0.2.0",
+  "description": "Republier ses annonces Vinted : photos légèrement retraitées, formulaire pré-rempli, garde-fous et suivi des vues.",
+  "permissions": ["storage", "unlimitedStorage", "tabs"],
+  "host_permissions": [
+    "https://www.vinted.fr/*",
+    "https://www.vinted.be/*",
+    "https://www.vinted.com/*",
+    "https://www.vinted.co.uk/*",
+    "https://www.vinted.it/*",
+    "https://www.vinted.es/*",
+    "https://www.vinted.de/*",
+    "https://www.vinted.nl/*",
+    "https://www.vinted.at/*",
+    "https://www.vinted.lu/*",
+    "https://www.vinted.pt/*",
+    "https://www.vinted.pl/*",
+    "https://www.vinted.cz/*",
+    "https://www.vinted.sk/*",
+    "https://www.vinted.lt/*",
+    "https://*.vinted.net/*"
+  ],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.vinted.fr/*", "https://www.vinted.be/*", "https://www.vinted.com/*",
+        "https://www.vinted.co.uk/*", "https://www.vinted.it/*", "https://www.vinted.es/*",
+        "https://www.vinted.de/*", "https://www.vinted.nl/*", "https://www.vinted.at/*",
+        "https://www.vinted.lu/*", "https://www.vinted.pt/*", "https://www.vinted.pl/*",
+        "https://www.vinted.cz/*", "https://www.vinted.sk/*", "https://www.vinted.lt/*"
+      ],
+      "js": ["inject.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://www.vinted.fr/*", "https://www.vinted.be/*", "https://www.vinted.com/*",
+        "https://www.vinted.co.uk/*", "https://www.vinted.it/*", "https://www.vinted.es/*",
+        "https://www.vinted.de/*", "https://www.vinted.nl/*", "https://www.vinted.at/*",
+        "https://www.vinted.lu/*", "https://www.vinted.pt/*", "https://www.vinted.pl/*",
+        "https://www.vinted.cz/*", "https://www.vinted.sk/*", "https://www.vinted.lt/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

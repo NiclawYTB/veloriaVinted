@@ -1,0 +1,6 @@
+node_modules/
+*.har
+*.zip
+# pages Vinted/Leboncoin enregistrées (données personnelles)
+*_ Vinted.html
+*leboncoin*.html

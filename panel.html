@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>Mes annonces — Vinted Relist</title>
+  <link rel="icon" href="icons/icon32.png">
+  <link rel="stylesheet" href="panel.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><img src="icons/icon32.png" alt=""><span>Mes annonces</span></div>
+    <nav class="sites">
+      <button class="site on" data-site="vinted">Vinted</button>
+      <button class="site" data-site="lbc" disabled title="Prochaine étape : il faut d’abord une capture HAR de Leboncoin">Leboncoin <small>bientôt</small></button>
+    </nav>
+    <div class="account">
+      <span id="who"></span>
+      <span id="when" class="muted"></span>
+      <button id="refresh" class="btn primary">Actualiser</button>
+    </div>
+  </header>
+
+  <div id="msg" class="msg" hidden></div>
+
+  <section id="stats" class="stats"></section>
+
+  <section class="tools">
+    <input id="q" type="search" placeholder="Rechercher un titre, une marque, une taille…" autocomplete="off">
+    <div id="chips" class="chips"></div>
+    <select id="sort">
+      <option value="vinted">Ordre Vinted</option>
+      <option value="price-desc">Prix décroissant</option>
+      <option value="price-asc">Prix croissant</option>
+      <option value="views">Plus de vues</option>
+      <option value="favourites">Plus de favoris</option>
+      <option value="title">Titre (A → Z)</option>
+    </select>
+    <div class="view">
+      <button data-view="grid" class="on" title="Grille">▦</button>
+      <button data-view="list" title="Liste">☰</button>
+    </div>
+  </section>
+
+  <p id="count" class="muted count"></p>
+  <main id="grid" class="grid"></main>
+  <p id="empty" class="empty" hidden></p>
+
+  <script src="panel-lib.js"></script>
+  <script src="panel.js"></script>
+</body>
+</html>

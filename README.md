@@ -1,1 +1,118 @@
-# veloriaVinted
+# Vinted Relist
+
+Extension Opera/Chrome (Manifest V3) pour republier ses annonces Vinted, une ou plusieurs à la fois.
+Chaque annonce devient un **brouillon complet** : toutes les photos (légèrement retraitées), catégorie,
+marque, taille, état, plateforme, couleurs, colis, prix, description. **C'est toi qui publies.**
+
+![Panel Mes annonces](docs/4-panel.png)
+
+![Sélection sur le profil](docs/2-selection.png)
+
+## Installation
+
+1. `opera://extensions` → activer le **mode développeur** → **Charger l'extension non empaquetée** → dossier `D:\repuVinted`.
+2. Après une mise à jour du code : bouton ↻ de l'extension, puis recharger l'onglet Vinted.
+
+## Utilisation
+
+| Où | Quoi |
+|---|---|
+| **Icône de l'extension** | Ouvre le **panel « Mes annonces »** (v0.5.0) : toutes tes annonces Vinted (en ligne, brouillons, réservées, vendues), chiffres clés (valeur en ligne, vues, favoris), recherche, filtres, tri, grille ou liste, liens **Voir** et **Modifier / ↻**. La lecture se fait avec ta session, dans un onglet Vinted déjà ouvert ou, sinon, dans un onglet épinglé en arrière-plan. La dernière lecture est gardée : réouverture instantanée, relecture automatique après 30 min ou avec **Actualiser**. Leboncoin : prochaine étape. |
+| Page d'une de tes annonces, ou sa page « Modifier » | **↻ Republier** (en bas à droite) : l'onglet ouvre la page Modifier, crée le brouillon puis l'ouvre. |
+| Ton profil | **↻ Republier** (en bas à droite) → touche les annonces à republier → **Continuer** → formulaire → **Lancer**. Les brouillons et les annonces vendues ou réservées ne sont pas sélectionnables. |
+| Pendant un lot | Panneau de suivi sur ton profil (pastille sur les autres pages) : avancement, compte à rebours, **Pause / Reprendre / Arrêter**. Badge sur l'icône de l'extension, notification à la fin ou en cas de pause. |
+| Après publication | **Supprimer l'ancienne** : depuis la nouvelle annonce en ligne, ou depuis le panneau du profil. Refusé tant que la nouvelle est encore un brouillon. |
+
+Réglages du formulaire (mémorisés) :
+
+- **délai** aléatoire entre deux republications, de 1 à 240 min (3 à 7 min par défaut) ;
+- **limite par jour**, 50 au plus (8 par défaut) ;
+- **plage horaire** facultative (les plages de nuit sont gérées) ;
+- **ordre aléatoire** ;
+- **mode** : brouillons seulement (voir « Limites »).
+
+![Formulaire](docs/3-formulaire.png)
+
+## Garde-fous
+
+- **Rien n'est publié automatiquement.**
+- **Un seul lot à la fois.** Une annonce est traitée dans un onglet précis (l'onglet courant, ou un onglet de travail en arrière-plan pour un lot). Une page « Modifier » ouverte à la main ne déclenche jamais rien : la tâche n'est prise en charge qu'une fois.
+- **Le délai est toujours respecté**, y compris au lancement d'un lot juste après une autre republication et à la reprise après une pause.
+- **Refus de Vinted (401, 403, 429), captcha, page de blocage, session expirée** : arrêt immédiat sans nouvel essai, lot en pause, notification.
+- **Nouvel essai** seulement sur une coupure réseau ou une erreur serveur (5xx). Aucun autre refus n'est renvoyé.
+- **Deux échecs de suite** : le lot se met en pause, pour ne pas renvoyer les photos de toutes les annonces vers un refus systématique.
+- **Création du brouillon** : un seul essai. Si la réponse se perd, l'annonce est marquée « résultat incertain » et le lot se met en pause pour que tu vérifies. L'information est gardée : une nouvelle tentative te prévient.
+- **Navigateur ou extension relancé pendant un lot** : le lot se met en pause et ne repart jamais tout seul. Un onglet n'est réutilisé ou fermé que s'il est encore sur Vinted.
+- **Suppression de l'ancienne** : directe seulement si la nouvelle annonce est vue en ligne. Sinon une confirmation prudente est demandée, et c'est refusé si elle est encore en brouillon.
+- **Avertissements** : annonce déjà republiée il y a moins de 14 jours, limite du jour atteinte.
+
+## Architecture
+
+| Fichier | Rôle |
+|---|---|
+| `lib.js` | Fonctions pures, testées. Lecture du flux Next.js/React Flight de la page Modifier (y compris les lignes `T` des textes ≥ 1024 octets et les lignes JSON), corps du brouillon, politique de nouvel essai, en-têtes, garde-fous, calendrier (délais, plage horaire), machine à états de la file. |
+| `background.js` | Service worker, chef d'orchestre. Il gère la file (`chrome.storage`) avec un verrou, programme les annonces suivantes (`chrome.alarms`), gère l'onglet de travail, lit le flux de la page dans le monde MAIN (`chrome.scripting`), télécharge les photos (`*.vinted.net` seulement) et s'occupe des notifications et du badge. À chaque réveil, il remet la file d'aplomb : `chrome.storage.session` lui permet de détecter un redémarrage du navigateur ou un rechargement de l'extension. |
+| `content.js` | Interface (boutons, sélection, formulaire, panneaux). Il exécute aussi une annonce dans la page Modifier : lecture, photos retraitées puis envoyées une par une, brouillon, rapport au service worker. |
+| `panel.html` / `panel.css` / `panel.js` | Panel « Mes annonces » (page de l'extension). Demande les données au service worker (message `panelFetch`), les garde dans `vp_cache`. N'écrit jamais rien sur Vinted. |
+| `panel-lib.js` | Fonctions pures du panel (normalisation d'une annonce, pagination, stats, filtres, tri), testées. |
+| `inject.js` | Monde MAIN. Recopie les en-têtes des appels `/api/v2` du site et les réponses JSON d'articles (penderie : `can_edit`, `is_draft`, photos en grande taille). |
+
+Déroulé d'une annonce :
+
+```
+SW : current = {annonce, onglet}  →  navigation vers /items/{id}/edit
+page : getJob (prise en charge unique)  →  flux Next.js  →  N × (photo → POST /photos)
+     →  POST /item_upload/drafts  →  jobDone
+SW : applyResult  →  suivante après le délai | pause | fin
+```
+
+## Requêtes Vinted utilisées (aucune n'est inventée)
+
+| Requête | Source |
+|---|---|
+| `POST /api/v2/photos` (multipart `photo[type]=item`, `photo[file]`, `photo[temp_uuid]`) | HAR du 2026-10-18 + code JS de Vinted (`createPhotoFormData`, `MediaSelectType.Item`) |
+| `POST /api/v2/item_upload/drafts` | HAR du 2026-10-18 (format exact reproduit, vérifié par les tests) |
+| `POST /api/v2/items/{id}/delete` | Code JS de Vinted (`deleteItem`) ; pas encore vu dans un HAR, d'où la double confirmation |
+| `GET /api/v2/wardrobe/{uid}/items?page=N&per_page=20&order=relevance` | HAR du 2026-10-18. Lue au passage sur le profil ; **appelée par le panel**, page par page (0,7 à 1,4 s entre deux pages), depuis un onglet Vinted |
+| `GET /api/v2/users/current` | HAR du 2026-10-10 (renvoie `user.id`, `user.login`) ; appelée par le panel |
+| Page `/items/{id}/edit` (données `itemEditModel`, `photos`, `uploadSessionId`, `CSRF_TOKEN`) | Page enregistrée le 2026-10-18 |
+
+En-têtes : `x-csrf-token` (celui écrit dans la page, identique à celui du site), `x-anon-id` (cookie `anon_id`), `locale`.
+
+## Tests
+
+```bash
+npm test
+```
+47 tests :
+- `lib.js` : lecture de la page, lignes T et JSON, brouillon, nouveaux essais, calendrier, file d'attente ;
+- service worker avec un faux `chrome.*` : onglet de travail, prise en charge unique, délais, pause et reprise, redémarrage du navigateur, rechargement de l'extension, arrêt pendant une annonce, alarme en retard hors plage, redirection vers la connexion, échecs en série.
+
+Chaque test du service worker a été vérifié en réintroduisant le bug qu'il couvre. Avec `VR_EDIT_HTML="…\Modifier l'annonce _ Vinted.html" npm test`, un test tourne en plus sur la vraie page enregistrée.
+
+```bash
+npm run test:e2e-panel
+```
+17 vérifications du panel (≈ 20 s) : seules les requêtes relevées, en-têtes du site, deux pages lues, stats, recherche, filtres, tri, cache, arrêt net sur 429 sans nouvel essai.
+
+```bash
+npm run test:e2e
+```
+45 vérifications avec la vraie extension dans Chromium, sur un faux vinted.fr (le DNS des vrais sites est bloqué), en 4 à 5 minutes :
+- une annonce, de bout en bout (description longue comprise) ;
+- suppression de l'ancienne ;
+- arrêt net sur un 429 ;
+- rechargement après une navigation interne ;
+- page de blocage ;
+- visite manuelle sans effet ;
+- lot de 3 depuis le profil, avec trois vrais délais d'une minute, pause et reprise ;
+- rappel « anciennes à supprimer » avec « Masquer » ;
+- pas de bouton sur l'annonce d'un autre vendeur.
+
+La version précédente est conservée dans `backup-0.2.0/`.
+
+## Limites connues
+
+- **Publication automatique** : désactivée. Il faut d'abord relever dans une capture HAR la publication d'un brouillon (bouton de publication sur `/items/{id}/edit`).
+- **Session d'envoi** : le brouillon réutilise l'`uploadSessionId` fourni par la page Modifier de l'ancienne annonce. C'est cohérent avec le site, mais à confirmer au premier essai réel. En cas de refus, le panneau affiche le code et le message de Vinted.
+- **Grille du profil** : la carte est détectée de façon générique (plus grand bloc autour du lien qui ne contient qu'une annonce). Si Vinted change sa page au point de casser la sélection, il faudra le DOM d'une carte.

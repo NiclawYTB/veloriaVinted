@@ -1,0 +1,388 @@
+// Vinted Relist — fonctions pures (aucun accès réseau ni DOM), testées sous Node : npm test
+// Formats relevés dans le HAR du 2026-10-18 et la page « Modifier l'annonce » enregistrée :
+//  - /items/{id}/edit contient, dans son flux Next.js (self.__next_f, format React Flight),
+//    "uploadSessionId", "CSRF_TOKEN", "itemEditModel" (catégorie, marque, couleurs, colis,
+//    itemAttributes…) puis "photos".
+//  - Un texte de 1024 octets ou plus y est sorti dans une ligne `<id>:T<octets hexa>,<texte>`
+//    et remplacé par "$<id>" (vu sur la vraie page) ; un objet peut l'être dans une ligne JSON.
+//  - Le brouillon part en POST /api/v2/item_upload/drafts au format de buildDraft().
+
+(function (root) {
+  // =================================================== flux Next.js / React Flight
+  // Recolle le flux à partir du texte des <script> en ligne de la page.
+  function flightFromScripts(texts) {
+    const re = /self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\)/g;
+    let out = '';
+    for (const t of texts) {
+      if (!t || t.indexOf('__next_f') === -1) continue;
+      re.lastIndex = 0;
+      let m;
+      while ((m = re.exec(t))) { try { out += JSON.parse(m[1]); } catch (_) {} }
+    }
+    return out;
+  }
+
+  // Valeur JSON qui suit le premier "key": trouvé à partir de `from`.
+  function jsonAfter(text, key, from) {
+    const k = '"' + key + '":';
+    const i = text.indexOf(k, from || 0);
+    if (i === -1) return null;
+    return jsonAt(text, i + k.length);
+  }
+
+  // Valeur JSON qui commence exactement à la position p.
+  function jsonAt(text, p) {
+    if (text[p] !== '{' && text[p] !== '[') {
+      const m = /^("(?:[^"\\]|\\.)*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null)/.exec(text.slice(p, p + 4096));
+      return m ? { value: JSON.parse(m[1]), end: p + m[1].length } : null;
+    }
+    let depth = 0, inStr = false;
+    for (let j = p; j < text.length; j++) {
+      const c = text[j];
+      if (inStr) { if (c === '\\') j++; else if (c === '"') inStr = false; continue; }
+      if (c === '"') inStr = true;
+      else if (c === '{' || c === '[') depth++;
+      else if ((c === '}' || c === ']') && --depth === 0) {
+        try { return { value: JSON.parse(text.slice(p, j + 1)), end: j + 1 }; } catch (_) { return null; }
+      }
+    }
+    return null;
+  }
+
+  // Avance de n octets UTF-8 dans la chaîne à partir de start ; renvoie l'index atteint.
+  function advanceBytes(s, start, n) {
+    let bytes = 0, i = start;
+    while (bytes < n && i < s.length) {
+      const cp = s.codePointAt(i);
+      bytes += cp < 0x80 ? 1 : cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4;
+      i += cp > 0xffff ? 2 : 1;
+    }
+    return i;
+  }
+
+  // Découpe le flux en lignes `<id>:<données>`. Les lignes à longueur préfixée
+  // (`T<hexa>,` = texte) ne finissent pas par un saut de ligne : la suivante suit directement.
+  function parseRows(flight) {
+    const rows = new Map();
+    const n = flight.length;
+    let p = 0;
+    while (p < n) {
+      if (flight[p] === '\n') { p++; continue; }
+      let q = p;
+      while (q < n && q - p < 12 && /[0-9a-f]/.test(flight[q])) q++;
+      if (q === p || flight[q] !== ':') {
+        const nl = flight.indexOf('\n', p);
+        if (nl === -1) break;
+        p = nl + 1;
+        continue;
+      }
+      const id = flight.slice(p, q);
+      const r = q + 1;
+      const lm = /^[TAOoUSsLlGgMmVB]([0-9a-f]+),/.exec(flight.slice(r, r + 24));
+      if (lm) {
+        const start = r + lm[0].length;
+        const end = advanceBytes(flight, start, parseInt(lm[1], 16));
+        if (flight[r] === 'T') rows.set(id, { text: flight.slice(start, end) });
+        p = end;
+        continue;
+      }
+      const nl = flight.indexOf('\n', r);
+      const stop = nl === -1 ? n : nl;
+      rows.set(id, { raw: flight.slice(r, stop) });
+      p = stop + 1;
+    }
+    return rows;
+  }
+
+  function rowValue(row) {
+    if (!row) return { found: false };
+    if (row.text !== undefined) return { found: true, value: row.text };
+    if (/^[{["\-0-9tfn]/.test(row.raw)) {
+      try { return { found: true, value: JSON.parse(row.raw) }; } catch (_) {}
+    }
+    return { found: false };
+  }
+
+  // Conventions React : "$undefined" = absent, "$$x" = la chaîne "$x", "$<hexa>" = référence
+  // à une autre ligne. Une référence introuvable devient null et son chemin est noté.
+  function decode(v, ctx, path, depth) {
+    if (typeof v === 'string') {
+      if (v === '$undefined') return null;
+      if (v.startsWith('$$')) return v.slice(1);
+      const m = /^\$([0-9a-f]+)$/.exec(v);
+      if (!m) return v;
+      if (!ctx.rows) ctx.rows = parseRows(ctx.flight);
+      const r = rowValue(ctx.rows.get(m[1]));
+      if (r.found && depth < 8) return decode(r.value, ctx, path, depth + 1);
+      ctx.unresolved.push(path);
+      return null;
+    }
+    if (Array.isArray(v)) return v.map((x, i) => decode(x, ctx, `${path}[${i}]`, depth));
+    if (v && typeof v === 'object') {
+      const o = {};
+      for (const k of Object.keys(v)) o[k] = decode(v[k], ctx, path ? `${path}.${k}` : k, depth);
+      return o;
+    }
+    return v;
+  }
+
+  // Simple nettoyage sans flux (pour les tests et les valeurs déjà résolues).
+  function clean(v) {
+    return decode(v, { flight: '', rows: new Map(), unresolved: [] }, '', 0);
+  }
+
+  // { model, photos, uploadSessionId, csrfToken, unresolved }, ou null si la page n'a pas d'article.
+  function readEditPage(flight) {
+    if (!flight) return null;
+    const m = jsonAfter(flight, 'itemEditModel');
+    if (!m || !m.value || typeof m.value !== 'object' || Array.isArray(m.value)) return null;
+    const ctx = { flight, rows: null, unresolved: [] };
+    const model = decode(m.value, ctx, '', 0);
+    const ph = jsonAfter(flight, 'photos', m.end); // la liste suit itemEditModel et parcelModel
+    const photos = ph && Array.isArray(ph.value)
+      ? decode(ph.value, ctx, 'photos', 0).filter((p) => p && p.id && typeof p.url === 'string')
+      : [];
+    const sess = jsonAfter(flight, 'uploadSessionId');
+    const csrf = jsonAfter(flight, 'CSRF_TOKEN');
+    return {
+      model,
+      photos,
+      uploadSessionId: sess && typeof sess.value === 'string' ? sess.value : null,
+      csrfToken: csrf && typeof csrf.value === 'string' ? csrf.value : null,
+      unresolved: ctx.unresolved,
+    };
+  }
+
+  // ======================================================================= brouillon
+  const nz = (v) => (v === undefined ? null : v);
+
+  // Corps de POST /api/v2/item_upload/drafts, clés dans l'ordre du site.
+  function buildDraft(model, photoIds, sessionId) {
+    const brand = model.brand || null;
+    return {
+      draft: {
+        id: null,
+        currency: model.currency || 'EUR',
+        temp_uuid: sessionId,
+        title: model.title || '',
+        description: model.description || '',
+        brand_id: nz(model.brandId != null ? model.brandId : brand && brand.id),
+        brand: (brand && brand.title) || null,
+        catalog_id: nz(model.catalogId),
+        isbn: nz(model.isbn),
+        is_unisex: !!model.isUnisex,
+        ai_photo: !!model.isAiPhoto,
+        price: nz(model.price),
+        package_size_id: nz(model.packageSizeId),
+        shipment_prices: {
+          domestic: nz(model.domesticShipmentPrice),
+          international: nz(model.internationalShipmentPrice),
+        },
+        color_ids: Array.isArray(model.colorIds) ? model.colorIds : [],
+        assigned_photos: photoIds.map((id) => ({
+          id, orientation: 0, ai_detected: false, digital_source_type: [], c2pa_read_error: 'other',
+        })),
+        measurement_length: nz(model.measurementLength),
+        measurement_width: nz(model.measurementWidth),
+        item_attributes: (model.itemAttributes || []).map((a) => ({ code: a.code, ids: a.ids || [] })),
+        manufacturer: nz(model.manufacturer),
+        manufacturer_labelling: nz(model.manufacturerLabel),
+      },
+      parcel: null,
+      upload_session_id: sessionId,
+    };
+  }
+
+  // Grande taille (full_size_url captée sur la penderie) si on l'a, sinon la f800 de la page.
+  function pickPhotoUrl(photo, fullSize) {
+    return (fullSize && fullSize[photo.id]) || photo.url;
+  }
+
+  // ======================================================================= requêtes
+  // Refus ou limite de Vinted : on s'arrête, on met tout en pause et on prévient.
+  function isFatalStatus(status) {
+    return status === 401 || status === 403 || status === 429;
+  }
+
+  // Seules une coupure réseau (0) ou une erreur serveur (5xx) méritent un nouvel essai.
+  function isTransientStatus(status) {
+    return status === 0 || status >= 500;
+  }
+
+  // fn(essai) → { ok, status?, value?, error? }. Réessaie uniquement les échecs passagers.
+  async function retry(fn, { tries = 3, wait = (ms) => new Promise((r) => setTimeout(r, ms)), delays = [1500, 4000] } = {}) {
+    let last = { ok: false, status: 0 };
+    for (let i = 0; i < tries; i++) {
+      try { last = await fn(i); } catch (e) { last = { ok: false, status: 0, error: String((e && e.message) || e) }; }
+      if (last.ok) return last;
+      if (isFatalStatus(last.status)) return { ...last, fatal: true };
+      if (!isTransientStatus(last.status)) return last;
+      if (i < tries - 1) await wait(delays[Math.min(i, delays.length - 1)]);
+    }
+    return last;
+  }
+
+  // En-têtes des appels /api/v2. Le CSRF écrit dans la page est celui qu'envoie le site
+  // (vérifié sur le HAR) ; x-anon-id = cookie anon_id. Les en-têtes captés servent de secours.
+  function apiHeaders(captured, pageCsrf, anonCookie) {
+    const h = { Accept: 'application/json, text/plain, */*' };
+    const csrf = pageCsrf || (captured && captured['x-csrf-token']);
+    const anon = anonCookie || (captured && captured['x-anon-id']);
+    if (csrf) h['x-csrf-token'] = csrf;
+    if (anon) h['x-anon-id'] = anon;
+    if (captured && captured.locale) h.locale = captured.locale;
+    return h;
+  }
+
+  // ======================================================================= garde-fous
+  const dayKey = (ms) => { const d = new Date(ms); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
+
+  // Nombre de republications faites aujourd'hui (heure locale).
+  function countToday(history, now) {
+    const k = dayKey(now);
+    return history.filter((h) => h && h.at && dayKey(Date.parse(h.at)) === k).length;
+  }
+
+  // Republications du jour et dernière republication de cette annonce.
+  function guardInfo(history, id, now) {
+    const prev = history.filter((h) => h.id === id).sort((a, b) => (b.at || '').localeCompare(a.at || ''))[0] || null;
+    return { todayCount: countToday(history, now), prev, daysSincePrev: prev ? (now - Date.parse(prev.at)) / 864e5 : null };
+  }
+
+  // ======================================================================= réglages / calendrier
+  const HHMM = /^([01]?\d|2[0-3]):([0-5]\d)$/;
+  const pad = (n) => String(n).padStart(2, '0');
+  function normTime(v, d) {
+    const m = HHMM.exec(String(v == null ? '' : v).trim());
+    return m ? `${pad(Number(m[1]))}:${m[2]}` : d;
+  }
+
+  // Réglages du formulaire, bornés : au moins 1 min entre deux republications, 50 par jour au plus.
+  function normalizeSettings(raw) {
+    const r = raw || {};
+    const num = (v, d) => { const n = Number(v); return v === '' || v == null || !Number.isFinite(n) ? d : n; };
+    const minDelayMin = Math.min(240, Math.max(1, Math.round(num(r.minDelayMin, 3))));
+    const maxDelayMin = Math.min(240, Math.max(minDelayMin, Math.round(num(r.maxDelayMin, 7))));
+    return {
+      minDelayMin,
+      maxDelayMin,
+      dailyCap: Math.min(50, Math.max(1, Math.round(num(r.dailyCap, 8)))),
+      windowOn: !!r.windowOn,
+      windowStart: normTime(r.windowStart, '09:00'),
+      windowEnd: normTime(r.windowEnd, '22:00'),
+      shuffle: r.shuffle === undefined ? true : !!r.shuffle,
+    };
+  }
+
+  const toMin = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; };
+
+  // L'heure locale de `ms` est-elle dans la plage [début, fin) ? Gère les plages de nuit.
+  function withinWindow(ms, start, end) {
+    const d = new Date(ms);
+    const m = d.getHours() * 60 + d.getMinutes();
+    const s = toMin(start), e = toMin(end);
+    if (s === e) return true;
+    return s < e ? m >= s && m < e : m >= s || m < e;
+  }
+
+  // Prochaine ouverture de la plage à partir de `ms`.
+  function nextWindowOpen(ms, start) {
+    const [h, m] = start.split(':').map(Number);
+    const d = new Date(ms);
+    d.setHours(h, m, 0, 0);
+    if (d.getTime() < ms) d.setDate(d.getDate() + 1);
+    return d.getTime();
+  }
+
+  // Heure de la prochaine republication : délai aléatoire, repoussé à l'ouverture de la plage.
+  function nextRunAt(now, s, rand) {
+    let t = now + Math.round((s.minDelayMin + rand() * (s.maxDelayMin - s.minDelayMin)) * 60000);
+    if (s.windowOn && !withinWindow(t, s.windowStart, s.windowEnd)) {
+      t = nextWindowOpen(t, s.windowStart) + Math.floor(rand() * 5) * 60000;
+    }
+    return t;
+  }
+
+  // Tout de suite, sauf hors plage horaire.
+  function startAt(now, s, rand) {
+    if (s.windowOn && !withinWindow(now, s.windowStart, s.windowEnd)) {
+      return nextWindowOpen(now, s.windowStart) + Math.floor(rand() * 5) * 60000;
+    }
+    return now;
+  }
+
+  // Nouveau lot ou reprise après une pause : jamais avant le délai réglé depuis la
+  // dernière republication (sinon une pause/reprise ferait sauter le délai anti-blocage).
+  function resumeAt(now, lastAt, s, rand) {
+    const earliest = lastAt ? lastAt + Math.round((s.minDelayMin + rand() * (s.maxDelayMin - s.minDelayMin)) * 60000) : now;
+    return startAt(Math.max(now, earliest), s, rand);
+  }
+
+  // ======================================================================= file d'attente
+  // État complet d'un lot de republications (stocké par le service worker).
+  function createQueue({ runId, items, settings, mode, tabId, now, rand }) {
+    const list = items.map((it) => ({ ...it, status: 'pending', draftId: null, error: null, startedAt: null, finishedAt: null }));
+    if (settings.shuffle) {
+      for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
+    }
+    return { runId, createdAt: now, state: 'running', mode, tabId, workerTabId: null, settings, items: list, current: null, nextAt: now, pauseReason: null };
+  }
+
+  function nextPending(queue) {
+    return queue.items.find((it) => it.status === 'pending') || null;
+  }
+
+  function startItem(queue, itemId, tabId, now) {
+    return {
+      ...queue,
+      items: queue.items.map((it) => (it.id === itemId ? { ...it, status: 'running', startedAt: now, error: null } : it)),
+      current: { itemId, tabId, startedAt: now, reloaded: false, draftSentAt: null },
+      nextAt: null,
+    };
+  }
+
+  const paused = (q, reason) => ({ queue: { ...q, state: 'paused', pauseReason: reason, nextAt: null }, action: 'pause' });
+
+  // Résultat d'une annonce → { queue, action: 'next'|'pause'|'finish'|'stopped'|'ignore', nextAt? }
+  function applyResult(queue, result, { now, todayCount, rand }) {
+    if (!queue.current || queue.current.itemId !== result.itemId) return { queue, action: 'ignore' };
+    const status = result.ok ? 'done' : result.uncertain ? 'uncertain' : 'error';
+    let title = '';
+    const items = queue.items.map((it) => {
+      if (it.id !== result.itemId) return it;
+      title = it.title || it.id;
+      return {
+        ...it, status, finishedAt: now,
+        draftId: result.draftId != null ? String(result.draftId) : it.draftId,
+        error: result.ok ? null : result.error || 'erreur inconnue',
+        photos: result.photos != null ? result.photos : it.photos,
+        carried: result.carried || it.carried,
+      };
+    });
+    const consecutiveErrors = result.ok ? 0 : (queue.consecutiveErrors || 0) + 1;
+    const q = { ...queue, items, current: null, consecutiveErrors };
+    if (q.state === 'stopped') return { queue: q, action: 'stopped' };
+    if (result.fatal) return paused(q, `${result.error || 'Vinted a refusé la requête'} Tout est en pause.`);
+    if (result.uncertain) {
+      return paused(q, `Résultat incertain pour « ${title} » : un brouillon a peut-être été créé. Vérifie tes brouillons avant de reprendre.`);
+    }
+    if (!nextPending(q)) return { queue: { ...q, state: 'done', nextAt: null, pauseReason: null }, action: 'finish' };
+    if (q.state === 'paused') return { queue: q, action: 'pause' };
+    if (consecutiveErrors >= 2) {
+      return paused(q, `${consecutiveErrors} échecs de suite (dernier : ${result.error || 'erreur inconnue'}). Tout est en pause : vérifie avant de reprendre.`);
+    }
+    if (todayCount >= q.settings.dailyCap) {
+      return paused(q, `Limite du jour atteinte (${todayCount}/${q.settings.dailyCap}). Reprends demain ou augmente la limite.`);
+    }
+    const nextAt = nextRunAt(now, q.settings, rand);
+    return { queue: { ...q, nextAt }, action: 'next', nextAt };
+  }
+
+  const api = {
+    flightFromScripts, jsonAfter, parseRows, clean, readEditPage, buildDraft, pickPhotoUrl,
+    isFatalStatus, isTransientStatus, retry, apiHeaders, countToday, guardInfo,
+    normalizeSettings, withinWindow, nextRunAt, startAt, resumeAt, createQueue, nextPending, startItem, applyResult,
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.VRLib = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
