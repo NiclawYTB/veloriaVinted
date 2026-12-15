@@ -85,7 +85,7 @@ En-têtes : `x-csrf-token` (celui écrit dans la page, identique à celui du sit
 ```bash
 npm test
 ```
-47 tests existants + 5 tests du module inventaire :
+47 tests existants + 8 tests du module inventaire :
 - `lib.js` : lecture de la page, lignes T et JSON, brouillon, nouveaux essais, calendrier, file d'attente ;
 - service worker avec un faux `chrome.*` : onglet de travail, prise en charge unique, délais, pause et reprise, redémarrage du navigateur, rechargement de l'extension, arrêt pendant une annonce, alarme en retard hors plage, redirection vers la connexion, échecs en série ;
 - `inventory-lib.js` : validation des coûts, calcul d'écart, agrégats, neutralisation des formules CSV et validation des sauvegardes JSON.

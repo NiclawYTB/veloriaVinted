@@ -58,9 +58,9 @@ test('parseBackup valide le format et ignore les entrées invalides', () => {
   const result = V.parseBackup(JSON.stringify({
     app: 'veloria-vinted',
     schemaVersion: 1,
-    costs: { '123': 8.5, 'bad id': 4, '456': -2 },
+    costs: JSON.parse('{"123":8.5,"bad id":4,"456":-2,"__proto__":7}'),
   }));
-  assert.deepEqual(result, { costs: { '123': 8.5 }, imported: 1, skipped: 2 });
+  assert.deepEqual(result, { costs: { '123': 8.5 }, imported: 1, skipped: 3 });
 });
 
 test('parseBackup refuse les fichiers étrangers, JSON invalides et trop volumineux', () => {

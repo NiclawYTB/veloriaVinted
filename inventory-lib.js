@@ -69,7 +69,7 @@
   function createBackup(costs, exportedAt = new Date().toISOString()) {
     const cleanCosts = {};
     for (const [id, raw] of Object.entries(costs || {})) {
-      if (!/^[A-Za-z0-9_-]{1,128}$/.test(id)) continue;
+      if (!/^[A-Za-z0-9_-]{1,128}$/.test(id) || ['__proto__', 'constructor', 'prototype'].includes(id)) continue;
       const value = normalizeCost(raw);
       if (value != null) cleanCosts[id] = value;
     }
@@ -90,7 +90,7 @@
     const cleanCosts = {};
     let skipped = 0;
     for (const [id, raw] of Object.entries(payload.costs)) {
-      if (!/^[A-Za-z0-9_-]{1,128}$/.test(id)) { skipped++; continue; }
+      if (!/^[A-Za-z0-9_-]{1,128}$/.test(id) || ['__proto__', 'constructor', 'prototype'].includes(id)) { skipped++; continue; }
       const value = normalizeCost(raw);
       if (value == null) { skipped++; continue; }
       cleanCosts[id] = value;
