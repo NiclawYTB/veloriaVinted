@@ -81,3 +81,71 @@ npm run test:e2e         # republication de bout en bout (≈ 5 min)
 4. **Publication Vinted directe** — seulement après un HAR de la publication d'un brouillon.
 
 En cas de doute sur une règle, **s'arrêter et demander** plutôt que deviner.
+
+
+## Backlog produit à conserver — Veloria Vinted
+
+Cette section est la **mémoire produit du projet**. Les agents doivent conserver ces idées même lorsqu'elles ne sont pas traitées dans la PR en cours. Ne pas les supprimer ni les remplacer par une roadmap plus courte sans accord explicite du propriétaire. Avant chaque nouvelle PR, vérifier si une idée ci-dessous existe déjà partiellement dans le code ou dans une PR ouverte afin d'éviter les doublons.
+
+### Déjà commencé dans les PR ouvertes
+
+- **Coûts d'achat et inventaire** — PR #1 : saisie locale du coût d'achat et export CSV.
+- **Sauvegarde / restauration** — PR #2 : export/import JSON versionné des coûts d'achat.
+- **Stock et SKU** — PR #3 : SKU, quantité et emplacement, avec export CSV.
+- Ces PR sont empilées dans l'ordre #1 → #2 → #3. Elles restent indépendantes du futur calcul du bénéfice réel : un prix affiché n'est pas une vente encaissée.
+
+### Idées à développer en PR distinctes
+
+1. **Rentabilité réelle / calculateur de bénéfices**
+   - Enregistrer manuellement une vente réellement conclue : prix encaissé, coût d'achat, réductions et frais applicables.
+   - Calculer bénéfice net estimé, marge et retour sur coût d'achat, avec une distinction claire entre données saisies et données calculées.
+   - Ne jamais présenter le prix affiché d'une annonce comme une vente réalisée.
+2. **Historique des ventes**
+   - Historique consultable, recherche et filtres par période, statut ou catégorie.
+   - Relier une vente à son annonce, son SKU et son coût d'achat lorsque ces informations existent.
+3. **Analyse du temps avant vente**
+   - Suivre la date de mise en ligne et la date de vente lorsqu'elles sont connues.
+   - Calculer le délai de vente et proposer des statistiques par catégorie / période, sans inventer les dates manquantes.
+4. **Gestion des lots**
+   - Permettre de regrouper plusieurs articles dans un lot, suivre leur coût total et répartir le prix de vente selon une méthode explicite.
+   - Éviter de compter deux fois les articles ou leurs coûts.
+5. **Objectifs mensuels**
+   - Définir des objectifs configurables (ventes, chiffre d'affaires réellement encaissé, bénéfice).
+   - Afficher la progression à partir des ventes enregistrées, sans confondre chiffre d'affaires, valeur du stock et bénéfice.
+6. **Analyse des prix / assistant de prix**
+   - Aider à définir un prix de mise en vente à partir des informations disponibles et de règles transparentes.
+   - Afficher une fourchette indicative et expliquer les facteurs utilisés ; ne pas prétendre connaître les prix de vente réels du marché sans données vérifiées.
+7. **Générateur de descriptions**
+   - Préparer des descriptions personnalisables à partir des caractéristiques saisies par l'utilisateur.
+   - Ne jamais inventer l'état, la marque, la taille, les caractéristiques ou les défauts d'un article.
+8. **Amélioration des photos**
+   - Outils d'aide à la préparation des photos d'annonces (recadrage, redimensionnement, ordre, aperçu).
+   - Préserver l'apparence réelle de l'article ; ne pas masquer les défauts ni créer une représentation trompeuse.
+9. **Multi-plateformes**
+   - Préparer progressivement la prise en charge de Leboncoin et d'autres plateformes pertinentes : lecture des annonces d'abord, puis fonctions supplémentaires uniquement avec des sources techniques vérifiées.
+   - Garder une architecture séparée par plateforme et ne jamais inventer d'API ou d'endpoint.
+10. **Exports et intégrations**
+    - Exports comptables / CRM dans des formats documentés (CSV d'abord, autres formats si utile).
+    - Permettre une sauvegarde et une restauration cohérentes des données locales, avec validation, versionnement et confirmation avant écrasement.
+11. **Notifications et rappels**
+    - Notifications configurables pour les événements utiles : objectifs, stock faible, tâches à traiter ou rappels définis par l'utilisateur.
+    - Éviter les notifications répétitives ou intrusives.
+12. **Historique et journal d'activité**
+    - Journaliser les actions importantes de l'extension et les modifications locales utiles, avec une possibilité de consultation.
+    - Ne pas y enregistrer de cookies, jetons, secrets ou données personnelles inutiles.
+13. **Mode sombre**
+    - Ajouter un thème sombre cohérent, mémorisé localement et accessible depuis les réglages.
+
+### Principes de découpage des prochaines PR
+
+- Une PR = une fonctionnalité cohérente, testable et documentée. Ne pas mélanger comptabilité, génération de descriptions, photos et multi-plateformes dans une seule PR.
+- Ordre conseillé après la chaîne actuelle : **rentabilité réelle + modèle de vente**, puis **historique des ventes**, puis **objectifs et statistiques**, puis **lots**, ensuite **assistant de prix / descriptions / photos**, puis **exports avancés / notifications / thème sombre**. La partie multi-plateformes avance séparément selon les prérequis techniques.
+- Chaque PR doit inspecter les PR ouvertes et les fichiers existants avant de coder, réutiliser les modules purs existants (fichiers *-lib.js), ajouter des tests Node (node --test) et mettre à jour le README ainsi que la version du manifest si l'extension est livrée.
+- Les données de ventes, coûts, stock, objectifs et préférences restent locales par défaut. Ne pas ajouter de serveur, de permissions ou de collecte distante sans besoin démontré et accord explicite.
+- Pour les messages aux favoris ou offres : prévoir des modèles configurables et une préparation / copie manuelle par l'utilisateur. Pas d'envoi automatique massif, de spam ni de contournement des règles de Vinted.
+- Respecter les règles de plateforme et les garde-fous existants : aucune publication ou suppression automatique non validée, aucun contournement anti-bot, arrêt net sur refus de la plateforme.
+- Pour toute fonction dépendant d'une donnée externe (prix du marché, ventes, frais, état d'une annonce), afficher la source et le niveau de fiabilité ; si la donnée n'est pas accessible ou confirmée, demander une saisie manuelle ou afficher « indisponible ».
+
+### Consigne aux agents
+
+Quand le propriétaire demande « continue », « ajoute la prochaine fonctionnalité » ou une nouvelle PR, reprendre cette feuille de route, vérifier l'état réel du dépôt et des PR, puis proposer / réaliser **la prochaine brique non déjà implémentée**. Conserver toutes les idées non traitées dans ce fichier et ne jamais les considérer comme abandonnées simplement parce qu'elles ne font pas partie de la PR actuelle.
