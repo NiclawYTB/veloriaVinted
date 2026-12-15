@@ -40,7 +40,7 @@
   function csvCell(value, numeric = false) {
     let text = String(value == null ? '' : value);
     // Neutralise les formules lors d'une ouverture dans un tableur.
-    if (!numeric && /^\\s*[=+@-]/.test(text)) text = "'" + text;
+    if (!numeric && /^\s*[=+@-]/.test(text)) text = "'" + text;
     return '"' + text.replace(/"/g, '""') + '"';
   }
 
