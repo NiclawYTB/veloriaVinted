@@ -104,7 +104,7 @@
   function card(it) {
     const meta = [it.brand, it.size, it.condition].filter(Boolean).join(' · ');
     const edit = `${data.origin}/items/${it.id}/edit`;
-    return `<article class="card">
+    return `<article class="card" data-item-id="${esc(it.id)}">
       <div class="photo">${it.thumb ? `<img src="${esc(it.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}
         <span class="badge ${it.status}">${LABEL[it.status] || ''}</span>
         ${it.photoCount > 1 ? `<span class="nphotos">${it.photoCount} 📷</span>` : ''}</div>
