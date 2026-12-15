@@ -17,7 +17,7 @@ marque, taille, état, plateforme, couleurs, colis, prix, description. **C'est t
 
 | Où | Quoi |
 |---|---|
-| **Icône de l'extension** | Ouvre le **panel « Mes annonces »** (v0.5.0) : toutes tes annonces Vinted (en ligne, brouillons, réservées, vendues), chiffres clés (valeur en ligne, vues, favoris), recherche, filtres, tri, grille ou liste, liens **Voir** et **Modifier / ↻**. La lecture se fait avec ta session, dans un onglet Vinted déjà ouvert ou, sinon, dans un onglet épinglé en arrière-plan. La dernière lecture est gardée : réouverture instantanée, relecture automatique après 30 min ou avec **Actualiser**. Leboncoin : prochaine étape. |
+| **Icône de l'extension** | Ouvre le **panel « Mes annonces »** (v0.6.0) : toutes tes annonces Vinted (en ligne, brouillons, réservées, vendues), chiffres clés (valeur en ligne, vues, favoris), recherche, filtres, tri, grille ou liste, liens **Voir** et **Modifier / ↻**. La lecture se fait avec ta session, dans un onglet Vinted déjà ouvert ou, sinon, dans un onglet épinglé en arrière-plan. La dernière lecture est gardée : réouverture instantanée, relecture automatique après 30 min ou avec **Actualiser**. Tu peux aussi saisir le prix d'achat de chaque article (stocké localement), voir l'écart estimé avec le prix affiché et exporter l'inventaire en CSV. Leboncoin : prochaine étape. |
 | Page d'une de tes annonces, ou sa page « Modifier » | **↻ Republier** (en bas à droite) : l'onglet ouvre la page Modifier, crée le brouillon puis l'ouvre. |
 | Ton profil | **↻ Republier** (en bas à droite) → touche les annonces à republier → **Continuer** → formulaire → **Lancer**. Les brouillons et les annonces vendues ou réservées ne sont pas sélectionnables. |
 | Pendant un lot | Panneau de suivi sur ton profil (pastille sur les autres pages) : avancement, compte à rebours, **Pause / Reprendre / Arrêter**. Badge sur l'icône de l'extension, notification à la fin ou en cas de pause. |
@@ -55,6 +55,7 @@ Réglages du formulaire (mémorisés) :
 | `content.js` | Interface (boutons, sélection, formulaire, panneaux). Il exécute aussi une annonce dans la page Modifier : lecture, photos retraitées puis envoyées une par une, brouillon, rapport au service worker. |
 | `panel.html` / `panel.css` / `panel.js` | Panel « Mes annonces » (page de l'extension). Demande les données au service worker (message `panelFetch`), les garde dans `vp_cache`. N'écrit jamais rien sur Vinted. |
 | `panel-lib.js` | Fonctions pures du panel (normalisation d'une annonce, pagination, stats, filtres, tri), testées. |
+| `inventory-lib.js` / `inventory-ui.js` | Suivi local des prix d'achat, calcul d'écarts indicatifs, synthèse du coût suivi et export CSV. Aucune donnée financière n'est envoyée à Vinted ni à un serveur. |
 | `inject.js` | Monde MAIN. Recopie les en-têtes des appels `/api/v2` du site et les réponses JSON d'articles (penderie : `can_edit`, `is_draft`, photos en grande taille). |
 
 Déroulé d'une annonce :
@@ -84,9 +85,10 @@ En-têtes : `x-csrf-token` (celui écrit dans la page, identique à celui du sit
 ```bash
 npm test
 ```
-47 tests :
+47 tests existants + 5 tests du module inventaire :
 - `lib.js` : lecture de la page, lignes T et JSON, brouillon, nouveaux essais, calendrier, file d'attente ;
-- service worker avec un faux `chrome.*` : onglet de travail, prise en charge unique, délais, pause et reprise, redémarrage du navigateur, rechargement de l'extension, arrêt pendant une annonce, alarme en retard hors plage, redirection vers la connexion, échecs en série.
+- service worker avec un faux `chrome.*` : onglet de travail, prise en charge unique, délais, pause et reprise, redémarrage du navigateur, rechargement de l'extension, arrêt pendant une annonce, alarme en retard hors plage, redirection vers la connexion, échecs en série ;
+- `inventory-lib.js` : validation des coûts, calcul d'écart, agrégats et neutralisation des formules CSV.
 
 Chaque test du service worker a été vérifié en réintroduisant le bug qu'il couvre. Avec `VR_EDIT_HTML="…\Modifier l'annonce _ Vinted.html" npm test`, un test tourne en plus sur la vraie page enregistrée.
 
