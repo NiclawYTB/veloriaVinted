@@ -82,3 +82,13 @@ button, input, select { font: inherit; }
   .grid.list .meta { width: auto; }
   .grid.list .acts { width: 100%; }
 }
+
+/* Gestion du stock et des SKU */
+.stock-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; min-width: 0; margin: 8px 0 2px; padding: 8px; border: 1px solid var(--line); border-radius: 6px; }
+.stock-fields legend { padding: 0 4px; color: var(--muted); font-size: 11px; }
+.stock-field { display: flex; flex-direction: column; gap: 3px; min-width: 0; color: var(--muted); font-size: 11px; }
+.stock-field:first-of-type { grid-column: 1 / -1; }
+.stock-field input { width: 100%; min-width: 0; padding: 5px 6px; border: 1px solid var(--line); border-radius: 5px; color: var(--text); background: #fff; font: inherit; }
+.stock-field input:focus { outline: 2px solid #9bd3d7; border-color: var(--teal); }
+.grid.list .stock-fields { min-width: 210px; }
+@media (max-width: 760px) { .grid.list .stock-fields { width: 100%; } }
