@@ -45,14 +45,12 @@
     field.className = 'inventory-cost';
     field.textContent = "Prix d'achat (€)";
     const input = document.createElement('input');
-    input.type = 'number';
-    input.min = '0';
-    input.step = '0.01';
+    input.type = 'text'; // « number » refuse la virgule selon la langue du navigateur
     input.inputMode = 'decimal';
     input.className = 'inventory-cost-input';
     input.dataset.costId = String(id);
     input.placeholder = 'Non renseigné';
-    input.value = Object.prototype.hasOwnProperty.call(costs, id) ? costs[id] : '';
+    input.value = Object.prototype.hasOwnProperty.call(costs, id) ? String(costs[id]).replace('.', ',') : '';
     field.appendChild(input);
 
     const delta = document.createElement('div');
@@ -92,7 +90,7 @@
         message.className = 'msg';
         message.textContent = "Entre un prix d'achat positif ou nul.";
       }
-      input.value = Object.prototype.hasOwnProperty.call(costs, id) ? costs[id] : '';
+      input.value = Object.prototype.hasOwnProperty.call(costs, id) ? String(costs[id]).replace('.', ',') : '';
       return;
     }
     if (value == null) delete costs[id];
@@ -160,7 +158,7 @@
       await chrome.storage.local.set({ [COSTS_KEY]: costs });
       document.querySelectorAll('.inventory-cost-input').forEach((input) => {
         const id = input.dataset.costId;
-        input.value = Object.prototype.hasOwnProperty.call(costs, id) ? costs[id] : '';
+        input.value = Object.prototype.hasOwnProperty.call(costs, id) ? String(costs[id]).replace('.', ',') : '';
         updateCard(id);
       });
       document.querySelectorAll('#stats .inventory-stats').forEach((node) => node.remove());
