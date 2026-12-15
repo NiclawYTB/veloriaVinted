@@ -67,3 +67,17 @@ button, input, select { font: inherit; }
 .grid.list .acts { margin: 0; padding: 0; width: 220px; }
 
 .empty { text-align: center; color: var(--muted); padding: 40px; }
+
+/* Suivi local des coûts d'achat */
+.inventory-cost { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; color: var(--muted); font-size: 12px; }
+.inventory-cost-input { width: 100%; min-width: 0; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--text); }
+.inventory-cost-input:focus { outline: 2px solid #9bd3d7; border-color: var(--teal); }
+.inventory-delta { color: var(--muted); font-size: 12px; }
+.inventory-delta strong { color: var(--text); }
+@media (max-width: 760px) {
+  .top { flex-wrap: wrap; gap: 10px; }
+  .account { width: 100%; margin-left: 0; justify-content: flex-end; }
+  .grid.list .body { flex-wrap: wrap; gap: 8px; }
+  .grid.list .meta { width: auto; }
+  .grid.list .acts { width: 100%; }
+}
