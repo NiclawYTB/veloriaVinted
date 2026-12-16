@@ -233,7 +233,9 @@ body:not(.manage) .inventory-cost,
 body:not(.manage) .inventory-delta,
 body:not(.manage) .stock-fields,
 body:not(.manage) .inventory-stats,
-body:not(.manage) .stock-stats {
+body:not(.manage) .stock-stats,
+body:not(.manage) .checklist,
+body:not(.manage) .checklist-stats {
   display: none;
 }
 
@@ -1379,6 +1381,59 @@ body.selecting .pick,
   min-width: 210px;
 }
 
+/* Liste de contrôle de préparation (mode Gestion) */
+.checklist {
+  margin: var(--space-2) 0 2px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  font-size: 12px;
+}
+
+.checklist > summary {
+  padding: var(--space-2);
+  color: var(--muted);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.checklist.complete > summary {
+  color: var(--accent-text);
+}
+
+.checklist ul {
+  margin: 0;
+  padding: 0 var(--space-2) var(--space-2);
+  list-style: none;
+}
+
+.checklist li label {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  column-gap: var(--space-2);
+  padding: 3px 0;
+  line-height: 1.35;
+}
+
+.checklist li.todo span {
+  color: var(--text);
+  font-weight: var(--weight-semibold);
+}
+
+.checklist li.ok span {
+  color: var(--muted);
+}
+
+.checklist small {
+  grid-column: 2;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.grid.list .checklist {
+  min-width: 210px;
+}
 
 /* ==========================================================================
    12. Barre de sélection et fenêtre de lot
