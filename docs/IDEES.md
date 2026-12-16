@@ -45,3 +45,32 @@ Sources : [VintedCRM](https://vintedcrm.com/fonctionnalites/), [avis VintedCRM](
 - Republication en boucle sans délai ni limite, ou « bump » automatique toutes les X heures.
 - Messages automatiques en masse aux favoris (spam).
 - Lecture ou envoi du cookie de session vers un serveur, quel qu'il soit.
+
+
+## Nouvelles idées issues de Bleam et Kavis (16/12/2026)
+
+Les outils présentés mettent en avant la préparation d'annonces à partir de photos, la rédaction assistée, l'OCR, l'aide au prix et l'assistance commerciale. Les pistes ci-dessous ont été comparées à AGENTS.md : elles détaillent des besoins encore insuffisamment spécifiés, sans remplacer les idées existantes.
+
+1. **Import groupé et regroupement intelligent des photos** : proposer des groupes de photos par article avec validation, fusion et séparation manuelles. Traitement local par défaut.
+2. **Assistant de rédaction multimodal** : préparer les champs d'une annonce à partir des photos et des informations confirmées, avec signalement des incertitudes et validation de chaque champ.
+3. **OCR des étiquettes et des mesures** : lire les informations réellement visibles, afficher la confiance et permettre la correction ; aucune donnée illisible ne doit être devinée.
+4. **Aide à l'inspection visuelle** : attirer l'attention sur des défauts potentiels à vérifier sans déclarer automatiquement l'état de l'article ni retoucher les défauts.
+5. **Score de complétude d'annonce** : grille transparente évaluant photos, titre, description, informations utiles et prix ; ne pas le présenter comme une probabilité de vente.
+6. **Simulateur de négociation** : calculer un prix plancher à partir des coûts et frais confirmés, puis préparer des réponses personnalisables à copier manuellement.
+7. **Analyse du parcours d'une annonce** : interpréter les snapshots de vues, favoris, prix et ancienneté avec des recommandations prudentes, sans prétendre mesurer les ventes non observées.
+8. **Atelier multi-annonces** : orchestrer la préparation locale de plusieurs fiches, de l'import photo à la checklist finale, sans publication automatique.
+
+### Ordre de réalisation suggéré
+
+- **Premier lot** : score de complétude (données déjà disponibles) et simulateur de négociation (réutilise coûts, stock et prix plancher).
+- **Deuxième lot** : atelier de préparation et assistant de rédaction, après choix d'une solution IA et analyse de confidentialité/coûts.
+- **Troisième lot** : import photo groupé, OCR et inspection visuelle, après prototype sur un jeu de photos de test et mesure de fiabilité.
+- **À compléter avec** : analyse des snapshots, qui dépend de la couverture et de la qualité des observations existantes.
+
+### Conditions de validation
+
+- Vérifier les règles des plateformes et les PR ouvertes avant toute implémentation.
+- Préférer le traitement local ; toute API IA externe doit être optionnelle, clairement annoncée et soumise au consentement.
+- Ne pas inclure de photos privées ou données de compte dans les tests ou le dépôt public.
+- Toute sortie IA/OCR est une suggestion à vérifier ; aucune caractéristique factuelle ne doit être inventée.
+- Garder la préparation en brouillon distincte de toute publication ou action distante.
