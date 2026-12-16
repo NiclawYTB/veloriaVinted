@@ -32,6 +32,11 @@
             <button id="export-backup" class="btn">Sauvegarder les prix</button>
             <button id="import-backup" class="btn">Importer une sauvegarde</button>
             <input id="backup-file" type="file" accept=".json,application/json" hidden>
+            <p class="menu-title">Sauvegarde complète</p>
+            <button id="export-full-backup" class="btn">Tout sauvegarder</button>
+            <button id="import-full-backup" class="btn">Restaurer une sauvegarde…</button>
+            <button id="undo-import" class="btn" hidden>Annuler le dernier import</button>
+            <input id="full-backup-file" type="file" accept=".json,application/json" hidden>
             <p class="menu-title">Réglages</p>
             <label class="menu-row">Endormie après
               <select id="stale-days">
@@ -143,6 +148,21 @@
     </form>
   </dialog>
 
+  <!-- Aperçu avant de restaurer une sauvegarde complète -->
+  <dialog id="backup-dialog" aria-labelledby="backup-title">
+    <form method="dialog">
+      <h2 id="backup-title">Restaurer cette sauvegarde ?</h2>
+      <p id="backup-date" class="muted"></p>
+      <p>Ces données de cet appareil seront <strong>remplacées</strong> (nombre actuel → nombre dans la sauvegarde) :</p>
+      <ul id="backup-preview" class="backup-preview"></ul>
+      <p class="muted">Les autres données ne changent pas. Tu pourras revenir en arrière avec « Annuler le dernier import » dans le menu Outils.</p>
+      <div class="dlg-acts">
+        <button value="cancel" class="btn">Annuler</button>
+        <button id="backup-confirm" value="import" class="btn primary">Remplacer</button>
+      </div>
+    </form>
+  </dialog>
+
   <script src="lib.js"></script>
   <script src="panel-lib.js"></script>
   <script src="inventory-lib.js"></script>
@@ -154,5 +174,7 @@
   <script src="sales-ui.js"></script>
   <script src="pricing-lib.js"></script>
   <script src="pricing-ui.js"></script>
+  <script src="backup-lib.js"></script>
+  <script src="backup-ui.js"></script>
 </body>
 </html>

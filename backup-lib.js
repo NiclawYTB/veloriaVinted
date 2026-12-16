@@ -1,0 +1,199 @@
+// Sauvegarde complète des données locales du panel : fonctions pures, testées sous Node.
+// Aucune donnée Vinted récupérable (vp_cache), aucun cookie, jeton ni état de republication n'est exporté.
+(function (root) {
+  const isNode = typeof module !== 'undefined' && module.exports;
+  const Inv = isNode ? require('./inventory-lib.js') : root.VPInventory;
+  const Stock = isNode ? require('./stock-lib.js') : root.VPStock;
+  const Sales = isNode ? require('./sales-lib.js') : root.VPSales;
+
+  const APP = 'veloria-vinted';
+  const KIND = 'full';
+  const SCHEMA_VERSION = 1;
+  const MAX_BYTES = 10 * 1024 * 1024;
+  const RESERVED = new Set(['__proto__', 'constructor', 'prototype']);
+  const ID_RE = /^[A-Za-z0-9_-]{1,128}$/;
+
+  const isPlainObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+  const validId = (id) => ID_RE.test(id) && !RESERVED.has(id);
+
+  function cleanCosts(value) {
+    const out = {}; let skipped = 0;
+    if (!isPlainObject(value)) return { value: out, skipped: 0, invalid: value != null };
+    for (const [id, raw] of Object.entries(value)) {
+      const cost = Inv.normalizeCost(raw);
+      if (!validId(id) || cost == null) { skipped++; continue; }
+      out[id] = cost;
+    }
+    return { value: out, skipped };
+  }
+
+  function cleanStock(value) {
+    const out = {}; let skipped = 0;
+    if (!isPlainObject(value)) return { value: out, skipped: 0, invalid: value != null };
+    for (const [id, raw] of Object.entries(value)) {
+      const record = validId(id) ? Stock.normalizeRecord(raw, id) : null;
+      if (!record) { skipped++; continue; }
+      out[id] = record;
+    }
+    return { value: out, skipped };
+  }
+
+  function cleanSales(value) {
+    if (!Array.isArray(value)) return { value: [], skipped: 0, invalid: value != null };
+    const out = Sales.normalizeCollection(value);
+    return { value: out, skipped: value.length - out.length };
+  }
+
+  function cleanGoals(value) {
+    try { return { value: Sales.normalizeGoals(value || {}), skipped: 0 }; }
+    catch (_) { return { value: { salesCount: null, revenue: null, profit: null }, skipped: 1 }; }
+  }
+
+  const PRICING_FIELDS = ['cost', 'fixedFees', 'feePercent', 'marginPercent', 'discountPercent', 'minimumPrice', 'askingPrice', 'offerPrice'];
+  function cleanPricingSettings(value) {
+    const out = {}; let skipped = 0;
+    if (!isPlainObject(value)) return { value: out, skipped: 0, invalid: value != null };
+    for (const key of PRICING_FIELDS) {
+      if (value[key] == null) continue;
+      if (typeof value[key] === 'string' || typeof value[key] === 'number') out[key] = String(value[key]).slice(0, 32);
+      else skipped++;
+    }
+    return { value: out, skipped };
+  }
+
+  function cleanPricingHistory(value) {
+    if (!Array.isArray(value)) return { value: [], skipped: 0, invalid: value != null };
+    const out = [];
+    for (const raw of value.slice(0, 50)) {
+      if (!isPlainObject(raw)) continue;
+      const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+      out.push({
+        at: typeof raw.at === 'string' ? raw.at.slice(0, 40) : null,
+        itemId: raw.itemId == null ? null : String(raw.itemId).slice(0, 128),
+        title: String(raw.title || 'Estimation manuelle').slice(0, 160),
+        cost: num(raw.cost), recommendedPrice: num(raw.recommendedPrice), minimumPrice: num(raw.minimumPrice),
+        potentialProfit: num(raw.potentialProfit), marginPercent: num(raw.marginPercent), discountPercent: num(raw.discountPercent),
+      });
+    }
+    return { value: out, skipped: value.length - out.length };
+  }
+
+  const UI_FIELDS = {
+    status: (v) => typeof v === 'string' && /^[a-z]{1,20}$/.test(v),
+    sort: (v) => typeof v === 'string' && /^[a-z-]{1,20}$/.test(v),
+    view: (v) => v === 'grid' || v === 'list',
+    theme: (v) => v === 'dark' || v === 'light',
+    manage: (v) => typeof v === 'boolean',
+    staleDays: (v) => Number.isInteger(v) && v >= 1 && v <= 365,
+  };
+  function cleanUi(value) {
+    const out = {}; let skipped = 0;
+    if (!isPlainObject(value)) return { value: out, skipped: 0, invalid: value != null };
+    for (const [key, ok] of Object.entries(UI_FIELDS)) {
+      if (value[key] === undefined) continue;
+      if (ok(value[key])) out[key] = value[key]; else skipped++;
+    }
+    return { value: out, skipped };
+  }
+
+  function cleanSeen(value) {
+    const out = {}; let skipped = 0;
+    if (!isPlainObject(value)) return { value: out, skipped: 0, invalid: value != null };
+    for (const [id, at] of Object.entries(value)) {
+      if (!validId(id) || typeof at !== 'number' || !Number.isFinite(at) || at < 0) { skipped++; continue; }
+      out[id] = at;
+    }
+    return { value: out, skipped };
+  }
+
+  function cleanSnaps(value) {
+    if (!Array.isArray(value)) return { value: [], skipped: 0, invalid: value != null };
+    const numberMap = (m) => {
+      const out = {};
+      if (isPlainObject(m)) for (const [k, v] of Object.entries(m)) if (!RESERVED.has(k) && typeof v === 'number' && Number.isFinite(v)) out[k] = v;
+      return out;
+    };
+    const out = value.filter((s) => isPlainObject(s) && typeof s.at === 'number' && Number.isFinite(s.at)).slice(-60)
+      .map((s) => ({ at: s.at, day: typeof s.day === 'number' ? s.day : null, views: numberMap(s.views), favourites: numberMap(s.favourites), totals: numberMap(s.totals) }));
+    return { value: out, skipped: value.length - out.length };
+  }
+
+  // Ordre d'affichage de l'aperçu. Chaque section : clé de stockage, libellé, nettoyage.
+  const SECTIONS = [
+    { key: 'vp_purchase_costs', label: 'Prix d’achat', clean: cleanCosts },
+    { key: 'vp_stock_records', label: 'Stock (SKU, quantités, emplacements)', clean: cleanStock },
+    { key: 'vp_sales', label: 'Ventes enregistrées', clean: cleanSales },
+    { key: 'vp_sales_goals', label: 'Objectifs mensuels', clean: cleanGoals },
+    { key: 'vp_pricing_settings', label: 'Réglages de l’assistant de prix', clean: cleanPricingSettings },
+    { key: 'vp_pricing_history', label: 'Historique des estimations de prix', clean: cleanPricingHistory },
+    { key: 'vp_ui', label: 'Préférences d’affichage', clean: cleanUi },
+    { key: 'vp_seen', label: 'Dates de première observation des annonces', clean: cleanSeen },
+    { key: 'vp_snaps', label: 'Historique des vues et favoris', clean: cleanSnaps },
+  ];
+  const KEYS = SECTIONS.map((s) => s.key);
+
+  function count(value) {
+    if (Array.isArray(value)) return value.length;
+    if (isPlainObject(value)) return Object.values(value).filter((v) => v != null).length;
+    return 0;
+  }
+
+  function createFullBackup(stored, { exportedAt = new Date().toISOString(), extensionVersion = '' } = {}) {
+    const data = {};
+    for (const s of SECTIONS) {
+      if (stored == null || stored[s.key] === undefined) continue;
+      data[s.key] = s.clean(stored[s.key]).value;
+    }
+    return JSON.stringify({ app: APP, kind: KIND, schemaVersion: SCHEMA_VERSION, exportedAt, extensionVersion: String(extensionVersion).slice(0, 20), data }, null, 2);
+  }
+
+  function parseFullBackup(text) {
+    if (typeof text !== 'string' || text.length > MAX_BYTES) throw new Error('Fichier invalide ou trop volumineux (10 Mo maximum).');
+    let payload;
+    try { payload = JSON.parse(text); } catch (_) { throw new Error('Le fichier ne contient pas un JSON valide.'); }
+    if (!isPlainObject(payload) || payload.app !== APP) throw new Error('Ce fichier n’est pas une sauvegarde Veloria.');
+    // Ancienne sauvegarde « prix d'achat seulement » (PR #2) : acceptée, convertie.
+    if (payload.kind === undefined && payload.schemaVersion === 1 && isPlainObject(payload.costs)) {
+      payload = { app: APP, kind: KIND, schemaVersion: 1, exportedAt: payload.exportedAt, data: { vp_purchase_costs: payload.costs } };
+    }
+    if (payload.kind !== KIND) throw new Error('Ce fichier n’est pas une sauvegarde Veloria compatible.');
+    if (typeof payload.schemaVersion !== 'number' || payload.schemaVersion > SCHEMA_VERSION) {
+      throw new Error('Cette sauvegarde vient d’une version plus récente de l’extension : mets l’extension à jour avant de l’importer.');
+    }
+    if (payload.schemaVersion !== SCHEMA_VERSION || !isPlainObject(payload.data)) throw new Error('Ce fichier n’est pas une sauvegarde Veloria compatible.');
+    const data = {}; const sections = [];
+    for (const s of SECTIONS) {
+      if (payload.data[s.key] === undefined) continue;
+      const cleaned = s.clean(payload.data[s.key]);
+      if (cleaned.invalid) throw new Error('Section illisible dans la sauvegarde : ' + s.label + '.');
+      data[s.key] = cleaned.value;
+      sections.push({ key: s.key, label: s.label, count: count(cleaned.value), skipped: cleaned.skipped });
+    }
+    if (!sections.length) throw new Error('Cette sauvegarde ne contient aucune donnée à importer.');
+    const ignored = Object.keys(payload.data).filter((k) => !KEYS.includes(k));
+    return { data, sections, ignored, exportedAt: typeof payload.exportedAt === 'string' ? payload.exportedAt : null };
+  }
+
+  // Aperçu avant import : ce qui sera remplacé, section par section.
+  function compare(current, incoming) {
+    return SECTIONS.filter((s) => incoming && incoming[s.key] !== undefined).map((s) => {
+      const before = current ? current[s.key] : undefined;
+      return {
+        key: s.key, label: s.label,
+        currentCount: count(before), incomingCount: count(incoming[s.key]),
+        changed: JSON.stringify(before === undefined ? null : before) !== JSON.stringify(incoming[s.key]),
+      };
+    });
+  }
+
+  // Point de restauration : les valeurs actuelles des sections remplacées (null = absente avant).
+  function restorePoint(current, keys, at = new Date().toISOString()) {
+    const data = {};
+    for (const key of keys) if (KEYS.includes(key)) data[key] = current && current[key] !== undefined ? current[key] : null;
+    return { at, data };
+  }
+
+  const api = { SCHEMA_VERSION, KEYS, SECTIONS, count, createFullBackup, parseFullBackup, compare, restorePoint };
+  if (isNode) module.exports = api;
+  else root.VPBackup = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
