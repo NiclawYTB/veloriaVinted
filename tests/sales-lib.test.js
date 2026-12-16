@@ -10,3 +10,12 @@ test('division par zéro ne produit pas de marge ou ROI infini',()=>{const c=S.c
 test('doublon probable détecté sans bloquer une vente distincte',()=>{assert.ok(S.findDuplicate([S.normalizeSale(base)],{...base,id:'s2'}));assert.equal(S.findDuplicate([S.normalizeSale(base)],{...base,id:'s3',receivedAmount:24}),null)});
 test('persistance/restauration JSON valide et déduplique les identifiants',()=>{const restored=S.normalizeCollection(JSON.parse(JSON.stringify([base,base,{...base,id:'bad',soldAt:'bad'}])));assert.equal(restored.length,1)});
 test('synthèse distingue recettes et bénéfices connus',()=>assert.deepEqual(S.summarize([base,{...base,id:'s2',itemId:null,purchaseCost:''}]),{salesCount:2,revenue:50,knownProfit:11.5,completeCount:1,incompleteCount:1}));
+
+const timed={...base,id:'timed-1',listedAt:'2026-12-01',soldAt:'2026-12-11',category:'Jeux vidéo'};
+test('durée avant vente calculée en jours calendaires',()=>assert.equal(S.analyzeTimeToSale([timed]).averageDays,10));
+test('analyse du délai : moyenne, médiane et extrêmes',()=>{const a=S.analyzeTimeToSale([timed,{...timed,id:'timed-2',listedAt:'2026-12-09'}]);assert.deepEqual([a.measuredCount,a.averageDays,a.medianDays,a.minDays,a.maxDays],[2,6,6,2,10])});
+test('analyse du délai : regroupement par catégorie',()=>assert.deepEqual(S.analyzeTimeToSale([timed,{...timed,id:'timed-2',category:'Vêtements'}]).byCategory.map(x=>x.category),['Jeux vidéo','Vêtements']));
+test('date de mise en ligne facultative pour les anciennes ventes',()=>{assert.equal(S.normalizeSale(base).listedAt,null);assert.equal(S.analyzeTimeToSale([base]).measuredCount,0);assert.equal(S.analyzeTimeToSale([base]).missingDateCount,1)});
+test('date de mise en ligne invalide ou postérieure à la vente refusée',()=>{assert.throws(()=>S.normalizeSale({...timed,listedAt:'2026-02-30'}));assert.throws(()=>S.normalizeSale({...timed,listedAt:'2026-12-12'}))});
+test('filtre de période appliqué à la date de vente',()=>{assert.equal(S.analyzeTimeToSale([timed],{from:'2026-12-12'}).measuredCount,0);assert.equal(S.analyzeTimeToSale([timed],{from:'2026-12-11'}).measuredCount,1)});
+test('médiane correcte avec un nombre pair de valeurs',()=>assert.equal(S.analyzeTimeToSale([timed,{...timed,id:'timed-2',listedAt:'2026-12-09'}]).medianDays,6));
