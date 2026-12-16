@@ -24,6 +24,7 @@ L'interface et les messages sont **en français**, en tutoiement, en langage sim
 | `panel.html` / `panel.css` / `panel.js` | Panel « Mes annonces » (page de l'extension). Ne fait **aucune** requête lui-même : il passe par `panelFetch`. |
 | `panel-lib.js` | Fonctions pures du panel (`normalizeItem`, `hasNextPage`, `stats`, `filterSort`, `staleInfo`, `pushSnapshot`/`baseline`/`gains`, `lastRelist`, `brandStats`, `relistPayload`…). Exporte `VPLib`. |
 | `inventory-*.js`, `stock-*.js` | Prix d'achat (PR #1, #2) et stock (PR #3). Ils décorent les cartes `.card[data-item-id]` du panel et ajoutent leurs cases dans `#stats` ; leurs champs ne s'affichent qu'en mode Gestion (`body.manage`). |
+| `sales-*.js` | Historique local des ventes et calculs de rentabilité (`vp_sales`). |
 | `tests/` | `*.test.js` (Node, `node --test`) et `e2e*.mjs` (Playwright + Chromium, faux vinted.fr). |
 | `backup-0.2.0/` | Ancienne version, à ne pas modifier. |
 
@@ -69,7 +70,7 @@ npm run test:e2e         # republication de bout en bout (≈ 5 min)
 
 - JavaScript simple, aucune dépendance, aucun bundler. Les fichiers `*-lib.js` sont purs (pas de DOM, pas de `chrome.*`) et chargés à la fois par le navigateur et par Node (motif UMD en bas de fichier).
 - Service worker : toute écriture de la file passe par `locked()`. Tout état qui doit survivre va dans `chrome.storage` (le worker s'endort).
-- Préfixes de stockage : `vr_` (republication), `vp_` (panel). Un futur module Leboncoin : `lbc_`. Clés du panel : `vp_cache` (dernière lecture), `vp_ui` (réglages d'affichage), `vp_seen` (premier jour où une annonce est vue), `vp_snaps` (une photo vues/favoris par jour, 45 j), `vp_purchase_costs`, `vp_stock_records`.
+- Préfixes de stockage : `vr_` (republication), `vp_` (panel). Un futur module Leboncoin : `lbc_`. Clés du panel : `vp_cache` (dernière lecture), `vp_ui` (réglages d'affichage), `vp_seen` (premier jour où une annonce est vue), `vp_snaps` (une photo vues/favoris par jour, 45 j), `vp_purchase_costs`, `vp_stock_records`, `vp_sales`.
 - CSS du panel : couleurs uniquement par variables (`--card`, `--text`, `--line`, `--tint`…) pour que le mode sombre (`body.dark`) marche ; `[hidden]` est forcé en `display:none`.
 - MV3 : pas de script en ligne ni de `onclick=""` dans les pages de l'extension (CSP).
 - Toujours échapper le texte venu du site avant de l'insérer en HTML (`esc()`).
@@ -99,7 +100,7 @@ Cette section est la **mémoire produit du projet**. Les agents doivent conserve
 
 ### Idées à développer en PR distinctes
 
-1. **Rentabilité réelle / calculateur de bénéfices**
+1. **Rentabilité réelle / calculateur de bénéfices — réalisée dans `feat/real-profit-calculator`**
    - Enregistrer manuellement une vente réellement conclue : prix encaissé, coût d'achat, réductions et frais applicables.
    - Calculer bénéfice net estimé, marge et retour sur coût d'achat, avec une distinction claire entre données saisies et données calculées.
    - Ne jamais présenter le prix affiché d'une annonce comme une vente réalisée.

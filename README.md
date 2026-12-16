@@ -35,7 +35,7 @@ Réglages du formulaire (mémorisés) :
 
 ![Formulaire](docs/3-formulaire.png)
 
-## Le panel en détail (v0.9.0)
+## Le panel en détail (v1.0.0)
 
 | Fonction | Ce qu'elle fait |
 |---|---|
@@ -46,6 +46,7 @@ Réglages du formulaire (mémorisés) :
 | **Par marque** | Nombre d'annonces en ligne, valeur, vues et favoris moyens par marque ; un clic filtre la liste. |
 | **Gestion** | Bouton qui affiche sur les cartes le prix d'achat et le stock (SKU, quantité, emplacement). Caché par défaut pour garder des cartes lisibles. |
 | **Outils ▾** | Exports CSV (inventaire, stock), sauvegarde / import des prix d'achat, réglage « Endormie après ». |
+| **Ventes** | Historique manuel des ventes conclues, prix réellement encaissé, coût d’achat figé, réduction, frais, port, bénéfice, marge et ROI si les données sont complètes. Recherche et filtres par date. Données locales uniquement. |
 | **Mode sombre** | 🌙 / ☀️, mémorisé ; suit le réglage du système au premier lancement. |
 | **Clavier** | `/` pour chercher, `Échap` pour quitter la sélection. |
 
@@ -76,6 +77,7 @@ Idées et pistes étudiées : [docs/IDEES.md](docs/IDEES.md).
 | `panel.html` / `panel.css` / `panel.js` | Panel « Mes annonces » (page de l'extension). Demande les données au service worker (message `panelFetch`), les garde dans `vp_cache`. N'écrit jamais rien sur Vinted. |
 | `panel-lib.js` | Fonctions pures du panel (normalisation d'une annonce, pagination, stats, filtres, tri), testées. |
 | `stock-lib.js` / `stock-ui.js` | Gestion locale des SKU, quantités et emplacements ; export CSV du stock. |
+| `sales-lib.js` / `sales-ui.js` | Historique local des ventes et calculs de rentabilité (`vp_sales`). |
 | `inventory-lib.js` / `inventory-ui.js` | Suivi local des prix d'achat, calcul d'écarts indicatifs, synthèse du coût suivi et export CSV et sauvegarde/restauration JSON versionnée des coûts. Aucune donnée financière n'est envoyée à Vinted ni à un serveur. |
 | `inject.js` | Monde MAIN. Recopie les en-têtes des appels `/api/v2` du site et les réponses JSON d'articles (penderie : `can_edit`, `is_draft`, photos en grande taille). |
 
@@ -100,6 +102,13 @@ SW : applyResult  →  suivante après le délai | pause | fin
 | Page `/items/{id}/edit` (données `itemEditModel`, `photos`, `uploadSessionId`, `CSRF_TOKEN`) | Page enregistrée le 2026-10-18 |
 
 En-têtes : `x-csrf-token` (celui écrit dans la page, identique à celui du site), `x-anon-id` (cookie `anon_id`), `locale`.
+
+## Ventes et calculs financiers
+
+- Le chiffre d'affaires correspond uniquement au montant réellement encaissé saisi pour la vente. Le prix initial et la réduction sont conservés séparément.
+- Le bénéfice, la marge et le ROI ne sont calculés que si le coût d'achat, les frais de plateforme et les frais de port sont connus. Une case vide signifie « inconnu », jamais zéro.
+- Le coût d'achat et le SKU sont copiés dans la vente au moment de son enregistrement ; les changements ultérieurs du stock ne modifient pas l'historique.
+- Clé locale : `vp_sales`. Aucun nouvel endpoint, aucune permission et aucun envoi réseau.
 
 ## Tests
 

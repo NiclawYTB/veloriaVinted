@@ -43,6 +43,7 @@
   <div id="queue" class="queue" hidden></div>
   <div id="msg" class="msg" hidden></div>
 
+  <section id="sales-app" class="sales-app" hidden aria-label="Suivi des ventes"></section>
   <section id="stats" class="stats"></section>
 
   <details id="brands" class="brands">
@@ -63,6 +64,7 @@
       <option value="favourites">Plus de favoris</option>
       <option value="title">Titre (A → Z)</option>
     </select>
+    <button id="sales-toggle" class="btn toggle" type="button" aria-pressed="false">Ventes</button>
     <button id="manage" class="btn toggle" title="Afficher les prix d’achat et le stock sur les cartes">Gestion</button>
     <button id="select" class="btn toggle" title="Choisir des annonces à republier">Sélectionner</button>
     <div class="view">
@@ -106,5 +108,7 @@
   <script src="inventory-ui.js"></script>
   <script src="stock-lib.js"></script>
   <script src="stock-ui.js"></script>
+  <script src="sales-lib.js"></script>
+  <script src="sales-ui.js"></script>
 </body>
 </html>

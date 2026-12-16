@@ -1,0 +1,21 @@
+(function(root){
+const RESERVED=new Set(['__proto__','constructor','prototype']);
+const round=n=>Math.round((n+Number.EPSILON)*100)/100;
+function amount(v){if(v==null||String(v).trim()==='')return null;const n=Number(String(v).trim().replace(',','.'));if(!Number.isFinite(n)||n<0||n>1000000000)return null;return round(n)}
+function validDate(v){if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;const d=new Date(v+'T00:00:00.000Z');return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===v}
+function normalizeSale(raw){
+ if(!raw||typeof raw!=='object'||Array.isArray(raw))throw Error('Vente invalide.');
+ const id=String(raw.id||'').trim(),soldAt=String(raw.soldAt||'');
+ if(!id||id.length>128||RESERVED.has(id))throw Error('Identifiant de vente invalide.');
+ if(!validDate(soldAt))throw Error('Date de vente invalide.');
+ const receivedAmount=amount(raw.receivedAmount);if(receivedAmount==null)throw Error('Le montant réellement encaissé est obligatoire et doit être positif ou nul.');
+ const optional={};for(const k of ['listedPrice','purchaseCost','discount','platformFees','shippingCost']){const v=raw[k],n=amount(v);if(v!=null&&String(v).trim()!==''&&n==null)throw Error('Montant invalide : '+k+'.');optional[k]=n}
+ return {id,itemId:raw.itemId==null||String(raw.itemId).trim()==''?null:String(raw.itemId).trim().slice(0,128),sku:String(raw.sku||'').trim().slice(0,64),title:String(raw.title||'').trim().slice(0,240),soldAt,receivedAmount,...optional,notes:String(raw.notes||'').trim().slice(0,2000),createdAt:raw.createdAt||new Date().toISOString()};
+}
+function calculate(raw){const s=normalizeSale(raw),feesKnown=s.platformFees!=null&&s.shippingCost!=null,feesTotal=feesKnown?round(s.platformFees+s.shippingCost):null,profit=s.purchaseCost!=null&&feesKnown?round(s.receivedAmount-s.purchaseCost-feesTotal):null;return {revenue:s.receivedAmount,itemCost:s.purchaseCost,feesTotal,profit,marginPercent:profit!=null&&s.receivedAmount>0?round(profit/s.receivedAmount*100):null,roiPercent:profit!=null&&s.purchaseCost>0?round(profit/s.purchaseCost*100):null,complete:profit!=null}}
+function summarize(rows){const list=(Array.isArray(rows)?rows:[]).map(s=>({calc:calculate(s)})),known=list.filter(x=>x.calc.profit!=null);return {salesCount:list.length,revenue:round(list.reduce((a,x)=>a+x.calc.revenue,0)),knownProfit:round(known.reduce((a,x)=>a+x.calc.profit,0)),completeCount:known.length,incompleteCount:list.length-known.length}}
+function findDuplicate(rows,candidate){const n=normalizeSale(candidate);if(!n.itemId)return null;return (rows||[]).find(raw=>{const s=normalizeSale(raw);return s.id!==n.id&&s.itemId===n.itemId&&s.soldAt===n.soldAt&&s.receivedAmount===n.receivedAmount})||null}
+function normalizeCollection(value){if(!Array.isArray(value))return [];const seen=new Set(),out=[];for(const raw of value){try{const s=normalizeSale(raw);if(!seen.has(s.id)){seen.add(s.id);out.push(s)}}catch(_){}}return out}
+const api={amount,validDate,normalizeSale,calculate,summarize,findDuplicate,normalizeCollection};
+if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.VPSales=api;
+})(typeof globalThis!=='undefined'?globalThis:this);
