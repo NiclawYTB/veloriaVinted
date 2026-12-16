@@ -102,12 +102,16 @@
         make('strong', entry.profit < 0 ? 'down' : 'up', 'Bénéfice : ' + money(entry.profit)),
         make('em', entry.belowFloor ? 'down' : 'up', entry.belowFloor ? 'Sous le plancher' : 'Au-dessus du plancher'));
       negotiation.append(row);
+      if (entry.label === 'Prix affiché' && result.discountPercent > 0) {
+        negotiation.append(make('p', 'pricing-note', 'Prix affiché après réduction anticipée : ' + money(entry.effectivePrice) + '.'));
+      }
     });
     const asking = P.normalizeMoney(input.askingPrice);
     if (asking != null) {
-      negotiation.append(make('p', asking < result.minimumPrice ? 'pricing-warning' : 'pricing-note',
-        'Comparaison : le prix demandé est ' + money(asking - result.minimumPrice) +
-        (asking < result.minimumPrice ? ' sous le plancher.' : ' au-dessus du plancher.')));
+      const askingAfterDiscount = asking * (1 - result.discountPercent / 100);
+      negotiation.append(make('p', askingAfterDiscount < result.minimumPrice ? 'pricing-warning' : 'pricing-note',
+        'Comparaison après réduction : le prix demandé est ' + money(askingAfterDiscount - result.minimumPrice) +
+        (askingAfterDiscount < result.minimumPrice ? ' sous le plancher.' : ' au-dessus du plancher.')));
     }
   }
   async function saveSettings() {
