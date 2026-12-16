@@ -35,7 +35,7 @@ Réglages du formulaire (mémorisés) :
 
 ![Formulaire](docs/3-formulaire.png)
 
-## Le panel en détail (v1.0.0)
+## Le panel en détail (v1.0.1)
 
 | Fonction | Ce qu'elle fait |
 |---|---|
@@ -47,6 +47,7 @@ Réglages du formulaire (mémorisés) :
 | **Gestion** | Bouton qui affiche sur les cartes le prix d'achat et le stock (SKU, quantité, emplacement). Caché par défaut pour garder des cartes lisibles. |
 | **Outils ▾** | Exports CSV (inventaire, stock), sauvegarde / import des prix d'achat, réglage « Endormie après ». |
 | **Ventes** | Historique manuel des ventes conclues, prix réellement encaissé, coût d’achat figé, réduction, frais, port, bénéfice, marge et ROI si les données sont complètes. Recherche et filtres par date. Données locales uniquement. |
+| **Assistant de prix** | Calcul local du prix minimum et conseillé selon coût d’achat, frais fixes / variables, marge, réduction et prix plancher. Fourchette mathématique, négociation, suggestions et historique des 50 dernières estimations. Compare aussi avec les montants réellement encaissés sur les ventes associées au même article ou SKU. Aucune cote de marché inventée et aucune modification Vinted. |
 | **Mode sombre** | 🌙 / ☀️, mémorisé ; suit le réglage du système au premier lancement. |
 | **Clavier** | `/` pour chercher, `Échap` pour quitter la sélection. |
 
@@ -78,6 +79,7 @@ Idées et pistes étudiées : [docs/IDEES.md](docs/IDEES.md).
 | `panel-lib.js` | Fonctions pures du panel (normalisation d'une annonce, pagination, stats, filtres, tri), testées. |
 | `stock-lib.js` / `stock-ui.js` | Gestion locale des SKU, quantités et emplacements ; export CSV du stock. |
 | `sales-lib.js` / `sales-ui.js` | Historique local des ventes et calculs de rentabilité (`vp_sales`). |
+| `pricing-lib.js` / `pricing-ui.js` | Calculs purs du prix plancher, prix conseillé, marge, fourchette, comparaison avec les ventes réellement encaissées et négociation ; paramètres et historique des estimations locaux (`vp_pricing_settings`, `vp_pricing_history`). |
 | `inventory-lib.js` / `inventory-ui.js` | Suivi local des prix d'achat, calcul d'écarts indicatifs, synthèse du coût suivi et export CSV et sauvegarde/restauration JSON versionnée des coûts. Aucune donnée financière n'est envoyée à Vinted ni à un serveur. |
 | `inject.js` | Monde MAIN. Recopie les en-têtes des appels `/api/v2` du site et les réponses JSON d'articles (penderie : `can_edit`, `is_draft`, photos en grande taille). |
 
@@ -102,6 +104,10 @@ SW : applyResult  →  suivante après le délai | pause | fin
 | Page `/items/{id}/edit` (données `itemEditModel`, `photos`, `uploadSessionId`, `CSRF_TOKEN`) | Page enregistrée le 2026-10-18 |
 
 En-têtes : `x-csrf-token` (celui écrit dans la page, identique à celui du site), `x-anon-id` (cookie `anon_id`), `locale`.
+
+## Assistant de prix
+
+Les estimations sont calculées uniquement à partir des paramètres saisis et, si un article est sélectionné, de son coût d'achat, son SKU et son prix affiché déjà présents dans le stockage local. Les frais variables sont un pourcentage du prix encaissé ; les frais fixes sont ajoutés au coût. La marge est calculée sur le prix encaissé après réduction et frais variables. Le prix conseillé est arrondi au demi-euro supérieur et respecte le prix minimum défini. La fourchette à 90 / 100 / 110 % est une aide de scénario, jamais une référence de marché. La comparaison historique utilise les montants réellement encaissés dans `vp_sales`, uniquement pour le même identifiant d'article ou SKU ; si aucune vente correspondante n'existe, l'assistant l'indique.
 
 ## Ventes et calculs financiers
 
