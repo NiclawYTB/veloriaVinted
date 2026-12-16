@@ -114,6 +114,7 @@ try {
   await panel.click('#manage');
   check('mode Gestion : prix d’achat et stock visibles', await panel.locator('.inventory-cost-input').first().isVisible() && await panel.locator('.stock-fields').first().isVisible());
   await panel.click('#manage');
+
   await panel.click('#sales-toggle');
   await panel.waitForSelector('#sales-app:not([hidden])');
   check('vue Ventes : historique local chargé', await panel.locator('#sales-list .sale-row').count() === 1 && /12,00/.test(await panel.textContent('#sales-list')));
@@ -122,7 +123,60 @@ try {
   check('vue Ventes : recherche dans l’historique', await panel.locator('#sales-list .sale-row').count() === 1);
   await panel.fill('#sale-search', 'introuvable');
   check('vue Ventes : recherche sans résultat gérée', /Aucune vente/.test(await panel.textContent('#sales-list')));
+  await panel.locator('[name="title"]').fill('Console test');
+  const soldAt = new Date().toISOString().slice(0, 10);
+  const listedAt = new Date(Date.now() - 10 * 864e5).toISOString().slice(0, 10);
+  await panel.locator('[name="soldAt"]').fill(soldAt);
+  await panel.locator('[name="listedAt"]').fill(listedAt);
+  await panel.locator('[name="category"]').fill('Jeux vidéo');
+  await panel.locator('[name="receivedAmount"]').fill('20');
+  await panel.locator('[name="purchaseCost"]').fill('10');
+  await panel.locator('[name="platformFees"]').fill('0');
+  await panel.locator('[name="shippingCost"]').fill('0');
+  await panel.locator('#sale-form button[type="submit"]').click();
+  check('analyse du délai : durée de 10 jours affichée', /10 j/.test(await panel.textContent('#sales-time-analysis')));
+  check('analyse du délai : statistiques par catégorie', /Jeux vidéo/.test(await panel.textContent('#sales-time-analysis')));
+  await panel.locator('#goal-month').fill(soldAt.slice(0, 7));
+  await panel.locator('[name="salesCount"]').fill('1');
+  await panel.locator('[name="revenue"]').fill('20');
+  await panel.locator('[name="profit"]').fill('10');
+  await panel.locator('#goals-form button[type="submit"]').click();
+  check('objectifs mensuels : objectifs sauvegardés et progression à 100 %', (await panel.textContent('#goal-progress')).match(/100\.0 %/g)?.length === 3);
+  await panel.locator('[name="salesCount"]').fill('2');
+  await panel.locator('#goals-form button[type="submit"]').click();
+  check('objectifs mensuels : progression recalculée après modification', /50\.0 %/.test(await panel.textContent('#goal-progress')));
   await panel.click('#sales-toggle');
+  await panel.click('#sales-toggle');
+  check('objectifs mensuels : valeurs conservées après fermeture et réouverture', await panel.locator('[name="salesCount"]').inputValue() === '2' && /50\.0 %/.test(await panel.textContent('#goal-progress')));
+  await panel.click('#sales-toggle');
+
+  await panel.click('#pricing-assistant summary');
+  await panel.selectOption('#pricing-item', '1001');
+  check('assistant de prix : coût d’achat et SKU repris du stock', await panel.inputValue('#pricing-cost') === '8,5' && /VL-1001/.test(await panel.textContent('#pricing-sku')));
+  check('assistant de prix : prix affiché repris de l’annonce', await panel.inputValue('#pricing-asking') === '11');
+  check('assistant de prix : prix minimum et conseillé calculés', await panel.locator('#pricing-results .pricing-metrics').count() === 1 && /Prix conseillé/.test(await panel.textContent('#pricing-results')));
+  check('assistant de prix : comparaison avec une vente réellement enregistrée', /12,00/.test(await panel.textContent('#pricing-results')) && /vente/.test(await panel.textContent('#pricing-suggestions')));
+  await sw.evaluate(async () => {
+    const stored = await chrome.storage.local.get(['vp_cache', 'vp_purchase_costs', 'vp_stock_records', 'vp_sales']);
+    const cache = stored.vp_cache;
+    const item = cache.items.find((entry) => String(entry.id) === '1001');
+    item.price = 13;
+    await chrome.storage.local.set({
+      vp_cache: cache,
+      vp_purchase_costs: { ...stored.vp_purchase_costs, 1001: 9 },
+      vp_stock_records: { ...stored.vp_stock_records, 1001: { ...stored.vp_stock_records[1001], sku: 'VL-1001-UPDATED' } },
+      vp_sales: [...stored.vp_sales, { id: 'sale-2', itemId: '1001', sku: 'VL-1001-UPDATED', title: 'Article 1', soldAt: '2026-12-01', receivedAmount: 14, purchaseCost: 9, platformFees: 0, shippingCost: 0 }],
+    });
+  });
+  await panel.click('#pricing-reload-items');
+  check('actualiser les articles rafraîchit les champs de l’article sélectionné', await panel.inputValue('#pricing-cost') === '9' && await panel.inputValue('#pricing-asking') === '13' && /VL-1001-UPDATED/.test(await panel.textContent('#pricing-sku')));
+  check('actualiser les articles rafraîchit les comparaisons de ventes', /14,00/.test(await panel.textContent('#pricing-results')) && /13,00/.test(await panel.textContent('#pricing-results')));
+  check('prix plancher et prix affiché minimum sont distingués', /Plancher de vente après réduction/.test(await panel.textContent('#pricing-results')) && /Prix affiché minimum/.test(await panel.textContent('#pricing-results')));
+  await panel.fill('#pricing-offer', '10');
+  check('assistant de prix : simulation de négociation affichée', /Offre reçue/.test(await panel.textContent('#pricing-negotiation')));
+  await panel.click('#pricing-save');
+  check('assistant de prix : estimation conservée dans l’historique', /Article 1/.test(await panel.textContent('#pricing-history')));
+
   await panel.click('#tools-menu summary');
   check('menu Outils : exports et sauvegarde', await panel.locator('#export-csv').isVisible() && await panel.locator('#import-backup').isVisible());
   await panel.click('#q');
