@@ -142,6 +142,16 @@ try {
   await panel.click('#pricing-save');
   check('assistant de prix : estimation conservée dans l’historique', /Article 1/.test(await panel.textContent('#pricing-history')));
 
+  await panel.click('#sales-toggle');
+  await panel.waitForSelector('#sales-app:not([hidden])');
+  check('vue Ventes : historique local chargé', await panel.locator('#sales-list .sale-row').count() === 1 && /12,00/.test(await panel.textContent('#sales-list')));
+  check('vue Ventes : bénéfice calculé avec coût et frais connus', /3,50/.test(await panel.textContent('#sales-list')));
+  await panel.fill('#sale-search', 'Article 1');
+  check('vue Ventes : recherche dans l’historique', await panel.locator('#sales-list .sale-row').count() === 1);
+  await panel.fill('#sale-search', 'introuvable');
+  check('vue Ventes : recherche sans résultat gérée', /Aucune vente/.test(await panel.textContent('#sales-list')));
+  await panel.click('#sales-toggle');
+
   await panel.click('#tools-menu summary');
   check('menu Outils : exports et sauvegarde', await panel.locator('#export-csv').isVisible() && await panel.locator('#import-backup').isVisible());
   await panel.click('#q');
