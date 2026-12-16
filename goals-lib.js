@@ -1,7 +1,7 @@
 (function(root){
 const RESERVED=new Set(['__proto__','constructor','prototype']);
 const round=n=>Math.round((n+Number.EPSILON)*100)/100;
-function validMonth(v){return typeof v==='string'&&/^\\d{4}-(0[1-9]|1[0-2])$/.test(v)}
+function validMonth(v){return typeof v==='string'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(v)}
 function target(v,key){
  if(v==null||String(v).trim()==='')return null;
  const n=Number(String(v).trim().replace(',','.'));
