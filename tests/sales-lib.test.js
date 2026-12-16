@@ -19,3 +19,11 @@ test('date de mise en ligne facultative pour les anciennes ventes',()=>{assert.e
 test('date de mise en ligne invalide ou postérieure à la vente refusée',()=>{assert.throws(()=>S.normalizeSale({...timed,listedAt:'2026-02-30'}));assert.throws(()=>S.normalizeSale({...timed,listedAt:'2026-12-12'}))});
 test('filtre de période appliqué à la date de vente',()=>{assert.equal(S.analyzeTimeToSale([timed],{from:'2026-12-12'}).measuredCount,0);assert.equal(S.analyzeTimeToSale([timed],{from:'2026-12-11'}).measuredCount,1)});
 test('médiane correcte avec un nombre pair de valeurs',()=>assert.equal(S.analyzeTimeToSale([timed,{...timed,id:'timed-2',listedAt:'2026-12-09'}]).medianDays,6));
+
+const goals={salesCount:4,revenue:100,profit:40};
+test('objectifs mensuels : progression calculée sur les ventes encaissées',()=>{const p=S.monthlyProgress([base],goals,'2026-12');assert.deepEqual([p.salesCount,p.revenue,p.knownProfit,p.progress.salesCount,p.progress.revenue,p.progress.profit],[1,25,11.5,25,25,28.75])});
+test('objectifs mensuels : ventes hors période exclues',()=>assert.equal(S.monthlyProgress([base],goals,'2026-11').salesCount,0));
+test('objectifs mensuels : bénéfice incomplet exclu mais vente comptée',()=>{const p=S.monthlyProgress([{...base,id:'unknown',purchaseCost:''}],goals,'2026-12');assert.equal(p.salesCount,1);assert.equal(p.knownProfit,0);assert.equal(p.incompleteProfitCount,1)});
+test('objectifs vides désactivent la progression',()=>{const p=S.monthlyProgress([base],{},'2026-12');assert.equal(p.progress.salesCount,null);assert.equal(p.progress.revenue,null)});
+test('objectifs négatifs, nuls ou ventes non entières refusés',()=>{assert.throws(()=>S.normalizeGoals({revenue:-1}));assert.throws(()=>S.normalizeGoals({profit:0}));assert.throws(()=>S.normalizeGoals({salesCount:1.5}))});
+test('mois invalide refusé',()=>assert.throws(()=>S.monthlyProgress([base],goals,'2026-13')));
