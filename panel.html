@@ -17,6 +17,7 @@
       <span id="who"></span>
       <span id="when" class="muted"></span>
       <button id="sales-toggle" class="btn toggle" type="button" aria-pressed="false">Ventes</button>
+      <button id="goals-toggle" class="btn toggle" type="button" aria-pressed="false">Objectifs</button>
       <details class="menu" id="tools-menu">
         <summary class="btn">Outils ▾</summary>
         <div class="menu-pop">
@@ -45,6 +46,7 @@
   <div id="msg" class="msg" hidden></div>
 
   <section id="sales-app" class="sales-app" hidden aria-label="Suivi des ventes"></section>
+  <section id="goals-app" class="goals-app" hidden aria-label="Objectifs mensuels"></section>
   <section id="stats" class="stats"></section>
 
   <details id="brands" class="brands">
@@ -110,5 +112,7 @@
   <script src="stock-ui.js"></script>
   <script src="sales-lib.js"></script>
   <script src="sales-ui.js"></script>
+  <script src="goals-lib.js"></script>
+  <script src="goals-ui.js"></script>
 </body>
 </html>
