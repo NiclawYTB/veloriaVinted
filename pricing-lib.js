@@ -33,18 +33,19 @@
     const breakEven = ceilHalf((cost + fixedFees) / (1 - feePercent / 100));
     const minimumPrice = Math.max(breakEven, userFloor);
     const discountedTarget = (cost + fixedFees) / denominator;
-    const recommendedPrice = Math.max(minimumPrice, ceilHalf(discountedTarget / (1 - discountPercent / 100)));
+    const minimumListingPrice = ceilHalf(minimumPrice / (1 - discountPercent / 100));
+    const recommendedPrice = Math.max(minimumListingPrice, ceilHalf(discountedTarget / (1 - discountPercent / 100)));
     const actualTarget = recommendedPrice * (1 - discountPercent / 100);
     const potentialProfit = profitAtPrice(actualTarget, cost, fixedFees, feePercent);
     const potentialMargin = actualTarget > 0 ? roundMoney(potentialProfit / actualTarget * 100) : 0;
     const range = [
-      { label: 'Bas', price: Math.max(minimumPrice, ceilHalf(recommendedPrice * 0.9)), factor: '90 % du prix conseillé, sans descendre sous le plancher' },
+      { label: 'Bas', price: Math.max(minimumListingPrice, ceilHalf(recommendedPrice * 0.9)), factor: '90 % du prix conseillé, sans descendre sous le plancher' },
       { label: 'Intermédiaire', price: recommendedPrice, factor: 'prix conseillé calculé avec la marge et la réduction saisies' },
-      { label: 'Haut', price: Math.max(minimumPrice, ceilHalf(recommendedPrice * 1.1)), factor: '110 % du prix conseillé, pour laisser davantage de place à la négociation' },
+      { label: 'Haut', price: Math.max(minimumListingPrice, ceilHalf(recommendedPrice * 1.1)), factor: '110 % du prix conseillé, pour laisser davantage de place à la négociation' },
     ].map((entry) => ({ ...entry, profit: profitAtPrice(entry.price * (1 - discountPercent / 100), cost, fixedFees, feePercent) }));
     return {
       valid: true, cost, fixedFees, feePercent, marginPercent, discountPercent, userFloor,
-      breakEvenPrice: breakEven, minimumPrice: roundMoney(minimumPrice),
+      breakEvenPrice: breakEven, minimumPrice: roundMoney(minimumPrice), minimumListingPrice: roundMoney(minimumListingPrice),
       recommendedPrice: roundMoney(recommendedPrice), potentialProfit,
       potentialMargin, effectiveSalePrice: roundMoney(actualTarget), range,
       explanation: [
@@ -53,6 +54,7 @@
         'Frais variables : ' + feePercent + ' % du prix encaissé',
         'Marge visée : ' + marginPercent + ' % du prix encaissé',
         'Réduction anticipée : ' + discountPercent + ' %',
+        'Prix affiché minimum pour préserver le plancher après réduction : ' + minimumListingPrice.toFixed(2) + ' €',
         'Arrondi : demi-euro supérieur',
       ],
     };
