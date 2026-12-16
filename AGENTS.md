@@ -152,3 +152,140 @@ Cette section est la **mémoire produit du projet**. Les agents doivent conserve
 ### Consigne aux agents
 
 Quand le propriétaire demande « continue », « ajoute la prochaine fonctionnalité » ou une nouvelle PR, reprendre cette feuille de route, vérifier l'état réel du dépôt et des PR, puis proposer / réaliser **la prochaine brique non déjà implémentée**. Conserver toutes les idées non traitées dans ce fichier et ne jamais les considérer comme abandonnées simplement parce qu'elles ne font pas partie de la PR actuelle.
+
+
+### Idées complémentaires à explorer (à valider par recherche et faisabilité)
+
+14. **Calculateur d'achat / sourcing**
+    - Saisir un article repéré, son prix d'achat envisagé, les frais et le prix de revente cible.
+    - Estimer le bénéfice potentiel et un prix d'achat maximum selon une marge cible définie par l'utilisateur.
+    - Séparer clairement estimation et résultat réel ; ne jamais présenter une estimation comme une vente garantie.
+15. **Suivi des achats fournisseurs / brocantes**
+    - Enregistrer date, lieu ou source d'achat, montant, notes et articles acquis.
+    - Relier un achat à un ou plusieurs articles du stock, avec répartition explicite du coût lorsqu'un lot est acheté.
+16. **Trésorerie et flux d'argent**
+    - Distinguer dépenses d'achat, recettes encaissées, frais, remboursements et argent encore immobilisé dans le stock.
+    - Afficher une période et une méthode de calcul explicites ; ne pas assimiler chiffre d'affaires, trésorerie et bénéfice.
+17. **Préparation des colis**
+    - Checklist de préparation, notes d'emballage, suivi manuel du statut et consommables utilisés.
+    - Ne pas récupérer ni stocker de données d'adresse ou d'étiquette au-delà du strict nécessaire.
+18. **Retours, annulations et litiges**
+    - Suivre les ventes annulées, remboursements, retours et articles remis en stock.
+    - Recalculer les indicateurs sans compter une vente annulée comme recette définitive.
+19. **Historique des prix**
+    - Garder les changements de prix décidés par l'utilisateur, la date et le motif éventuel.
+    - Visualiser l'évolution du prix demandé, sans la confondre avec l'évolution des prix de vente réellement observés.
+20. **Actions groupées sur le panel**
+    - Sélectionner plusieurs annonces pour appliquer des modifications locales (catégorisation interne, notes, SKU, emplacement ou export).
+    - Toute action ayant un effet sur Vinted doit être distincte, confirmée et protégée par les garde-fous existants.
+21. **Notes et étiquettes personnalisées**
+    - Ajouter des notes privées et tags internes (à nettoyer, à photographier, prêt à publier, à vérifier).
+    - Ces informations restent locales et ne sont jamais injectées dans les descriptions publiques sans validation.
+22. **Détection de doublons et qualité des données**
+    - Repérer les fiches locales potentiellement en double ou les champs incomplets (SKU identique, coût absent, quantité incohérente).
+    - Proposer une vérification ; ne jamais fusionner ou supprimer automatiquement.
+23. **Tableau de bord personnalisable**
+    - Permettre de choisir les indicateurs affichés : stock, ventes, bénéfices saisis, objectifs, articles à traiter.
+    - Conserver des valeurs par défaut lisibles et éviter les graphiques trompeurs quand les données sont insuffisantes.
+24. **Recherche et filtres avancés**
+    - Combiner recherche texte et filtres (stock disponible, SKU, coût renseigné, statut, date, catégorie).
+    - Garder des performances correctes sur un grand nombre d'annonces.
+25. **Import de données depuis d'autres outils**
+    - Import CSV avec aperçu, correspondance des colonnes, validation et rapport d'erreurs avant toute écriture.
+    - Prévoir détection des doublons, sauvegarde préalable et annulation ou restauration en cas d'erreur.
+26. **Centre de réglages et personnalisation**
+    - Paramètres de devise, seuil de stock faible, objectifs, thème, formats d'export et préférences d'affichage.
+    - Valider les valeurs et documenter les paramètres qui changent les calculs.
+27. **Aide intégrée et première configuration**
+    - Petit parcours de démarrage expliquant coûts d'achat, SKU, stock, ventes et sauvegardes.
+    - Fournir des données de démonstration facultatives clairement identifiées et supprimables.
+28. **Rapports périodiques**
+    - Générer un récapitulatif local par semaine ou par mois : ventes saisies, bénéfice calculé, stock, dépenses et objectifs.
+    - L'utilisateur choisit la période et exporte le rapport ; pas d'envoi automatique d'e-mail sans consentement explicite.
+29. **Accessibilité et ergonomie**
+    - Navigation clavier, libellés accessibles, contrastes suffisants, retours d'erreur compréhensibles et interface adaptée au mobile / petit panneau.
+30. **Diagnostic et maintenance**
+    - Écran de diagnostic non sensible : version, état des modules, stockage utilisé et erreurs récentes expurgées.
+    - Bouton d'export de diagnostic avec aperçu ; ne jamais inclure cookies, jetons, identifiants de session ou données privées.
+
+Avant d'ajouter une de ces idées, l'agent doit vérifier qu'elle répond à un vrai besoin, qu'elle n'existe pas déjà, qu'elle respecte les règles de la plateforme et qu'elle peut être testée sans appeler les vrais services.
+
+
+## Compléments validés après Product Discovery (16/12/2026)
+
+Le rapport détaillé, les sources et les critères de priorité sont dans `docs/PRODUCT_DISCOVERY.md`. Les ajouts ci-dessous complètent le backlog existant : ils ne le remplacent pas.
+
+### Nouvelles pistes produit à conserver
+
+31. **Fiche article centrale et liens multi-plateformes**
+    - Créer une fiche produit interne stable, indépendante d'une annonce, puis relier les annonces de chaque plateforme à cette fiche.
+    - Conserver les identifiants externes, URL, prix, statut et date de dernière vérification par plateforme.
+    - Objectif : éviter les doublons et préparer une synchronisation fiable. Les correspondances restent manuelles tant qu'aucune intégration autorisée et vérifiée n'existe.
+32. **Journal des mouvements de stock**
+    - Enregistrer les événements datés : achat, entrée en stock, mise en ligne, réservation, vente, retour, perte, correction.
+    - Reconstituer la quantité à partir des mouvements et conserver l'historique des corrections.
+    - Complète le champ quantité de la PR #3 : une quantité seule ne permet pas de comprendre les changements.
+33. **Répartition du prix et des coûts des ventes en lot**
+    - Pour une vente groupée, répartir le montant encaissé, les remises et les frais entre les articles selon une méthode choisie et visible.
+    - Permettre une répartition égale ou proportionnelle aux prix individuels ; garder le total de contrôle égal à la transaction.
+    - Complète la gestion des lots existante : ne pas confondre lot d'achat et vente groupée.
+34. **Rapprochement ventes, frais et versements**
+    - Enregistrer le montant de la vente, les frais réellement appliqués, les remboursements et le montant effectivement versé.
+    - Permettre une saisie manuelle et, si un format officiel/export utilisateur est disponible, un import local avec aperçu.
+    - Distinguer vente conclue, paiement en attente et argent reçu ; ne pas supposer que le prix affiché est le montant encaissé.
+35. **Registre des dépenses et justificatifs**
+    - Catégoriser les achats, emballages, déplacements et autres dépenses utiles, avec date, montant, moyen de paiement et référence de justificatif.
+    - Attacher éventuellement un fichier local, avec avertissement sur les données personnelles et limites de stockage.
+    - Proposer des exports structurés ; ne jamais présenter Veloria comme logiciel comptable certifié ni garantir la conformité fiscale.
+36. **Suivi de l'ancienneté et snapshots de performance**
+    - Enregistrer localement des snapshots datés des indicateurs déjà visibles (vues, favoris, prix et statut) lorsque l'utilisateur actualise le panel.
+    - Calculer évolution, ratio favoris/vues lorsque les données sont suffisantes, et ancienneté depuis la première observation.
+    - Les snapshots sont des observations, pas des données exhaustives ni une preuve de vente.
+37. **Liste de contrôle de préparation d'annonce**
+    - Contrôler les champs internes : photos ajoutées, description relue, défauts renseignés, prix, catégorie, coût d'achat et emplacement.
+    - Afficher les éléments manquants avant que l'utilisateur ouvre ou prépare une annonce.
+    - Ne jamais inventer ni compléter automatiquement des caractéristiques factuelles.
+38. **Étiquettes de rangement imprimables**
+    - Générer des étiquettes simples contenant SKU, emplacement et identifiant interne, avec QR code local si une bibliothèque légère et maintenable est justifiée.
+    - Le QR code ne doit contenir ni URL privée, ni cookie, ni donnée de compte.
+    - Dépend de la stabilisation du modèle SKU et du stock.
+39. **Planificateur de révision des prix**
+    - Définir des règles personnelles (âge de l'annonce, nombre de favoris, prix plancher, date de prochaine revue) et générer une liste de tâches.
+    - L'utilisateur décide et applique lui-même chaque changement sur la plateforme.
+    - Complète l'analyse et l'historique des prix sans automatiser les modifications.
+40. **Tableau de préparation des expéditions**
+    - Regrouper les ventes à préparer, checklist, date limite saisie ou connue, statut d'emballage et numéro de suivi saisi manuellement.
+    - Ne pas récupérer d'adresses ou d'étiquettes par des endpoints non documentés ; limiter les données conservées.
+41. **Modèles de réponses et journal d'offres manuel**
+    - Préparer des modèles personnalisables, les copier manuellement et noter qu'une réponse/offre a été traitée.
+    - Aucun envoi automatique, aucune relance automatique et aucun message massif.
+    - Complète les idées de messages aux favoris et CRM déjà présentes.
+42. **Sauvegarde complète et migration du modèle de données**
+    - Étendre la sauvegarde PR #2 au stock, ventes, dépenses, mouvements, lots, tags et réglages.
+    - Prévoir version de schéma, validation stricte, aperçu, détection de conflits, sauvegarde préalable et restauration testable.
+    - Ne pas écraser silencieusement les données locales.
+43. **Profils de frais par plateforme et simulateur de marge**
+    - Permettre de saisir des frais fixes/variables et des règles datées par plateforme ou type de transaction.
+    - Simuler un prix minimum et un bénéfice estimé ; afficher la règle appliquée et distinguer estimation et frais réellement constatés.
+    - Ne jamais coder des taux présentés comme universels ou permanents sans source officielle à jour.
+44. **Intégration Vinted Pro officielle (veille uniquement)**
+    - Étudier l'API Vinted Pro uniquement si le compte et l'activité sont explicitement autorisés/allowlistés par Vinted.
+    - Les intégrations officielles documentent la gestion des articles, commandes, étiquettes et webhooks, mais l'accès est restreint.
+    - Ne pas tenter d'utiliser cette API avec un compte standard, ni bâtir une intégration sur des endpoints privés non autorisés.
+
+### Ordre de priorité issu de la recherche
+
+- **P0 — conformité avant toute extension des automatisations** : examiner les conditions Vinted applicables à la republication et à l'usage de logiciels externes. Les conditions publiques consultées interdisent notamment certains outils externes non autorisés et la suppression/republication en masse. Suspendre toute extension de ces workflows tant que leur autorisation n'est pas établie. Cette vérification concerne aussi les fonctions déjà présentes ; elle ne doit pas être contournée par des délais ou des mécanismes anti-détection.
+- **P1 — socle de gestion** : terminer et tester la chaîne PR #1 → #2 → #3 ; sauvegarde complète ; modèle article central ; journal de stock ; ventes et rapprochement des versements ; répartition des ventes groupées ; dépenses ; snapshots de performance ; checklist d'annonce.
+- **P2 — productivité** : profils de frais et simulateur ; planificateur de prix ; étiquettes QR ; préparation des expéditions ; modèles de réponses manuels.
+- **P3 — dépendances externes / exploration** : multi-plateformes approfondi, intégrations autorisées, OCR local facultatif, rapports avancés et fonctions CRM plus poussées.
+
+### Garde-fous supplémentaires
+
+- Une quantité de stock est un état courant ; un journal de mouvements est la piste d'audit. Ne pas les confondre.
+- Une vente en lot doit conserver un total de transaction invariant et une méthode de ventilation explicite.
+- Les données financières doivent séparer montant affiché, prix négocié, vente conclue, frais, remboursement, versement et bénéfice calculé.
+- Toute importation doit être prévisualisée, validée et réversible ; toute exportation CSV doit neutraliser les formules.
+- Les indicateurs issus de snapshots doivent afficher leur période et leur couverture ; ne pas extrapoler les données manquantes.
+- Une intégration plateforme nécessite une source officielle ou une autorisation explicite. Une API documentée mais réservée à des comptes allowlistés n'est pas une API disponible pour tous.
+- La priorité produit est la fiabilité des données et la sécurité du compte, pas le volume d'automatisations.
