@@ -234,8 +234,12 @@ const HANDLERS = {
   },
 
   startQueue: (msg, sender) => locked(async () => {
-    const origin = sender.tab && vintedOrigin(sender.tab.url);
-    if (!origin) return { ok: false, error: 'page Vinted attendue' };
+    // Depuis le panel (page de l'extension) : lot en onglet de travail seulement, sur le site
+    // d'où viennent les annonces affichées.
+    const fromPanel = !!sender.tab && String(sender.url || '') === chrome.runtime.getURL('panel.html');
+    if (fromPanel) msg = { ...msg, mode: 'worker' };
+    const origin = fromPanel ? vintedOrigin(String(msg.origin || '')) : sender.tab && vintedOrigin(sender.tab.url);
+    if (!origin) return { ok: false, error: fromPanel ? 'Site Vinted inconnu : actualise le panel.' : 'page Vinted attendue' };
     const old = await getQueue();
     if (isActive(old)) return { ok: false, error: 'Un lot de republications est déjà en cours : mets-le en pause ou arrête-le d’abord.' };
     if (old && old.current) return { ok: false, error: 'Arrêt en cours : l’annonce en cours se termine, réessaie dans un instant.' };

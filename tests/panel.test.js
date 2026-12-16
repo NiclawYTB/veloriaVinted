@@ -92,7 +92,7 @@ function worker({ tabs = [], pageResult = { status: 200, json: { user: { id: 7 }
   ctx.importScripts = () => vm.runInContext(fs.readFileSync(path.join(ROOT, 'lib.js'), 'utf8'), ctx);
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'background.js'), 'utf8'), ctx);
   const send = (msg) => new Promise((res) => L.message[0](msg, { id: 'vr', url: 'chrome-extension://vr/panel.html' }, res));
-  return { send, calls, session };
+  return { send, calls, session, L, local };
 }
 
 test('panelFetch refuse toute requête hors liste', async () => {
@@ -139,4 +139,85 @@ test('panelFetch traduit les refus de Vinted et la session perdue', async () => 
   }
   const w = worker({ tabs: [{ id: 2, url: `${O}/` }], pageResult: { status: 200, json: null, login: true } });
   assert.match((await w.send({ type: 'panelFetch', path: '/api/v2/users/current' })).error, /pas connecté/);
+});
+
+// ------------------------------------------------------------------ v0.9 : suivi, endormies, marques, lot
+const DAY = 864e5;
+test('updateSeen garde la première date et ajoute les nouvelles', () => {
+  const s = P.updateSeen({ 1: 100, 9: 5 }, [{ id: '1' }, { id: '2' }], 500);
+  assert.deepEqual(s, { 1: 100, 2: 500 });
+});
+
+test('pushSnapshot : une photo par jour, la dernière du jour remplace', () => {
+  const it = (v) => [{ id: '1', status: 'online', views: v, favourites: 1, price: 10 }];
+  const t0 = new Date(2026, 11, 1, 10).getTime();
+  let s = P.pushSnapshot([], it(5), t0);
+  s = P.pushSnapshot(s, it(7), t0 + 3600e3);
+  assert.equal(s.length, 1);
+  assert.equal(s[0].views['1'], 7);
+  s = P.pushSnapshot(s, it(9), t0 + DAY);
+  assert.equal(s.length, 2);
+  assert.deepEqual(s[1].totals, { online: 1, value: 10, views: 9, favourites: 1 });
+  assert.equal(P.baseline(s, t0 + DAY + 1000).views['1'], 7, 'base = lecture d’au moins 20 h');
+  assert.equal(P.baseline(s, t0 + 3600e3), null);
+});
+
+test('gains : écart par annonce, rien pour une nouvelle', () => {
+  const g = P.gains({ views: { 1: 5 }, favourites: { 1: 1 } }, [{ id: '1', views: 9, favourites: 3 }, { id: '2', views: 4, favourites: 0 }]);
+  assert.deepEqual(g, { 1: { views: 4, favourites: 2 } });
+  assert.deepEqual(P.gains(null, [{ id: '1' }]), {});
+});
+
+test('lastRelist : date la plus récente, pour l’ancienne et le brouillon ; ignore les incertaines', () => {
+  const r = P.lastRelist([
+    { id: '1', at: '2026-12-01T10:00:00Z', draftId: '50' },
+    { id: '1', at: '2026-12-05T10:00:00Z', draftId: '60' },
+    { id: '2', at: '2026-12-09T10:00:00Z', draftId: null, uncertain: true },
+  ]);
+  assert.equal(r['1'], Date.parse('2026-12-05T10:00:00Z'));
+  assert.equal(r['60'], Date.parse('2026-12-05T10:00:00Z'));
+  assert.equal(r['50'], Date.parse('2026-12-01T10:00:00Z'));
+  assert.equal(r['2'], undefined);
+});
+
+test('staleInfo : en ligne depuis N jours avec peu de favoris', () => {
+  const now = Date.now();
+  const on = { status: 'online', favourites: 1 };
+  assert.deepEqual(P.staleInfo(on, { seenAt: now - 20 * DAY, now }), { age: 20, from: 'seen', stale: true });
+  assert.equal(P.staleInfo(on, { relistAt: now - 3 * DAY, seenAt: now - 60 * DAY, now }).stale, false, 'republiée récemment');
+  assert.equal(P.staleInfo({ ...on, favourites: 5 }, { seenAt: now - 40 * DAY, now }).stale, false, 'beaucoup de favoris');
+  assert.equal(P.staleInfo({ ...on, status: 'sold' }, { seenAt: now - 40 * DAY, now }), null);
+  assert.equal(P.staleInfo(on, { seenAt: now - 8 * DAY, now, days: 7 }).stale, true);
+  const items = [{ id: 'a', stale: true, status: 'online', title: '' }, { id: 'b', stale: false, status: 'online', title: '' }];
+  assert.deepEqual(P.filterSort(items, { status: 'stale' }).map((x) => x.id), ['a']);
+});
+
+test('brandStats : marques en ligne triées par nombre', () => {
+  const b = P.brandStats([
+    { status: 'online', brand: 'Nike', price: 10, views: 10, favourites: 1 },
+    { status: 'online', brand: 'Nike', price: 20, views: 30, favourites: 2 },
+    { status: 'online', brand: '', price: 5, views: 1, favourites: 0 },
+    { status: 'sold', brand: 'Zara', price: 5, views: 1, favourites: 0 },
+  ]);
+  assert.deepEqual(b.map((x) => [x.brand, x.count, x.value, x.avgViews, x.avgFav]), [['Nike', 2, 30, 20, 1.5], ['Sans marque', 1, 5, 1, 0]]);
+});
+
+test('normalizeItem garde les photos grande taille de vinted.net seulement ; relistPayload', () => {
+  const it = P.normalizeItem(raw(3, { photos: [{ id: 7, full_size_url: 'https://images1.vinted.net/f.jpg' }, { id: 8, full_size_url: 'https://evil.com/x.jpg' }] }), O);
+  assert.deepEqual(it.fullSize, { 7: 'https://images1.vinted.net/f.jpg' });
+  assert.deepEqual(P.relistPayload(it), { id: '3', title: 'Annonce 3', thumb: null, fullSize: { 7: 'https://images1.vinted.net/f.jpg' }, price: '21,00 €', stats: { views: 10, favourites: 2 } });
+});
+
+test('startQueue depuis le panel : lot en onglet de travail sur le site des annonces', async () => {
+  const w = worker({ tabs: [{ id: 2, url: `${O}/` }] });
+  const panelSender = { id: 'vr', url: 'chrome-extension://vr/panel.html', tab: { id: 900, url: 'chrome-extension://vr/panel.html' } };
+  const call = (msg) => new Promise((res) => w.L.message[0](msg, panelSender, res));
+  const bad = await call({ type: 'startQueue', mode: 'tab', items: [{ id: '5' }], settings: {}, origin: 'https://evil.com' });
+  assert.equal(bad.ok, false);
+  const r = await call({ type: 'startQueue', mode: 'tab', items: [{ id: '5', title: 'A' }], settings: {}, origin: O });
+  assert.equal(r.ok, true, r.error);
+  const q = w.local.vr_queue;
+  assert.equal(q.mode, 'worker', 'jamais en mode onglet depuis le panel');
+  assert.equal(q.origin, O);
+  assert.equal(q.items[0].id, '5');
 });

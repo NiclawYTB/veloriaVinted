@@ -31,7 +31,7 @@ function browser(state = { local: {}, tabs: new Map(), alarms: new Map(), nextTa
   });
   const chrome = {
     runtime: {
-      id: 'vr',
+      id: 'vr', getURL: (p) => `chrome-extension://vr/${p}`,
       onMessage: { addListener: (f) => L.message.push(f) },
       onStartup: { addListener: (f) => L.startup.push(f) },
       onInstalled: { addListener: (f) => L.installed.push(f) },

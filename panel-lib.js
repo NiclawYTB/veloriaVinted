@@ -19,6 +19,13 @@
     return 'online';
   }
 
+  // Photos grande taille (comme la sélection du profil) : la republication s'en sert si elle les a.
+  function fullSizeOf(photos) {
+    const o = {};
+    for (const p of photos) if (p && p.id != null && typeof p.full_size_url === 'string' && /^https:\/\/[^/]*vinted\.net\//.test(p.full_size_url)) o[p.id] = p.full_size_url;
+    return o;
+  }
+
   // Annonce brute -> forme compacte gardée dans le stockage.
   function normalizeItem(it, origin) {
     const photos = Array.isArray(it.photos) ? it.photos : [];
@@ -43,6 +50,7 @@
       status: statusOf(it),
       url: /^https?:/.test(rel) ? rel : origin + (rel.startsWith('/') ? rel : '/' + rel),
       canEdit: it.can_edit !== false,
+      fullSize: fullSizeOf(photos),
     };
   }
 
@@ -77,7 +85,8 @@
   function filterSort(items, f = {}) {
     const words = norm(f.q).split(/\s+/).filter(Boolean);
     let out = items.filter((it) => {
-      if (f.status && f.status !== 'all' && it.status !== f.status) return false;
+      if (f.status === 'stale') { if (!it.stale) return false; }
+      else if (f.status && f.status !== 'all' && it.status !== f.status) return false;
       if (!words.length) return true;
       const hay = norm(`${it.title} ${it.brand} ${it.size} ${it.condition}`);
       return words.every((w) => hay.includes(w));
@@ -88,14 +97,107 @@
       views: (a, b) => b.views - a.views,
       favourites: (a, b) => b.favourites - a.favourites,
       title: (a, b) => a.title.localeCompare(b.title, 'fr'),
+      age: (a, b) => (b.age ?? -1) - (a.age ?? -1),
+      gain: (a, b) => (b.gain ?? -Infinity) - (a.gain ?? -Infinity),
     }[f.sort];
     if (by) out = out.slice().sort(by);
     return out;
   }
 
+  // ------------------------------------------------------------------ suivi entre deux lectures
+  const DAY = 864e5;
+
+  // Première fois qu'on voit chaque annonce (le site ne donne pas sa date de mise en ligne).
+  function updateSeen(seen, items, now) {
+    const out = {};
+    for (const it of items) out[it.id] = (seen && seen[it.id]) || now;
+    return out;
+  }
+
+  // Vues et favoris à chaque lecture : { at, views: {id: n}, favourites: {id: n} }.
+  function snapshot(items, now) {
+    const views = {}, favourites = {};
+    for (const it of items) { views[it.id] = it.views; favourites[it.id] = it.favourites; }
+    return { at: now, views, favourites };
+  }
+
+  // Historique des lectures : une photo par jour (la dernière du jour la remplace), 45 jours au plus.
+  const dayOf = (ms) => { const d = new Date(ms); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
+  function pushSnapshot(snaps, items, now) {
+    const st = stats(items);
+    const snap = { ...snapshot(items, now), day: dayOf(now), totals: { online: st.online, value: st.value, views: st.views, favourites: st.favourites } };
+    const list = (snaps || []).filter((x) => x && x.day !== snap.day);
+    list.push(snap);
+    return list.sort((a, b) => a.at - b.at).slice(-45);
+  }
+  // Point de comparaison : la dernière lecture d'au moins 20 h avant `now`.
+  function baseline(snaps, now) {
+    const old = (snaps || []).filter((x) => x && x.at <= now - 20 * 3600e3);
+    return old.length ? old[old.length - 1] : null;
+  }
+
+  // Écart avec la lecture précédente, annonce par annonce (null si elle n'y était pas).
+  function gains(prev, items) {
+    const out = {};
+    if (!prev || !prev.views) return out;
+    for (const it of items) {
+      if (prev.views[it.id] == null) continue;
+      out[it.id] = { views: it.views - prev.views[it.id], favourites: it.favourites - (prev.favourites[it.id] || 0) };
+    }
+    return out;
+  }
+
+  // Dernière republication connue de chaque annonce, d'après l'historique de l'extension
+  // (vr_history : { id, at, draftId }). Le brouillon publié garde son numéro : sa date
+  // de republication compte aussi pour lui.
+  function lastRelist(history) {
+    const out = {};
+    for (const h of history || []) {
+      if (!h || !h.at || h.uncertain) continue;
+      const t = Date.parse(h.at);
+      if (!Number.isFinite(t)) continue;
+      for (const id of [h.id, h.draftId]) if (id != null && !(out[id] >= t)) out[id] = t;
+    }
+    return out;
+  }
+
+  // Annonce « endormie » : en ligne depuis au moins `days` jours (depuis sa dernière
+  // republication, sinon depuis qu'on la voit) et avec peu de favoris.
+  function staleInfo(it, { relistAt, seenAt, now, days = 14, maxFav = 2 }) {
+    if (it.status !== 'online') return null;
+    const since = relistAt || seenAt;
+    if (!since) return null;
+    const age = Math.floor((now - since) / DAY);
+    return { age, from: relistAt ? 'relist' : 'seen', stale: age >= days && it.favourites <= maxFav };
+  }
+
+  // Marques des annonces en ligne : nombre, valeur, vues et favoris moyens.
+  function brandStats(items, limit = 8) {
+    const m = new Map();
+    for (const it of items) {
+      if (it.status !== 'online') continue;
+      const k = it.brand || 'Sans marque';
+      const b = m.get(k) || { brand: k, count: 0, value: 0, views: 0, favourites: 0 };
+      b.count++; b.value += it.price || 0; b.views += it.views; b.favourites += it.favourites;
+      m.set(k, b);
+    }
+    return [...m.values()].map((b) => ({ ...b, value: Math.round(b.value * 100) / 100, avgViews: Math.round(b.views / b.count), avgFav: Math.round((b.favourites / b.count) * 10) / 10 }))
+      .sort((a, b) => b.count - a.count || b.value - a.value).slice(0, limit);
+  }
+
+  // Ce que le service worker attend pour un lot (même forme que la sélection du profil).
+  function relistPayload(it) {
+    return {
+      id: it.id, title: it.title, thumb: it.thumb, fullSize: it.fullSize || {},
+      price: it.price == null ? null : money(it.price),
+      stats: { views: it.views, favourites: it.favourites },
+    };
+  }
+
   const money = (n) => (n == null ? '—' : `${n.toFixed(2).replace('.', ',')} €`);
 
-  const api = { PER_PAGE, MAX_PAGES, wardrobeUrl, normalizeItem, hasNextPage, mergeItems, stats, filterSort, money, statusOf };
+  const api = { PER_PAGE, MAX_PAGES, wardrobeUrl, normalizeItem, hasNextPage, mergeItems, stats, filterSort, money, statusOf,
+    updateSeen, snapshot, pushSnapshot, baseline, gains, lastRelist, staleInfo, brandStats, relistPayload };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.VPLib = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

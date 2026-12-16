@@ -61,6 +61,12 @@ try {
 
   const vt = await context.newPage(); // onglet Vinted déjà ouvert (cas courant). L'onglet créé par l'extension n'est pas intercepté par Playwright.
   await vt.goto('https://www.vinted.fr/');
+  // Lectures précédentes simulées : annonces 1 à 4 vues il y a 30 jours, photo des vues d'avant-hier.
+  const DAY = 864e5, T = Date.now();
+  await sw.evaluate(({ T, DAY }) => chrome.storage.local.set({
+    vp_seen: { 1001: T - 30 * DAY, 1002: T - 30 * DAY, 1003: T - 30 * DAY, 1004: T - 30 * DAY },
+    vp_snaps: [{ at: T - 2 * DAY, day: 1, views: { 1001: 0, 1002: 2 }, favourites: { 1001: 0, 1002: 2 }, totals: { online: 24, value: 500, views: 300, favourites: 30 } }],
+  }), { T, DAY });
   const panel = await context.newPage();
   await panel.goto(`chrome-extension://${extId}/panel.html`);
   await panel.waitForFunction(() => document.querySelectorAll('.card').length > 0 && !document.querySelector('#refresh').disabled, null, { timeout: 30000 }).catch(async (e) => { console.log('MSG:', await panel.textContent('#msg'), 'HITS:', JSON.stringify(hits.map((h) => h.path)), 'PAGES:', context.pages().map((p) => p.url())); throw e; });
@@ -87,6 +93,53 @@ try {
   check('tri par prix', (await panel.locator('.card .price').first().textContent()) === '37,00 €');
   check('lien Modifier vers la page Vinted', (await panel.locator('.card a', { hasText: 'Modifier' }).first().getAttribute('href')).startsWith('https://www.vinted.fr/items/'));
   check('pas de Modifier sur une vendue', await panel.locator('.card', { has: panel.locator('.badge.sold') }).locator('a', { hasText: 'Modifier' }).count() === 0);
+
+  // ---- v0.9 : endormies, vues gagnées, design, gestion, lot depuis le panel
+  await panel.selectOption('#sort', 'vinted');
+  const staleChip = await panel.textContent('[data-status="stale"]');
+  check('3 annonces endormies (30 j, 2 favoris ou moins)', /· 3$/.test(staleChip.trim()), staleChip);
+  await panel.click('[data-status="stale"]');
+  check('filtre Endormies', await panel.locator('.card').count() === 3 && await panel.locator('.card .badge.zz').count() === 3);
+  await panel.click('[data-status="all"]');
+  const g1 = await panel.locator('.card[data-item-id="1001"] .eng').textContent();
+  check('vues gagnées depuis avant-hier sur la carte', /👁 1 \+1/.test(g1), g1);
+  const tile = await panel.locator('.stat', { hasText: 'Vues (en ligne)' }).textContent();
+  check('vues gagnées au total + mini-courbe', /\+60/.test(tile) && await panel.locator('.stat svg.spark').count() === 1, tile);
+  await panel.click('#brands summary');
+  check('tableau des marques', /Marque/.test(await panel.textContent('#brands-body')) && /24/.test(await panel.textContent('#brands-body')));
+  check('champs de gestion cachés par défaut', !(await panel.locator('.inventory-cost-input').first().isVisible()));
+  await panel.click('#manage');
+  check('mode Gestion : prix d’achat et stock visibles', await panel.locator('.inventory-cost-input').first().isVisible() && await panel.locator('.stock-fields').first().isVisible());
+  await panel.click('#manage');
+  await panel.click('#tools-menu summary');
+  check('menu Outils : exports et sauvegarde', await panel.locator('#export-csv').isVisible() && await panel.locator('#import-backup').isVisible());
+  await panel.click('#q');
+  check('le menu se ferme au clic ailleurs', !(await panel.locator('#export-csv').isVisible()));
+  await panel.click('#theme');
+  check('mode sombre', await panel.evaluate(() => document.body.classList.contains('dark')));
+  await panel.reload(); await panel.waitForSelector('.card');
+  check('mode sombre mémorisé', await panel.evaluate(() => document.body.classList.contains('dark')));
+  await panel.screenshot({ path: path.join(extDir, 'docs', '5-panel-sombre.png') });
+  await panel.click('#theme');
+
+  await panel.click('#select');
+  check('sélection : seules les annonces en ligne ont une case', await panel.locator('[data-pick]').count() === N - 3);
+  await panel.locator('.card[data-item-id="1010"] [data-pick]').check();
+  await panel.click('#sel-stale');
+  check('« + Endormies » ajoute les 3 endormies', (await panel.textContent('#selcount')).startsWith('4 annonces'));
+  await panel.click('#sel-go');
+  check('fenêtre de lot avec la liste', await panel.locator('#relist').isVisible() && await panel.locator('#relist-list li').count() === 4);
+  await panel.screenshot({ path: path.join(extDir, 'docs', '6-panel-lot.png') });
+  await panel.click('#relist-go');
+  await panel.waitForSelector('#queue:not([hidden])', { timeout: 10000 });
+  const q = await sw.evaluate(() => chrome.storage.local.get('vr_queue').then((x) => x.vr_queue));
+  check('lot créé : onglet de travail, site vinted.fr, 4 annonces', q && q.mode === 'worker' && q.origin === 'https://www.vinted.fr' && q.items.length === 4, q && q.mode);
+  check('bandeau du lot dans le panel', /0\/4/.test(await panel.textContent('#queue')));
+  await panel.click('#queue [data-q="stop"]');
+  await panel.waitForFunction(() => !/En cours|En pause/.test(document.querySelector('#queue').textContent) || document.querySelector('#queue').hidden, null, { timeout: 10000 });
+  const q2 = await sw.evaluate(() => chrome.storage.local.get('vr_queue').then((x) => x.vr_queue));
+  check('« Arrêter » arrête le lot', q2 && q2.state === 'stopped');
+  check('sélection vidée après le lancement', !(await panel.locator('#selbar').isVisible()), await panel.evaluate(() => [document.querySelector('#selbar').hidden, getComputedStyle(document.querySelector('#selbar')).display, document.body.className].join(' ')));
 
   // Rouvrir : affichage immédiat depuis la dernière lecture, sans nouvelle requête.
   const before = hits.length;

@@ -6,6 +6,8 @@ marque, taille, état, plateforme, couleurs, colis, prix, description. **C'est t
 
 ![Panel Mes annonces](docs/4-panel.png)
 
+![Panel en mode sombre](docs/5-panel-sombre.png)
+
 ![Sélection sur le profil](docs/2-selection.png)
 
 ## Installation
@@ -32,6 +34,24 @@ Réglages du formulaire (mémorisés) :
 - **mode** : brouillons seulement (voir « Limites »).
 
 ![Formulaire](docs/3-formulaire.png)
+
+## Le panel en détail (v0.9.0)
+
+| Fonction | Ce qu'elle fait |
+|---|---|
+| **Chiffres** | En ligne, valeur, vues et favoris avec l'**écart depuis la veille** (+60) et une mini-courbe des vues sur les dernières lectures (une photo par jour, 45 jours, gardée dans le navigateur). |
+| **💤 Endormies** | Annonces en ligne depuis au moins 14 jours (réglable : 7 à 30 j, menu **Outils**) avec 2 favoris ou moins. L'âge part de la dernière republication faite par l'extension, sinon du premier jour où le panel a vu l'annonce (Vinted ne donne pas la date de mise en ligne). Pastille orange sur la carte, filtre dédié, tri « En ligne depuis le plus longtemps ». |
+| **Vues gagnées** | Sur chaque carte, +N vues / +N favoris depuis la lecture d'au moins 20 h avant. Tri « Plus de vues gagnées ». |
+| **Republier depuis le panel** | **Sélectionner** (ou survoler une carte) → cocher les annonces en ligne, ou **+ Endormies** → **Republier…** → mêmes réglages que le formulaire du profil (délai, limite par jour, plage horaire, ordre aléatoire) → **Lancer**. Le lot tourne dans l'onglet de travail habituel, avec tous les garde-fous ci-dessous. Bandeau d'avancement dans le panel avec **Pause / Reprendre / Arrêter**. 50 annonces au plus. |
+| **Par marque** | Nombre d'annonces en ligne, valeur, vues et favoris moyens par marque ; un clic filtre la liste. |
+| **Gestion** | Bouton qui affiche sur les cartes le prix d'achat et le stock (SKU, quantité, emplacement). Caché par défaut pour garder des cartes lisibles. |
+| **Outils ▾** | Exports CSV (inventaire, stock), sauvegarde / import des prix d'achat, réglage « Endormie après ». |
+| **Mode sombre** | 🌙 / ☀️, mémorisé ; suit le réglage du système au premier lancement. |
+| **Clavier** | `/` pour chercher, `Échap` pour quitter la sélection. |
+
+![Lot depuis le panel](docs/6-panel-lot.png)
+
+Idées et pistes étudiées : [docs/IDEES.md](docs/IDEES.md).
 
 ## Garde-fous
 
@@ -96,7 +116,7 @@ Chaque test du service worker a été vérifié en réintroduisant le bug qu'il 
 ```bash
 npm run test:e2e-panel
 ```
-17 vérifications du panel (≈ 20 s) : seules les requêtes relevées, en-têtes du site, deux pages lues, stats, recherche, filtres, tri, cache, arrêt net sur 429 sans nouvel essai.
+35 vérifications du panel (≈ 30 s) : seules les requêtes relevées, en-têtes du site, deux pages lues, stats, recherche, filtres, tri, cache, arrêt net sur 429 sans nouvel essai, endormies, vues gagnées, marques, mode Gestion, menu Outils, mode sombre mémorisé, sélection, lot lancé depuis le panel puis arrêté.
 
 ```bash
 npm run test:e2e

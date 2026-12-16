@@ -7,7 +7,7 @@
 Extension Opera/Chrome **Manifest V3**, sans aucune dépendance ni étape de build : du JavaScript simple, chargé tel quel (`opera://extensions` → « Charger l'extension non empaquetée »). Usage **personnel** : un revendeur qui gère ses annonces Vinted.
 
 - **Republier** une annonce, seule ou par lots : chaque annonce devient un **brouillon complet** (photos, catégorie, marque, taille, état…). C'est l'utilisateur qui publie.
-- **Panel « Mes annonces »** (v0.5.0), ouvert au clic sur l'icône : toutes les annonces, stats, recherche, filtres, tri.
+- **Panel « Mes annonces »** (v0.9.0), ouvert au clic sur l'icône : toutes les annonces, stats avec écart depuis la veille, annonces endormies, marques, recherche, filtres, tri, mode sombre, mode Gestion (coûts, stock), et **lancement d'un lot de republication** depuis une sélection.
 - **Prochaine étape** : Leboncoin dans le même panel (lecture des annonces, puis publication croisée Vinted + Leboncoin). Voir « Feuille de route ».
 
 L'interface et les messages sont **en français**, en tutoiement, en langage simple.
@@ -22,7 +22,8 @@ L'interface et les messages sont **en français**, en tutoiement, en langage sim
 | `content.js` | Interface injectée dans vinted.fr (boutons, sélection sur le profil, formulaire, suivi) et exécution d'une republication dans la page Modifier. |
 | `inject.js` | Monde MAIN : recopie les en-têtes que le site envoie à `/api/v2` et les réponses JSON d'articles. |
 | `panel.html` / `panel.css` / `panel.js` | Panel « Mes annonces » (page de l'extension). Ne fait **aucune** requête lui-même : il passe par `panelFetch`. |
-| `panel-lib.js` | Fonctions pures du panel (`normalizeItem`, `hasNextPage`, `stats`, `filterSort`…). Exporte `VPLib`. |
+| `panel-lib.js` | Fonctions pures du panel (`normalizeItem`, `hasNextPage`, `stats`, `filterSort`, `staleInfo`, `pushSnapshot`/`baseline`/`gains`, `lastRelist`, `brandStats`, `relistPayload`…). Exporte `VPLib`. |
+| `inventory-*.js`, `stock-*.js` | Prix d'achat (PR #1, #2) et stock (PR #3). Ils décorent les cartes `.card[data-item-id]` du panel et ajoutent leurs cases dans `#stats` ; leurs champs ne s'affichent qu'en mode Gestion (`body.manage`). |
 | `tests/` | `*.test.js` (Node, `node --test`) et `e2e*.mjs` (Playwright + Chromium, faux vinted.fr). |
 | `backup-0.2.0/` | Ancienne version, à ne pas modifier. |
 
@@ -34,7 +35,7 @@ L'interface et les messages sont **en français**, en tutoiement, en langage sim
 4. **Aucun onglet au premier plan** : un onglet Vinted déjà ouvert, ou un onglet épinglé et **inactif** (`active: false`).
 5. **Protection du compte** : délais aléatoires, limite par jour, plage horaire, un seul lot à la fois, pause après 2 échecs de suite. Une nouvelle action en masse doit avoir les mêmes garde-fous.
 6. **Rien n'est publié automatiquement** tant que la requête de publication n'a pas été relevée dans un HAR. Une suppression n'est permise que si la nouvelle annonce est vue en ligne.
-7. **Liste fermée de requêtes pour le panel** : `PANEL_PATHS` dans `background.js`. Pour ajouter une requête, l'ajouter à cette liste **et** au README, avec sa source.
+7. **Liste fermée de requêtes pour le panel** : `PANEL_PATHS` dans `background.js`. Pour ajouter une requête, l'ajouter à cette liste **et** au README, avec sa source. Le panel peut aussi lancer un lot (`startQueue` avec `origin`) : le service worker le force en mode onglet de travail, avec les mêmes délais et limites que le profil.
 8. **Ne jamais committer** de capture HAR, de page enregistrée, de cookie, de jeton ni de données personnelles (le dépôt est **public**). Les tests utilisent des données inventées (`tests/fixture.js`).
 
 ## Requêtes connues (Vinted)
@@ -68,7 +69,8 @@ npm run test:e2e         # republication de bout en bout (≈ 5 min)
 
 - JavaScript simple, aucune dépendance, aucun bundler. Les fichiers `*-lib.js` sont purs (pas de DOM, pas de `chrome.*`) et chargés à la fois par le navigateur et par Node (motif UMD en bas de fichier).
 - Service worker : toute écriture de la file passe par `locked()`. Tout état qui doit survivre va dans `chrome.storage` (le worker s'endort).
-- Préfixes de stockage : `vr_` (republication), `vp_` (panel). Un futur module Leboncoin : `lbc_`.
+- Préfixes de stockage : `vr_` (republication), `vp_` (panel). Un futur module Leboncoin : `lbc_`. Clés du panel : `vp_cache` (dernière lecture), `vp_ui` (réglages d'affichage), `vp_seen` (premier jour où une annonce est vue), `vp_snaps` (une photo vues/favoris par jour, 45 j), `vp_purchase_costs`, `vp_stock_records`.
+- CSS du panel : couleurs uniquement par variables (`--card`, `--text`, `--line`, `--tint`…) pour que le mode sombre (`body.dark`) marche ; `[hidden]` est forcé en `display:none`.
 - MV3 : pas de script en ligne ni de `onclick=""` dans les pages de l'extension (CSP).
 - Toujours échapper le texte venu du site avant de l'insérer en HTML (`esc()`).
 - Monter la `version` du manifest et mettre à jour le README à chaque livraison.
@@ -92,6 +94,7 @@ Cette section est la **mémoire produit du projet**. Les agents doivent conserve
 - **Coûts d'achat et inventaire** — PR #1 : saisie locale du coût d'achat et export CSV.
 - **Sauvegarde / restauration** — PR #2 : export/import JSON versionné des coûts d'achat.
 - **Stock et SKU** — PR #3 : SKU, quantité et emplacement, avec export CSV.
+- **Panel v0.9.0** (branche `feat/panel-ideas`, regroupe #1 → #3 + corrections) : endormies, vues gagnées, marques, lot depuis le panel, mode sombre (idée 13 faite), mode Gestion, menu Outils. Étude du marché et idées suivantes : `docs/IDEES.md`.
 - Ces PR sont empilées dans l'ordre #1 → #2 → #3. Elles restent indépendantes du futur calcul du bénéfice réel : un prix affiché n'est pas une vente encaissée.
 
 ### Idées à développer en PR distinctes
