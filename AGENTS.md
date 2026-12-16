@@ -24,6 +24,8 @@ L'interface et les messages sont **en français**, en tutoiement, en langage sim
 | `panel.html` / `panel.css` / `panel.js` | Panel « Mes annonces » (page de l'extension). Ne fait **aucune** requête lui-même : il passe par `panelFetch`. |
 | `panel-lib.js` | Fonctions pures du panel (`normalizeItem`, `hasNextPage`, `stats`, `filterSort`, `staleInfo`, `pushSnapshot`/`baseline`/`gains`, `lastRelist`, `brandStats`, `relistPayload`…). Exporte `VPLib`. |
 | `inventory-*.js`, `stock-*.js` | Prix d'achat (PR #1, #2) et stock (PR #3). Ils décorent les cartes `.card[data-item-id]` du panel et ajoutent leurs cases dans `#stats` ; leurs champs ne s'affichent qu'en mode Gestion (`body.manage`). |
+| `sales-*.js` | Historique local des ventes et calculs de rentabilité (`vp_sales`). |
+| `pricing-lib.js`, `pricing-ui.js` | Assistant de prix (PR #7) : calculs purs, comparaison avec les ventes réelles, simulateur, suggestions et historique local. Aucun accès réseau ni écriture sur Vinted. |
 | `tests/` | `*.test.js` (Node, `node --test`) et `e2e*.mjs` (Playwright + Chromium, faux vinted.fr). |
 | `backup-0.2.0/` | Ancienne version, à ne pas modifier. |
 
@@ -69,7 +71,7 @@ npm run test:e2e         # republication de bout en bout (≈ 5 min)
 
 - JavaScript simple, aucune dépendance, aucun bundler. Les fichiers `*-lib.js` sont purs (pas de DOM, pas de `chrome.*`) et chargés à la fois par le navigateur et par Node (motif UMD en bas de fichier).
 - Service worker : toute écriture de la file passe par `locked()`. Tout état qui doit survivre va dans `chrome.storage` (le worker s'endort).
-- Préfixes de stockage : `vr_` (republication), `vp_` (panel). Un futur module Leboncoin : `lbc_`. Clés du panel : `vp_cache` (dernière lecture), `vp_ui` (réglages d'affichage), `vp_seen` (premier jour où une annonce est vue), `vp_snaps` (une photo vues/favoris par jour, 45 j), `vp_purchase_costs`, `vp_stock_records`.
+- Préfixes de stockage : `vr_` (republication), `vp_` (panel). Un futur module Leboncoin : `lbc_`. Clés du panel : `vp_cache` (dernière lecture), `vp_ui` (réglages d'affichage), `vp_seen` (premier jour où une annonce est vue), `vp_snaps` (une photo vues/favoris par jour, 45 j), `vp_purchase_costs`, `vp_stock_records`, `vp_sales`, `vp_pricing_settings`, `vp_pricing_history`.
 - CSS du panel : couleurs uniquement par variables (`--card`, `--text`, `--line`, `--tint`…) pour que le mode sombre (`body.dark`) marche ; `[hidden]` est forcé en `display:none`.
 - MV3 : pas de script en ligne ni de `onclick=""` dans les pages de l'extension (CSP).
 - Toujours échapper le texte venu du site avant de l'insérer en HTML (`esc()`).
@@ -99,25 +101,25 @@ Cette section est la **mémoire produit du projet**. Les agents doivent conserve
 
 ### Idées à développer en PR distinctes
 
-1. **Rentabilité réelle / calculateur de bénéfices**
+1. **Rentabilité réelle / calculateur de bénéfices — réalisée dans `feat/real-profit-calculator`**
    - Enregistrer manuellement une vente réellement conclue : prix encaissé, coût d'achat, réductions et frais applicables.
    - Calculer bénéfice net estimé, marge et retour sur coût d'achat, avec une distinction claire entre données saisies et données calculées.
    - Ne jamais présenter le prix affiché d'une annonce comme une vente réalisée.
 2. **Historique des ventes**
    - Historique consultable, recherche et filtres par période, statut ou catégorie.
    - Relier une vente à son annonce, son SKU et son coût d'achat lorsque ces informations existent.
-3. **Analyse du temps avant vente**
+3. **Analyse du temps avant vente — réalisée dans la PR #9**
    - Suivre la date de mise en ligne et la date de vente lorsqu'elles sont connues.
    - Calculer le délai de vente et proposer des statistiques par catégorie / période, sans inventer les dates manquantes.
 4. **Gestion des lots**
    - Permettre de regrouper plusieurs articles dans un lot, suivre leur coût total et répartir le prix de vente selon une méthode explicite.
    - Éviter de compter deux fois les articles ou leurs coûts.
-5. **Objectifs mensuels**
+5. **Objectifs mensuels — réalisés dans la PR #10**
    - Définir des objectifs configurables (ventes, chiffre d'affaires réellement encaissé, bénéfice).
    - Afficher la progression à partir des ventes enregistrées, sans confondre chiffre d'affaires, valeur du stock et bénéfice.
-6. **Analyse des prix / assistant de prix**
-   - Aider à définir un prix de mise en vente à partir des informations disponibles et de règles transparentes.
-   - Afficher une fourchette indicative et expliquer les facteurs utilisés ; ne pas prétendre connaître les prix de vente réels du marché sans données vérifiées.
+6. **Analyse des prix / assistant de prix — PR #7 (`feat/smart-pricing-assistant`)**
+   - Calculer le prix minimum et conseillé à partir du coût, des frais, de la marge, de la réduction et du prix plancher ; comparer avec les ventes réellement encaissées de l'utilisateur.
+   - Afficher une fourchette de scénarios expliquée ; ne pas prétendre connaître les prix du marché sans références vérifiées.
 7. **Générateur de descriptions**
    - Préparer des descriptions personnalisables à partir des caractéristiques saisies par l'utilisateur.
    - Ne jamais inventer l'état, la marque, la taille, les caractéristiques ou les défauts d'un article.
