@@ -62,8 +62,8 @@ test('historique sauvegardé localement : entrée et limite', () => {
 
 test('le prix conseillé et toute la fourchette respectent un plancher supérieur à la cible', () => {
   const r = P.calculate({ ...base, minimumPrice: 60 });
-  assert.equal(r.recommendedPrice, 60);
-  assert.ok(r.range.every((entry) => entry.price >= 60));
+  assert.equal(r.recommendedPrice, 67);
+  assert.ok(r.range.every((entry) => entry.price * 0.9 >= 60));
   assert.ok(r.range[0].price <= r.range[1].price && r.range[1].price <= r.range[2].price);
 });
 
@@ -78,4 +78,10 @@ test('comparaison avec les ventes réellement encaissées pour le même article 
     count: 3, average: 25, median: 25, minimum: 20, maximum: 30, latestDate: '2026-03-02',
   });
   assert.equal(P.compareSales(sales, 'missing', 'VL-missing'), null);
+});
+
+test('la réduction ne fait jamais passer le prix encaissé sous le plancher', () => {
+  const r = P.calculate({ ...base, minimumPrice: 28 });
+  assert.ok(r.effectiveSalePrice >= 28);
+  assert.ok(r.range.every((entry) => entry.price * 0.9 >= 28));
 });
