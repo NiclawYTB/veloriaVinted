@@ -47,6 +47,31 @@
   <section id="sales-app" class="sales-app" hidden aria-label="Suivi des ventes"></section>
   <section id="stats" class="stats"></section>
 
+  <details id="pricing-assistant" class="pricing-assistant">
+    <summary>Assistant de prix <span class="muted">· calcul local, sans prix de marché inventés</span></summary>
+    <div class="pricing-content">
+      <p class="muted">Calcule un prix à partir de ton coût, de tes frais et de ta marge cible. Les montants restent sur cet appareil. Rien n’est modifié sur Vinted.</p>
+      <div class="pricing-form">
+        <label>Article du stock<select id="pricing-item"><option value="">Estimation manuelle</option></select></label>
+        <p id="pricing-item-name" class="muted">Estimation manuelle</p><p id="pricing-sku" class="muted"></p>
+        <label>Coût d’achat (€)<input id="pricing-cost" inputmode="decimal" placeholder="Ex. 15,00"></label>
+        <label>Frais fixes (€)<input id="pricing-fixed-fees" inputmode="decimal" value="0"></label>
+        <label>Frais variables (%)<input id="pricing-fee-percent" inputmode="decimal" value="0"></label>
+        <label>Marge souhaitée (%)<input id="pricing-margin" inputmode="decimal" value="30"></label>
+        <label>Réduction anticipée (%)<input id="pricing-discount" inputmode="decimal" value="0"></label>
+        <label>Prix minimum acceptable (€)<input id="pricing-floor" inputmode="decimal" placeholder="Facultatif"></label>
+        <label>Prix actuellement demandé (€)<input id="pricing-asking" inputmode="decimal" placeholder="Facultatif"></label>
+        <label>Offre reçue (€)<input id="pricing-offer" inputmode="decimal" placeholder="Facultatif"></label>
+      </div>
+      <div class="pricing-actions"><button id="pricing-save" class="btn primary">Enregistrer cette estimation</button><button id="pricing-reload-items" class="btn">Actualiser les articles</button></div>
+      <p id="pricing-message" class="pricing-message" hidden></p>
+      <div id="pricing-results" aria-live="polite"></div>
+      <section class="pricing-advice"><h3>Suggestions</h3><ul id="pricing-suggestions"></ul></section>
+      <section class="pricing-advice"><h3>Simulation de négociation</h3><div id="pricing-negotiation"></div></section>
+      <section class="pricing-advice"><h3>Historique des estimations</h3><div id="pricing-history"></div></section>
+    </div>
+  </details>
+
   <details id="brands" class="brands">
     <summary>Par marque <span class="muted">(annonces en ligne)</span></summary>
     <div id="brands-body"></div>
@@ -110,5 +135,7 @@
   <script src="stock-ui.js"></script>
   <script src="sales-lib.js"></script>
   <script src="sales-ui.js"></script>
+  <script src="pricing-lib.js"></script>
+  <script src="pricing-ui.js"></script>
 </body>
 </html>
