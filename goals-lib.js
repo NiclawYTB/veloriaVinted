@@ -5,7 +5,7 @@ function validMonth(v){return typeof v==='string'&&/^\d{4}-(0[1-9]|1[0-2])$/.tes
 function target(v,key){
  if(v==null||String(v).trim()==='')return null;
  const n=Number(String(v).trim().replace(',','.'));
- if(!Number.isFinite(n)||n<0||n>1000000000)throw Error('Objectif invalide : '+key+'.');
+ if(!Number.isFinite(n)||n<=0||n>1000000000)throw Error('Objectif invalide : '+key+'.');
  if(key==='sales'&&!Number.isInteger(n))throw Error('L’objectif de ventes doit être un nombre entier.');
  return n;
 }
@@ -37,7 +37,7 @@ function summarizeMonth(rows,month,salesLib){
 function progress(actual,targetValue){
  if(targetValue==null)return null;
  if(!Number.isFinite(actual)||targetValue<=0)return {actual:0,target:targetValue,percent:0,remaining:targetValue};
- return {actual:round(actual),target:targetValue,percent:Math.min(100,Math.round(actual/targetValue*100)),remaining:round(Math.max(0,targetValue-actual))};
+ return {actual:round(actual),target:targetValue,percent:Math.max(0,Math.min(100,Math.round(actual/targetValue*100))),remaining:round(Math.max(0,targetValue-actual))};
 }
 function evaluate(summary,goal){
  const g=normalizeGoal(goal||{},summary.month)||{sales:null,revenue:null,profit:null};
