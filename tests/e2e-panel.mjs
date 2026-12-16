@@ -136,6 +136,15 @@ try {
   await panel.locator('#sale-form button[type="submit"]').click();
   check('analyse du délai : durée de 10 jours affichée', /10 j/.test(await panel.textContent('#sales-time-analysis')));
   check('analyse du délai : statistiques par catégorie', /Jeux vidéo/.test(await panel.textContent('#sales-time-analysis')));
+  await panel.locator('#goal-month').fill(soldAt.slice(0, 7));
+  await panel.locator('[name="salesCount"]').fill('1');
+  await panel.locator('[name="revenue"]').fill('20');
+  await panel.locator('[name="profit"]').fill('10');
+  await panel.locator('#goals-form button[type="submit"]').click();
+  check('objectifs mensuels : objectifs sauvegardés et progression à 100 %', (await panel.textContent('#goal-progress')).match(/100\.0 %/g)?.length === 3);
+  await panel.locator('[name="salesCount"]').fill('2');
+  await panel.locator('#goals-form button[type="submit"]').click();
+  check('objectifs mensuels : progression recalculée après modification', /50\.0 %/.test(await panel.textContent('#goal-progress')));
   await panel.click('#sales-toggle');
 
   await panel.click('#pricing-assistant summary');
