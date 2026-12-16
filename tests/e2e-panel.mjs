@@ -154,7 +154,7 @@ try {
   await panel.selectOption('#pricing-item', '1001');
   check('assistant de prix : coût d’achat et SKU repris du stock', await panel.inputValue('#pricing-cost') === '8,5' && /VL-1001/.test(await panel.textContent('#pricing-sku')));
   check('assistant de prix : prix affiché repris de l’annonce', await panel.inputValue('#pricing-asking') === '11');
-  check('assistant de prix : prix minimum et conseillé calculés', await panel.locator('#pricing-results .pricing-metrics').count() === 1 && /Prix conseillé/.test(await panel.textContent('#pricing-results')));
+  check('assistant de prix : prix minimum et conseillé calculés', await panel.locator('#pricing-results .pricing-metrics').count() === 1 && /Prix affiché conseillé/.test(await panel.textContent('#pricing-results')));
   check('assistant de prix : comparaison avec une vente réellement enregistrée', /12,00/.test(await panel.textContent('#pricing-results')) && /vente/.test(await panel.textContent('#pricing-suggestions')));
   await sw.evaluate(async () => {
     const stored = await chrome.storage.local.get(['vp_cache', 'vp_purchase_costs', 'vp_stock_records', 'vp_sales']);
