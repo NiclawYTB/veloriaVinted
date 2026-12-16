@@ -124,14 +124,14 @@ npm test
 Tests unitaires :
 - `lib.js` : lecture de la page, lignes T et JSON, brouillon, nouveaux essais, calendrier, file d'attente ;
 - service worker avec un faux `chrome.*` : onglet de travail, prise en charge unique, délais, pause et reprise, redémarrage du navigateur, rechargement de l'extension, arrêt pendant une annonce, alarme en retard hors plage, redirection vers la connexion, échecs en série ;
-- `inventory-lib.js` : validation des coûts, calcul d'écart, agrégats, neutralisation des formules CSV et validation des sauvegardes JSON ; `stock-lib.js` : SKU, quantités, synthèse et export CSV.
+- `inventory-lib.js` : validation des coûts, calcul d'écart, agrégats, neutralisation des formules CSV et validation des sauvegardes JSON ; `stock-lib.js` : SKU, quantités, synthèse et export CSV ; `pricing-lib.js` : calcul du prix minimum / conseillé, frais variables, réduction, arrondis, fourchette, négociation et comparaison avec les ventes réellement encaissées.
 
 Chaque test du service worker a été vérifié en réintroduisant le bug qu'il couvre. Avec `VR_EDIT_HTML="…\Modifier l'annonce _ Vinted.html" npm test`, un test tourne en plus sur la vraie page enregistrée.
 
 ```bash
 npm run test:e2e-panel
 ```
-35 vérifications du panel (≈ 30 s) : seules les requêtes relevées, en-têtes du site, deux pages lues, stats, recherche, filtres, tri, cache, arrêt net sur 429 sans nouvel essai, endormies, vues gagnées, marques, mode Gestion, menu Outils, mode sombre mémorisé, sélection, lot lancé depuis le panel puis arrêté.
+Vérifications du panel dans Chromium : seules les requêtes relevées, en-têtes du site, pagination, stats, recherche, filtres, tri, cache, arrêt net sur 429, endormies, vues gagnées, marques, mode Gestion, assistant de prix (coût / SKU / prix affiché, comparaison avec une vente enregistrée, négociation, historique), menu Outils, mode sombre, sélection et lot lancé depuis le panel puis arrêté.
 
 ```bash
 npm run test:e2e
