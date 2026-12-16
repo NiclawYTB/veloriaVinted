@@ -248,3 +248,17 @@ body.sales-mode #queue,body.sales-mode #stats,body.sales-mode #brands,body.sales
   .pricing-range-row, .pricing-offer-row, .pricing-history-row { grid-template-columns: 1fr 1fr; }
   .pricing-range-row span, .pricing-history-row small { grid-column: 1 / -1; }
 }
+
+
+/* Analyse du temps avant vente */
+.sales-time-analysis { margin: 18px 24px; padding: 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); box-shadow: var(--shadow); }
+.sales-analysis-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; }
+.sales-analysis-head h3 { margin: 0; font-size: 16px; }
+.sales-analysis-stats { display: grid; grid-template-columns: repeat(auto-fit,minmax(120px,1fr)); gap: 10px; margin-top: 12px; }
+.sales-analysis-stats > div { display: flex; flex-direction: column; gap: 2px; padding: 10px; border-radius: 6px; background: var(--bg); }
+.sales-analysis-stats b { font-size: 20px; }
+.sales-analysis-stats span,.sales-category-breakdown { color: var(--muted); font-size: 12px; }
+.sales-category-breakdown { display: grid; gap: 6px; margin-top: 12px; }
+.sales-category-breakdown > b { color: var(--text); font-size: 13px; }
+.sales-category-breakdown > div { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding-top: 6px; border-top: 1px solid var(--line); }
+@media (max-width: 600px) { .sales-time-analysis { margin: 14px 12px; } .sales-category-breakdown > div { flex-direction: column; gap: 2px; } }
