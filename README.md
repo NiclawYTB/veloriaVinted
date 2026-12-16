@@ -35,7 +35,7 @@ Réglages du formulaire (mémorisés) :
 
 ![Formulaire](docs/3-formulaire.png)
 
-## Le panel en détail (v1.0.1)
+## Le panel en détail (v1.0.2)
 
 | Fonction | Ce qu'elle fait |
 |---|---|
@@ -47,7 +47,7 @@ Réglages du formulaire (mémorisés) :
 | **Gestion** | Bouton qui affiche sur les cartes le prix d'achat et le stock (SKU, quantité, emplacement). Caché par défaut pour garder des cartes lisibles. |
 | **Outils ▾** | Exports CSV (inventaire, stock), sauvegarde / import des prix d'achat, réglage « Endormie après ». |
 | **Ventes** | Historique manuel des ventes conclues, prix réellement encaissé, coût d’achat figé, réduction, frais, port, bénéfice, marge et ROI si les données sont complètes. Recherche et filtres par date. Données locales uniquement. |
-| **Assistant de prix** | Calcul local du prix minimum et conseillé selon coût d’achat, frais fixes / variables, marge, réduction et prix plancher. Fourchette mathématique, négociation, suggestions et historique des 50 dernières estimations. Compare aussi avec les montants réellement encaissés sur les ventes associées au même article ou SKU. Aucune cote de marché inventée et aucune modification Vinted. |
+| **Assistant de prix** | Calcul local du plancher de vente après réduction, du prix affiché minimum et du prix conseillé selon coût d’achat, frais fixes / variables, marge et réduction. Fourchette mathématique, négociation, suggestions et historique des 50 dernières estimations. Le bouton d’actualisation recharge aussi les coûts, le stock et les ventes liés à l’article sélectionné. Compare aussi avec les montants réellement encaissés sur les ventes associées au même article ou SKU. Aucune cote de marché inventée et aucune modification Vinted. |
 | **Mode sombre** | 🌙 / ☀️, mémorisé ; suit le réglage du système au premier lancement. |
 | **Clavier** | `/` pour chercher, `Échap` pour quitter la sélection. |
 
