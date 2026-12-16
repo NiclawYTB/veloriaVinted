@@ -146,6 +146,9 @@ try {
   await panel.locator('#goals-form button[type="submit"]').click();
   check('objectifs mensuels : progression recalculée après modification', /50\.0 %/.test(await panel.textContent('#goal-progress')));
   await panel.click('#sales-toggle');
+  await panel.click('#sales-toggle');
+  check('objectifs mensuels : valeurs conservées après fermeture et réouverture', await panel.locator('[name="salesCount"]').inputValue() === '2' && /50\.0 %/.test(await panel.textContent('#goal-progress')));
+  await panel.click('#sales-toggle');
 
   await panel.click('#pricing-assistant summary');
   await panel.selectOption('#pricing-item', '1001');
