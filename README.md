@@ -133,7 +133,7 @@ Chaque test du service worker a été vérifié en réintroduisant le bug qu'il 
 ```bash
 npm run test:e2e-panel
 ```
-Le scénario couvre aussi la vue Objectifs : changement de mois, progression sur les ventes réelles, sauvegarde locale des trois objectifs et exclusivité des vues. 35 vérifications historiques du panel (≈ 30 s) : seules les requêtes relevées, en-têtes du site, deux pages lues, stats, recherche, filtres, tri, cache, arrêt net sur 429 sans nouvel essai, endormies, vues gagnées, marques, mode Gestion, menu Outils, mode sombre mémorisé, sélection, lot lancé depuis le panel puis arrêté.
+Le scénario couvre aussi la vue Objectifs : changement de mois, progression sur les ventes réelles, sauvegarde locale des trois objectifs et exclusivité des vues. seules les requêtes relevées, en-têtes du site, deux pages lues, stats, recherche, filtres, tri, cache, arrêt net sur 429 sans nouvel essai, endormies, vues gagnées, marques, mode Gestion, menu Outils, mode sombre mémorisé, sélection, lot lancé depuis le panel puis arrêté.
 
 ```bash
 npm run test:e2e
