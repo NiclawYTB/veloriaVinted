@@ -44,13 +44,13 @@ test('propositions bas/intermédiaire/haut sont ordonnées et expliquées', () =
 test('simulation compare prix affiché, offre et plancher', () => {
   const r = P.simulateOffers({ ...base, askingPrice: 40, offerPrice: 30 });
   assert.deepEqual(r.proposals.map((x) => x.price), [40, 30, 20]);
-  assert.equal(r.proposals[0].profit, 22);
+  assert.equal(r.proposals[0].profit, 18.2);
   assert.equal(r.proposals[1].profit, 12.5);
   assert.equal(r.proposals[2].belowFloor, false);
 });
 test('un prix inférieur au coût est signalé comme une perte', () => {
   const r = P.simulateOffers({ ...base, askingPrice: 10, offerPrice: 12 });
-  assert.equal(r.proposals[0].profit, -6.5);
+  assert.equal(r.proposals[0].profit, -7.45);
   assert.equal(r.proposals[0].belowFloor, true);
 });
 test('historique sauvegardé localement : entrée et limite', () => {
@@ -84,4 +84,18 @@ test('la réduction ne fait jamais passer le prix encaissé sous le plancher', (
   const r = P.calculate({ ...base, minimumPrice: 28 });
   assert.ok(r.effectiveSalePrice >= 28);
   assert.ok(r.range.every((entry) => entry.price * 0.9 >= 28));
+});
+
+test('le prix affiché est simulé après la réduction, mais une offre reçue reste brute', () => {
+  const r = P.simulateOffers({ ...base, askingPrice: 40, offerPrice: 30, minimumPrice: 28 });
+  assert.equal(r.proposals[0].effectivePrice, 36);
+  assert.equal(r.proposals[0].profit, 18.2);
+  assert.equal(r.proposals[1].effectivePrice, 30);
+  assert.equal(r.proposals[1].profit, 12.5);
+  assert.equal(r.proposals[1].belowFloor, false);
+});
+test('la suggestion tient compte de la réduction sur le prix affiché', () => {
+  const input = { ...base, askingPrice: 30, discountPercent: 20, minimumPrice: 28 };
+  const result = P.calculate(input);
+  assert.ok(P.suggestions(input, result).some((line) => line.includes('Après la réduction anticipée')));
 });
