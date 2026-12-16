@@ -96,6 +96,8 @@ Cette section est la **mémoire produit du projet**. Les agents doivent conserve
 - **Sauvegarde / restauration** — PR #2 : export/import JSON versionné des coûts d'achat.
 - **Stock et SKU** — PR #3 : SKU, quantité et emplacement, avec export CSV.
 - **Panel v0.9.0** (branche `feat/panel-ideas`, regroupe #1 → #3 + corrections) : endormies, vues gagnées, marques, lot depuis le panel, mode sombre (idée 13 faite), mode Gestion, menu Outils. Étude du marché et idées suivantes : `docs/IDEES.md`.
+- **Ventes et rentabilité réelle** — PR #6 : saisie des ventes conclues, historique local et calculs financiers.
+- **Objectifs mensuels** — PR #8 : objectifs ventes / chiffre d'affaires encaissé / bénéfice, progression par mois et stockage local dans `vp_monthly_goals`.
 - Ces PR sont empilées dans l'ordre #1 → #2 → #3. Elles restent indépendantes du futur calcul du bénéfice réel : un prix affiché n'est pas une vente encaissée.
 
 ### Idées à développer en PR distinctes
