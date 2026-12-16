@@ -26,6 +26,7 @@ L'interface et les messages sont **en français**, en tutoiement, en langage sim
 | `inventory-*.js`, `stock-*.js` | Prix d'achat (PR #1, #2) et stock (PR #3). Ils décorent les cartes `.card[data-item-id]` du panel et ajoutent leurs cases dans `#stats` ; leurs champs ne s'affichent qu'en mode Gestion (`body.manage`). |
 | `sales-*.js` | Historique local des ventes et calculs de rentabilité (`vp_sales`). |
 | `pricing-lib.js`, `pricing-ui.js` | Assistant de prix (PR #7) : calculs purs, comparaison avec les ventes réelles, simulateur, suggestions et historique local. Aucun accès réseau ni écriture sur Vinted. |
+| `expenses-lib.js`, `expenses-ui.js` | Registre des dépenses (`vp_expenses`), affiché sous la vue Ventes. Les achats d'articles à revendre (catégorie `stock`) sont exclus du résultat net : leur coût est déjà dans le bénéfice de chaque vente. |
 | `backup-lib.js`, `backup-ui.js` | Sauvegarde complète de toutes les clés `vp_` saisies par l'utilisateur (pas `vp_cache`, pas `vr_`), aperçu avant import, point de restauration `vp_restore_point`. Toute nouvelle clé de données locale doit être ajoutée à `SECTIONS` dans `backup-lib.js`. |
 | `tests/` | `*.test.js` (Node, `node --test`) et `e2e*.mjs` (Playwright + Chromium, faux vinted.fr). |
 | `backup-0.2.0/` | Ancienne version, à ne pas modifier. |
@@ -72,7 +73,7 @@ npm run test:e2e         # republication de bout en bout (≈ 5 min)
 
 - JavaScript simple, aucune dépendance, aucun bundler. Les fichiers `*-lib.js` sont purs (pas de DOM, pas de `chrome.*`) et chargés à la fois par le navigateur et par Node (motif UMD en bas de fichier).
 - Service worker : toute écriture de la file passe par `locked()`. Tout état qui doit survivre va dans `chrome.storage` (le worker s'endort).
-- Préfixes de stockage : `vr_` (republication), `vp_` (panel). Un futur module Leboncoin : `lbc_`. Clés du panel : `vp_cache` (dernière lecture), `vp_ui` (réglages d'affichage), `vp_seen` (premier jour où une annonce est vue), `vp_snaps` (une photo vues/favoris par jour, 45 j), `vp_purchase_costs`, `vp_stock_records`, `vp_sales`, `vp_pricing_settings`, `vp_pricing_history`, `vp_sales_goals`, `vp_restore_point`.
+- Préfixes de stockage : `vr_` (republication), `vp_` (panel). Un futur module Leboncoin : `lbc_`. Clés du panel : `vp_cache` (dernière lecture), `vp_ui` (réglages d'affichage), `vp_seen` (premier jour où une annonce est vue), `vp_snaps` (une photo vues/favoris par jour, 45 j), `vp_purchase_costs`, `vp_stock_records`, `vp_sales`, `vp_pricing_settings`, `vp_pricing_history`, `vp_sales_goals`, `vp_expenses`, `vp_restore_point`.
 - CSS du panel : couleurs uniquement par variables (`--card`, `--text`, `--line`, `--tint`…) pour que le mode sombre (`body.dark`) marche ; `[hidden]` est forcé en `display:none`.
 - MV3 : pas de script en ligne ni de `onclick=""` dans les pages de l'extension (CSP).
 - Toujours échapper le texte venu du site avant de l'insérer en HTML (`esc()`).
@@ -236,7 +237,7 @@ Le rapport détaillé, les sources et les critères de priorité sont dans `docs
     - Enregistrer le montant de la vente, les frais réellement appliqués, les remboursements et le montant effectivement versé.
     - Permettre une saisie manuelle et, si un format officiel/export utilisateur est disponible, un import local avec aperçu.
     - Distinguer vente conclue, paiement en attente et argent reçu ; ne pas supposer que le prix affiché est le montant encaissé.
-35. **Registre des dépenses et justificatifs**
+35. **Registre des dépenses et justificatifs — réalisé en v1.3.0 (sans pièce jointe : seule une référence de justificatif est notée)**
     - Catégoriser les achats, emballages, déplacements et autres dépenses utiles, avec date, montant, moyen de paiement et référence de justificatif.
     - Attacher éventuellement un fichier local, avec avertissement sur les données personnelles et limites de stockage.
     - Proposer des exports structurés ; ne jamais présenter Veloria comme logiciel comptable certifié ni garantir la conformité fiscale.

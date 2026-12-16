@@ -123,16 +123,16 @@ try {
   check('vue Ventes : recherche dans l’historique', await panel.locator('#sales-list .sale-row').count() === 1);
   await panel.fill('#sale-search', 'introuvable');
   check('vue Ventes : recherche sans résultat gérée', /Aucune vente/.test(await panel.textContent('#sales-list')));
-  await panel.locator('[name="title"]').fill('Console test');
+  await panel.locator('#sale-form [name="title"]').fill('Console test');
   const soldAt = new Date().toISOString().slice(0, 10);
   const listedAt = new Date(Date.now() - 10 * 864e5).toISOString().slice(0, 10);
-  await panel.locator('[name="soldAt"]').fill(soldAt);
-  await panel.locator('[name="listedAt"]').fill(listedAt);
-  await panel.locator('[name="category"]').fill('Jeux vidéo');
-  await panel.locator('[name="receivedAmount"]').fill('20');
-  await panel.locator('[name="purchaseCost"]').fill('10');
-  await panel.locator('[name="platformFees"]').fill('0');
-  await panel.locator('[name="shippingCost"]').fill('0');
+  await panel.locator('#sale-form [name="soldAt"]').fill(soldAt);
+  await panel.locator('#sale-form [name="listedAt"]').fill(listedAt);
+  await panel.locator('#sale-form [name="category"]').fill('Jeux vidéo');
+  await panel.locator('#sale-form [name="receivedAmount"]').fill('20');
+  await panel.locator('#sale-form [name="purchaseCost"]').fill('10');
+  await panel.locator('#sale-form [name="platformFees"]').fill('0');
+  await panel.locator('#sale-form [name="shippingCost"]').fill('0');
   await panel.locator('#sale-form button[type="submit"]').click();
   check('analyse du délai : durée de 10 jours affichée', /10 j/.test(await panel.textContent('#sales-time-analysis')));
   check('analyse du délai : statistiques par catégorie', /Jeux vidéo/.test(await panel.textContent('#sales-time-analysis')));
@@ -148,6 +148,32 @@ try {
   await panel.click('#sales-toggle');
   await panel.click('#sales-toggle');
   check('objectifs mensuels : valeurs conservées après fermeture et réouverture', await panel.locator('[name="salesCount"]').inputValue() === '2' && /50\.0 %/.test(await panel.textContent('#goal-progress')));
+
+  // ---- Registre des dépenses (sous la vue Ventes)
+  check('dépenses : registre affiché avec la vue Ventes', await panel.locator('#expenses-app').isVisible() && /Aucune dépense/.test(await panel.textContent('#expense-list')));
+  const addExpense = async (category, amount, label) => {
+    await panel.locator('#expense-form [name="date"]').fill(soldAt);
+    await panel.selectOption('#expense-form [name="category"]', category);
+    await panel.locator('#expense-form [name="amount"]').fill(amount);
+    await panel.locator('#expense-form [name="label"]').fill(label);
+    await panel.locator('#expense-form button[type="submit"]').click();
+    await panel.waitForFunction((l) => document.querySelector('#expense-list').textContent.includes(l), label);
+  };
+  await addExpense('packaging', '4,50', 'Enveloppes bulles');
+  await addExpense('stock', '7', 'Lot brocante');
+  const expSummary = await panel.textContent('#expense-summary');
+  check('dépenses : total, fonctionnement et achats de stock séparés', /11,50/.test(expSummary) && /4,50/.test(expSummary) && /7,00/.test(expSummary), expSummary);
+  check('dépenses : résultat net = bénéfice des ventes − fonctionnement (10 − 4,50)', /5,50/.test(expSummary), expSummary);
+  await panel.selectOption('#expense-category', 'stock');
+  check('dépenses : filtre par catégorie', await panel.locator('#expense-list .sale-row').count() === 1 && /Lot brocante/.test(await panel.textContent('#expense-list')));
+  await panel.selectOption('#expense-category', '');
+  const [expDl] = await Promise.all([panel.waitForEvent('download'), panel.click('#export-expenses-csv')]);
+  check('dépenses : export CSV', /Enveloppes bulles/.test(await (await import('node:fs/promises')).readFile(await expDl.path(), 'utf8')));
+  const storedExp = await sw.evaluate(() => chrome.storage.local.get('vp_expenses').then((x) => x.vp_expenses));
+  check('dépenses : enregistrées localement', Array.isArray(storedExp) && storedExp.length === 2);
+  await panel.click('#sales-toggle');
+  check('dépenses : masquées en dehors de la vue Ventes', !(await panel.locator('#expenses-app').isVisible()));
+  await panel.click('#sales-toggle');
   await panel.click('#sales-toggle');
 
   await panel.click('#pricing-assistant summary');
