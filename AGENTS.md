@@ -206,3 +206,83 @@ Quand le propriétaire demande « continue », « ajoute la prochaine fonctionna
     - Bouton d'export de diagnostic avec aperçu ; ne jamais inclure cookies, jetons, identifiants de session ou données privées.
 
 Avant d'ajouter une de ces idées, l'agent doit vérifier qu'elle répond à un vrai besoin, qu'elle n'existe pas déjà, qu'elle respecte les règles de la plateforme et qu'elle peut être testée sans appeler les vrais services.
+
+
+## Compléments validés après Product Discovery (16/12/2026)
+
+Le rapport détaillé, les sources et les critères de priorité sont dans `docs/PRODUCT_DISCOVERY.md`. Les ajouts ci-dessous complètent le backlog existant : ils ne le remplacent pas.
+
+### Nouvelles pistes produit à conserver
+
+31. **Fiche article centrale et liens multi-plateformes**
+    - Créer une fiche produit interne stable, indépendante d'une annonce, puis relier les annonces de chaque plateforme à cette fiche.
+    - Conserver les identifiants externes, URL, prix, statut et date de dernière vérification par plateforme.
+    - Objectif : éviter les doublons et préparer une synchronisation fiable. Les correspondances restent manuelles tant qu'aucune intégration autorisée et vérifiée n'existe.
+32. **Journal des mouvements de stock**
+    - Enregistrer les événements datés : achat, entrée en stock, mise en ligne, réservation, vente, retour, perte, correction.
+    - Reconstituer la quantité à partir des mouvements et conserver l'historique des corrections.
+    - Complète le champ quantité de la PR #3 : une quantité seule ne permet pas de comprendre les changements.
+33. **Répartition du prix et des coûts des ventes en lot**
+    - Pour une vente groupée, répartir le montant encaissé, les remises et les frais entre les articles selon une méthode choisie et visible.
+    - Permettre une répartition égale ou proportionnelle aux prix individuels ; garder le total de contrôle égal à la transaction.
+    - Complète la gestion des lots existante : ne pas confondre lot d'achat et vente groupée.
+34. **Rapprochement ventes, frais et versements**
+    - Enregistrer le montant de la vente, les frais réellement appliqués, les remboursements et le montant effectivement versé.
+    - Permettre une saisie manuelle et, si un format officiel/export utilisateur est disponible, un import local avec aperçu.
+    - Distinguer vente conclue, paiement en attente et argent reçu ; ne pas supposer que le prix affiché est le montant encaissé.
+35. **Registre des dépenses et justificatifs**
+    - Catégoriser les achats, emballages, déplacements et autres dépenses utiles, avec date, montant, moyen de paiement et référence de justificatif.
+    - Attacher éventuellement un fichier local, avec avertissement sur les données personnelles et limites de stockage.
+    - Proposer des exports structurés ; ne jamais présenter Veloria comme logiciel comptable certifié ni garantir la conformité fiscale.
+36. **Suivi de l'ancienneté et snapshots de performance**
+    - Enregistrer localement des snapshots datés des indicateurs déjà visibles (vues, favoris, prix et statut) lorsque l'utilisateur actualise le panel.
+    - Calculer évolution, ratio favoris/vues lorsque les données sont suffisantes, et ancienneté depuis la première observation.
+    - Les snapshots sont des observations, pas des données exhaustives ni une preuve de vente.
+37. **Liste de contrôle de préparation d'annonce**
+    - Contrôler les champs internes : photos ajoutées, description relue, défauts renseignés, prix, catégorie, coût d'achat et emplacement.
+    - Afficher les éléments manquants avant que l'utilisateur ouvre ou prépare une annonce.
+    - Ne jamais inventer ni compléter automatiquement des caractéristiques factuelles.
+38. **Étiquettes de rangement imprimables**
+    - Générer des étiquettes simples contenant SKU, emplacement et identifiant interne, avec QR code local si une bibliothèque légère et maintenable est justifiée.
+    - Le QR code ne doit contenir ni URL privée, ni cookie, ni donnée de compte.
+    - Dépend de la stabilisation du modèle SKU et du stock.
+39. **Planificateur de révision des prix**
+    - Définir des règles personnelles (âge de l'annonce, nombre de favoris, prix plancher, date de prochaine revue) et générer une liste de tâches.
+    - L'utilisateur décide et applique lui-même chaque changement sur la plateforme.
+    - Complète l'analyse et l'historique des prix sans automatiser les modifications.
+40. **Tableau de préparation des expéditions**
+    - Regrouper les ventes à préparer, checklist, date limite saisie ou connue, statut d'emballage et numéro de suivi saisi manuellement.
+    - Ne pas récupérer d'adresses ou d'étiquettes par des endpoints non documentés ; limiter les données conservées.
+41. **Modèles de réponses et journal d'offres manuel**
+    - Préparer des modèles personnalisables, les copier manuellement et noter qu'une réponse/offre a été traitée.
+    - Aucun envoi automatique, aucune relance automatique et aucun message massif.
+    - Complète les idées de messages aux favoris et CRM déjà présentes.
+42. **Sauvegarde complète et migration du modèle de données**
+    - Étendre la sauvegarde PR #2 au stock, ventes, dépenses, mouvements, lots, tags et réglages.
+    - Prévoir version de schéma, validation stricte, aperçu, détection de conflits, sauvegarde préalable et restauration testable.
+    - Ne pas écraser silencieusement les données locales.
+43. **Profils de frais par plateforme et simulateur de marge**
+    - Permettre de saisir des frais fixes/variables et des règles datées par plateforme ou type de transaction.
+    - Simuler un prix minimum et un bénéfice estimé ; afficher la règle appliquée et distinguer estimation et frais réellement constatés.
+    - Ne jamais coder des taux présentés comme universels ou permanents sans source officielle à jour.
+44. **Intégration Vinted Pro officielle (veille uniquement)**
+    - Étudier l'API Vinted Pro uniquement si le compte et l'activité sont explicitement autorisés/allowlistés par Vinted.
+    - Les intégrations officielles documentent la gestion des articles, commandes, étiquettes et webhooks, mais l'accès est restreint.
+    - Ne pas tenter d'utiliser cette API avec un compte standard, ni bâtir une intégration sur des endpoints privés non autorisés.
+
+### Ordre de priorité issu de la recherche
+
+- **P0 — conformité avant toute extension des automatisations** : examiner les conditions Vinted applicables à la republication et à l'usage de logiciels externes. Les conditions publiques consultées interdisent notamment certains outils externes non autorisés et la suppression/republication en masse. Suspendre toute extension de ces workflows tant que leur autorisation n'est pas établie. Cette vérification concerne aussi les fonctions déjà présentes ; elle ne doit pas être contournée par des délais ou des mécanismes anti-détection.
+- **P1 — socle de gestion** : terminer et tester la chaîne PR #1 → #2 → #3 ; sauvegarde complète ; modèle article central ; journal de stock ; ventes et rapprochement des versements ; répartition des ventes groupées ; dépenses ; snapshots de performance ; checklist d'annonce.
+- **P2 — productivité** : profils de frais et simulateur ; planificateur de prix ; étiquettes QR ; préparation des expéditions ; modèles de réponses manuels.
+- **P3 — dépendances externes / exploration** : multi-plateformes approfondi, intégrations autorisées, OCR local facultatif, rapports avancés et fonctions CRM plus poussées.
+
+### Garde-fous supplémentaires
+
+- Une quantité de stock est un état courant ; un journal de mouvements est la piste d'audit. Ne pas les confondre.
+- Une vente en lot doit conserver un total de transaction invariant et une méthode de ventilation explicite.
+- Les données financières doivent séparer montant affiché, prix négocié, vente conclue, frais, remboursement, versement et bénéfice calculé.
+- Toute importation doit être prévisualisée, validée et réversible ; toute exportation CSV doit neutraliser les formules.
+- Les indicateurs issus de snapshots doivent afficher leur période et leur couverture ; ne pas extrapoler les données manquantes.
+- Une intégration plateforme nécessite une source officielle ou une autorisation explicite. Une API documentée mais réservée à des comptes allowlistés n'est pas une API disponible pour tous.
+- La priorité produit est la fiabilité des données et la sécurité du compte, pas le volume d'automatisations.
