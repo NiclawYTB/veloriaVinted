@@ -123,6 +123,17 @@ try {
   check('vue Ventes : recherche dans l’historique', await panel.locator('#sales-list .sale-row').count() === 1);
   await panel.fill('#sale-search', 'introuvable');
   check('vue Ventes : recherche sans résultat gérée', /Aucune vente/.test(await panel.textContent('#sales-list')));
+  await panel.locator('[name="title"]').fill('Console test');
+  await panel.locator('[name="soldAt"]').fill('2026-12-16');
+  await panel.locator('[name="listedAt"]').fill('2026-12-06');
+  await panel.locator('[name="category"]').fill('Jeux vidéo');
+  await panel.locator('[name="receivedAmount"]').fill('20');
+  await panel.locator('[name="purchaseCost"]').fill('10');
+  await panel.locator('[name="platformFees"]').fill('0');
+  await panel.locator('[name="shippingCost"]').fill('0');
+  await panel.locator('#sale-form button[type="submit"]').click();
+  check('analyse du délai : durée de 10 jours affichée', /10 j/.test(await panel.textContent('#sales-time-analysis')));
+  check('analyse du délai : statistiques par catégorie', /Jeux vidéo/.test(await panel.textContent('#sales-time-analysis')));
   await panel.click('#sales-toggle');
 
   await panel.click('#pricing-assistant summary');
