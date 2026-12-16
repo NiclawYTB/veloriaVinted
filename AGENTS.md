@@ -108,13 +108,13 @@ Cette section est la **mémoire produit du projet**. Les agents doivent conserve
 2. **Historique des ventes**
    - Historique consultable, recherche et filtres par période, statut ou catégorie.
    - Relier une vente à son annonce, son SKU et son coût d'achat lorsque ces informations existent.
-3. **Analyse du temps avant vente**
+3. **Analyse du temps avant vente — réalisée dans la PR #9**
    - Suivre la date de mise en ligne et la date de vente lorsqu'elles sont connues.
    - Calculer le délai de vente et proposer des statistiques par catégorie / période, sans inventer les dates manquantes.
 4. **Gestion des lots**
    - Permettre de regrouper plusieurs articles dans un lot, suivre leur coût total et répartir le prix de vente selon une méthode explicite.
    - Éviter de compter deux fois les articles ou leurs coûts.
-5. **Objectifs mensuels**
+5. **Objectifs mensuels — réalisés dans la PR #10**
    - Définir des objectifs configurables (ventes, chiffre d'affaires réellement encaissé, bénéfice).
    - Afficher la progression à partir des ventes enregistrées, sans confondre chiffre d'affaires, valeur du stock et bénéfice.
 6. **Analyse des prix / assistant de prix — PR #7 (`feat/smart-pricing-assistant`)**

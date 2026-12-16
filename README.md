@@ -35,7 +35,7 @@ Réglages du formulaire (mémorisés) :
 
 ![Formulaire](docs/3-formulaire.png)
 
-## Le panel en détail (v1.0.2)
+## Le panel en détail (v1.0.4)
 
 | Fonction | Ce qu'elle fait |
 |---|---|
@@ -47,6 +47,8 @@ Réglages du formulaire (mémorisés) :
 | **Gestion** | Bouton qui affiche sur les cartes le prix d'achat et le stock (SKU, quantité, emplacement). Caché par défaut pour garder des cartes lisibles. |
 | **Outils ▾** | Exports CSV (inventaire, stock), sauvegarde / import des prix d'achat, réglage « Endormie après ». |
 | **Ventes** | Historique manuel des ventes conclues, prix réellement encaissé, coût d’achat figé, réduction, frais, port, bénéfice, marge et ROI si les données sont complètes. Recherche et filtres par date. Données locales uniquement. |
+| **Temps avant vente** | Saisie facultative de la date de mise en ligne et de la catégorie. Moyenne, médiane, durée minimale/maximale et statistiques par catégorie ; les ventes sans date connue sont exclues et signalées. Les filtres de période s'appliquent aussi à l'analyse. |
+| **Objectifs mensuels** | Définir des cibles de ventes, de chiffre d’affaires encaissé et de bénéfice connu. Progression par mois choisi, sauvegardée localement. Les ventes aux données financières incomplètes comptent dans le nombre de ventes et le chiffre d’affaires, mais pas dans le bénéfice. |
 | **Assistant de prix** | Calcul local du plancher de vente après réduction, du prix affiché minimum et du prix conseillé selon coût d’achat, frais fixes / variables, marge et réduction. Fourchette mathématique, négociation, suggestions et historique des 50 dernières estimations. Le bouton d’actualisation recharge aussi les coûts, le stock et les ventes liés à l’article sélectionné. Compare aussi avec les montants réellement encaissés sur les ventes associées au même article ou SKU. Aucune cote de marché inventée et aucune modification Vinted. |
 | **Mode sombre** | 🌙 / ☀️, mémorisé ; suit le réglage du système au premier lancement. |
 | **Clavier** | `/` pour chercher, `Échap` pour quitter la sélection. |
@@ -78,7 +80,7 @@ Idées et pistes étudiées : [docs/IDEES.md](docs/IDEES.md).
 | `panel.html` / `panel.css` / `panel.js` | Panel « Mes annonces » (page de l'extension). Demande les données au service worker (message `panelFetch`), les garde dans `vp_cache`. N'écrit jamais rien sur Vinted. |
 | `panel-lib.js` | Fonctions pures du panel (normalisation d'une annonce, pagination, stats, filtres, tri), testées. |
 | `stock-lib.js` / `stock-ui.js` | Gestion locale des SKU, quantités et emplacements ; export CSV du stock. |
-| `sales-lib.js` / `sales-ui.js` | Historique local des ventes et calculs de rentabilité (`vp_sales`). |
+| `sales-lib.js` / `sales-ui.js` | Historique local des ventes, calculs de rentabilité et analyse du temps avant vente et objectifs mensuels (`vp_sales`, `vp_sales_goals`). |
 | `pricing-lib.js` / `pricing-ui.js` | Calculs purs du prix plancher, prix conseillé, marge, fourchette, comparaison avec les ventes réellement encaissées et négociation ; paramètres et historique des estimations locaux (`vp_pricing_settings`, `vp_pricing_history`). |
 | `inventory-lib.js` / `inventory-ui.js` | Suivi local des prix d'achat, calcul d'écarts indicatifs, synthèse du coût suivi et export CSV et sauvegarde/restauration JSON versionnée des coûts. Aucune donnée financière n'est envoyée à Vinted ni à un serveur. |
 | `inject.js` | Monde MAIN. Recopie les en-têtes des appels `/api/v2` du site et les réponses JSON d'articles (penderie : `can_edit`, `is_draft`, photos en grande taille). |
