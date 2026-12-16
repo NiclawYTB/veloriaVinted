@@ -291,3 +291,43 @@ Le rapport détaillé, les sources et les critères de priorité sont dans `docs
 - Les indicateurs issus de snapshots doivent afficher leur période et leur couverture ; ne pas extrapoler les données manquantes.
 - Une intégration plateforme nécessite une source officielle ou une autorisation explicite. Une API documentée mais réservée à des comptes allowlistés n'est pas une API disponible pour tous.
 - La priorité produit est la fiabilité des données et la sécurité du compte, pas le volume d'automatisations.
+
+
+### Idées complémentaires inspirées des outils de création d'annonces (16/12/2026)
+
+Ces pistes viennent de l'analyse de Bleam et Kavis. Elles complètent les idées déjà présentes (générateur de descriptions, amélioration des photos, assistant de prix, checklist, réponses manuelles) sans les dupliquer.
+
+45. **Import groupé et regroupement intelligent des photos**
+    - Importer un dossier ou une sélection de nombreuses photos, puis proposer des groupes correspondant probablement à chaque article (similarité visuelle, arrière-plan, séquence et métadonnées disponibles).
+    - Afficher une planche de validation permettant de déplacer, fusionner ou séparer les photos avant de créer les fiches articles.
+    - Ne jamais décider définitivement qu'un groupe correspond à un article sans validation humaine ; gérer les doublons et les fichiers illisibles.
+    - Traiter les photos localement par défaut et ne pas envoyer les images à un service externe sans consentement explicite.
+46. **Assistant de rédaction d'annonce à partir des photos et des données confirmées**
+    - Combiner les photos, les informations saisies et les champs déjà présents dans la fiche article pour préparer titre, description, marque, catégorie, taille et état.
+    - Distinguer les faits confirmés par l'utilisateur des suggestions générées ; signaler les champs incertains ou absents.
+    - Ne jamais inventer une marque, une taille, une matière, un modèle, un état ou un défaut. L'utilisateur relit et valide chaque champ avant utilisation.
+    - Prévoir génération unitaire et préparation de plusieurs annonces en file de travail, sans publication automatique.
+47. **OCR des étiquettes et des mesures**
+    - Proposer la lecture de texte visible sur les étiquettes (marque, taille, composition) et des mesures écrites sur une photo.
+    - Afficher la zone détectée, la valeur reconnue et un niveau de confiance ; permettre correction manuelle.
+    - Ne pas déduire une taille ou une mesure qui n'est pas lisible. Les résultats OCR restent des propositions, jamais des données certifiées.
+48. **Aide à l'inspection visuelle des articles**
+    - Signaler les zones d'une photo qui méritent une vérification (tache possible, accroc, usure, couture ou reflet ambigu).
+    - Demander à l'utilisateur de confirmer le défaut et de le décrire ; ne jamais déclarer automatiquement un article sans défaut.
+    - Ne pas retoucher, masquer ou reconstruire les parties qui changeraient la représentation de l'article vendu.
+49. **Score de complétude et de qualité d'annonce**
+    - Évaluer la présence et la cohérence des éléments utiles : nombre et variété des photos, titre descriptif, description, marque/taille si pertinentes, état, défauts, prix et mesures lorsqu'elles sont disponibles.
+    - Expliquer chaque point et fournir une checklist d'amélioration actionnable.
+    - Le score mesure la complétude selon une grille transparente, pas la probabilité garantie de vente ni un classement officiel de Vinted.
+50. **Simulateur de négociation et prix plancher**
+    - À partir du coût d'achat, des frais saisis ou confirmés, du prix demandé et de la marge minimale souhaitée, calculer un prix plancher indicatif.
+    - Préparer plusieurs réponses courtes et personnalisables selon une offre reçue, avec ton choisi et contre-proposition éventuelle.
+    - Aucune réponse ni offre n'est envoyée automatiquement ; l'utilisateur vérifie les chiffres et copie lui-même le message.
+51. **Analyse du parcours de performance d'une annonce**
+    - Relier les snapshots disponibles (vues, favoris, prix, âge) à des suggestions prudentes : vérifier les photos, compléter le titre, réexaminer le prix ou patienter.
+    - Distinguer manque de visibilité, intérêt (favoris) et conversion réelle uniquement lorsque les données nécessaires existent.
+    - Ne pas prétendre connaître les ventes ou les conversions de concurrents ; afficher la période, la couverture et les limites des observations.
+52. **Atelier de préparation multi-annonces**
+    - Réunir import photo, fiche article, contrôle qualité, rédaction, prix et checklist dans un flux de travail avec brouillons locaux et progression par article.
+    - Autoriser la correction et la validation article par article, la reprise après fermeture et l'export des fiches préparées.
+    - La préparation en lot ne signifie pas publication en lot : toute action sur une plateforme doit respecter les règles applicables, les sources techniques vérifiées et une validation explicite.
