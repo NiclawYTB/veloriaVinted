@@ -58,7 +58,7 @@
       metrics.append(tile);
     }
     root.append(metrics);
-    root.append(make('p', 'pricing-note', 'Scénario : prix conseillé après réduction anticipée de ' + result.discountPercent + ' %, soit ' + money(result.effectiveSalePrice) + ' encaissés avant frais.''));
+    root.append(make('p', 'pricing-note', 'Scénario : prix conseillé après réduction anticipée de ' + result.discountPercent + ' %, soit ' + money(result.effectiveSalePrice) + ' encaissés avant frais.'));
     const range = make('div', 'pricing-range');
     range.append(make('h3', '', 'Fourchette indicative — calculée, pas issue du marché'));
     result.range.forEach((entry) => {
