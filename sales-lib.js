@@ -26,6 +26,13 @@ function analyzeTimeToSale(rows,filters={}){
 }
 function findDuplicate(rows,candidate){const n=normalizeSale(candidate);if(!n.itemId)return null;return (rows||[]).find(raw=>{const s=normalizeSale(raw);return s.id!==n.id&&s.itemId===n.itemId&&s.soldAt===n.soldAt&&s.receivedAmount===n.receivedAmount})||null}
 function normalizeCollection(value){if(!Array.isArray(value))return [];const seen=new Set(),out=[];for(const raw of value){try{const s=normalizeSale(raw);if(!seen.has(s.id)){seen.add(s.id);out.push(s)}}catch(_){}}return out}
-const api={amount,validDate,normalizeSale,calculate,summarize,analyzeTimeToSale,findDuplicate,normalizeCollection};
+function normalizeGoals(raw={}){if(!raw||typeof raw!=='object'||Array.isArray(raw))throw Error('Objectifs invalides.');const out={};for(const k of ['salesCount','revenue','profit']){const v=raw[k];if(v==null||String(v).trim()===''){out[k]=null;continue}const n=amount(v);if(n==null||n<=0||(k==='salesCount'&&!Number.isInteger(n)))throw Error('Objectif invalide : '+k+'.');out[k]=n}return out}
+function monthlyProgress(rows,goals,month){
+ if(typeof month!=='string'||!/^[0-9]{4}-(0[1-9]|1[0-2])$/.test(month))throw Error('Mois invalide.');
+ const targets=normalizeGoals(goals),list=(Array.isArray(rows)?rows:[]).map(normalizeSale).filter(s=>s.soldAt.slice(0,7)===month),summary=summarize(list);
+ const progress={salesCount:targets.salesCount==null?null:round(summary.salesCount/targets.salesCount*100),revenue:targets.revenue==null?null:round(summary.revenue/targets.revenue*100),profit:targets.profit==null?null:round(summary.knownProfit/targets.profit*100)};
+ return {month,salesCount:summary.salesCount,revenue:summary.revenue,knownProfit:summary.knownProfit,completeProfitCount:summary.completeCount,incompleteProfitCount:summary.incompleteCount,goals:targets,progress};
+}
+const api={amount,validDate,normalizeSale,calculate,summarize,analyzeTimeToSale,normalizeGoals,monthlyProgress,findDuplicate,normalizeCollection};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.VPSales=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
