@@ -149,3 +149,60 @@ Cette section est la **mémoire produit du projet**. Les agents doivent conserve
 ### Consigne aux agents
 
 Quand le propriétaire demande « continue », « ajoute la prochaine fonctionnalité » ou une nouvelle PR, reprendre cette feuille de route, vérifier l'état réel du dépôt et des PR, puis proposer / réaliser **la prochaine brique non déjà implémentée**. Conserver toutes les idées non traitées dans ce fichier et ne jamais les considérer comme abandonnées simplement parce qu'elles ne font pas partie de la PR actuelle.
+
+
+### Idées complémentaires à explorer (à valider par recherche et faisabilité)
+
+14. **Calculateur d'achat / sourcing**
+    - Saisir un article repéré, son prix d'achat envisagé, les frais et le prix de revente cible.
+    - Estimer le bénéfice potentiel et un prix d'achat maximum selon une marge cible définie par l'utilisateur.
+    - Séparer clairement estimation et résultat réel ; ne jamais présenter une estimation comme une vente garantie.
+15. **Suivi des achats fournisseurs / brocantes**
+    - Enregistrer date, lieu ou source d'achat, montant, notes et articles acquis.
+    - Relier un achat à un ou plusieurs articles du stock, avec répartition explicite du coût lorsqu'un lot est acheté.
+16. **Trésorerie et flux d'argent**
+    - Distinguer dépenses d'achat, recettes encaissées, frais, remboursements et argent encore immobilisé dans le stock.
+    - Afficher une période et une méthode de calcul explicites ; ne pas assimiler chiffre d'affaires, trésorerie et bénéfice.
+17. **Préparation des colis**
+    - Checklist de préparation, notes d'emballage, suivi manuel du statut et consommables utilisés.
+    - Ne pas récupérer ni stocker de données d'adresse ou d'étiquette au-delà du strict nécessaire.
+18. **Retours, annulations et litiges**
+    - Suivre les ventes annulées, remboursements, retours et articles remis en stock.
+    - Recalculer les indicateurs sans compter une vente annulée comme recette définitive.
+19. **Historique des prix**
+    - Garder les changements de prix décidés par l'utilisateur, la date et le motif éventuel.
+    - Visualiser l'évolution du prix demandé, sans la confondre avec l'évolution des prix de vente réellement observés.
+20. **Actions groupées sur le panel**
+    - Sélectionner plusieurs annonces pour appliquer des modifications locales (catégorisation interne, notes, SKU, emplacement ou export).
+    - Toute action ayant un effet sur Vinted doit être distincte, confirmée et protégée par les garde-fous existants.
+21. **Notes et étiquettes personnalisées**
+    - Ajouter des notes privées et tags internes (à nettoyer, à photographier, prêt à publier, à vérifier).
+    - Ces informations restent locales et ne sont jamais injectées dans les descriptions publiques sans validation.
+22. **Détection de doublons et qualité des données**
+    - Repérer les fiches locales potentiellement en double ou les champs incomplets (SKU identique, coût absent, quantité incohérente).
+    - Proposer une vérification ; ne jamais fusionner ou supprimer automatiquement.
+23. **Tableau de bord personnalisable**
+    - Permettre de choisir les indicateurs affichés : stock, ventes, bénéfices saisis, objectifs, articles à traiter.
+    - Conserver des valeurs par défaut lisibles et éviter les graphiques trompeurs quand les données sont insuffisantes.
+24. **Recherche et filtres avancés**
+    - Combiner recherche texte et filtres (stock disponible, SKU, coût renseigné, statut, date, catégorie).
+    - Garder des performances correctes sur un grand nombre d'annonces.
+25. **Import de données depuis d'autres outils**
+    - Import CSV avec aperçu, correspondance des colonnes, validation et rapport d'erreurs avant toute écriture.
+    - Prévoir détection des doublons, sauvegarde préalable et annulation ou restauration en cas d'erreur.
+26. **Centre de réglages et personnalisation**
+    - Paramètres de devise, seuil de stock faible, objectifs, thème, formats d'export et préférences d'affichage.
+    - Valider les valeurs et documenter les paramètres qui changent les calculs.
+27. **Aide intégrée et première configuration**
+    - Petit parcours de démarrage expliquant coûts d'achat, SKU, stock, ventes et sauvegardes.
+    - Fournir des données de démonstration facultatives clairement identifiées et supprimables.
+28. **Rapports périodiques**
+    - Générer un récapitulatif local par semaine ou par mois : ventes saisies, bénéfice calculé, stock, dépenses et objectifs.
+    - L'utilisateur choisit la période et exporte le rapport ; pas d'envoi automatique d'e-mail sans consentement explicite.
+29. **Accessibilité et ergonomie**
+    - Navigation clavier, libellés accessibles, contrastes suffisants, retours d'erreur compréhensibles et interface adaptée au mobile / petit panneau.
+30. **Diagnostic et maintenance**
+    - Écran de diagnostic non sensible : version, état des modules, stockage utilisé et erreurs récentes expurgées.
+    - Bouton d'export de diagnostic avec aperçu ; ne jamais inclure cookies, jetons, identifiants de session ou données privées.
+
+Avant d'ajouter une de ces idées, l'agent doit vérifier qu'elle répond à un vrai besoin, qu'elle n'existe pas déjà, qu'elle respecte les règles de la plateforme et qu'elle peut être testée sans appeler les vrais services.
