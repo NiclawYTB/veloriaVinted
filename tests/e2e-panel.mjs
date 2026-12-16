@@ -66,6 +66,9 @@ try {
   await sw.evaluate(({ T, DAY }) => chrome.storage.local.set({
     vp_seen: { 1001: T - 30 * DAY, 1002: T - 30 * DAY, 1003: T - 30 * DAY, 1004: T - 30 * DAY },
     vp_snaps: [{ at: T - 2 * DAY, day: 1, views: { 1001: 0, 1002: 2 }, favourites: { 1001: 0, 1002: 2 }, totals: { online: 24, value: 500, views: 300, favourites: 30 } }],
+    vp_purchase_costs: { 1001: 8.5 },
+    vp_stock_records: { 1001: { sku: 'VL-1001', quantity: 1, location: 'A1' } },
+    vp_sales: [{ id: 'sale-1', itemId: '1001', sku: 'VL-1001', title: 'Article 1', soldAt: '2026-11-01', receivedAmount: 12, purchaseCost: 8.5, platformFees: 0, shippingCost: 0 }],
   }), { T, DAY });
   const panel = await context.newPage();
   await panel.goto(`chrome-extension://${extId}/panel.html`);
@@ -111,6 +114,18 @@ try {
   await panel.click('#manage');
   check('mode Gestion : prix d’achat et stock visibles', await panel.locator('.inventory-cost-input').first().isVisible() && await panel.locator('.stock-fields').first().isVisible());
   await panel.click('#manage');
+
+  await panel.click('#pricing-assistant summary');
+  await panel.selectOption('#pricing-item', '1001');
+  check('assistant de prix : coût d’achat et SKU repris du stock', await panel.inputValue('#pricing-cost') === '8,5' && /VL-1001/.test(await panel.textContent('#pricing-sku')));
+  check('assistant de prix : prix affiché repris de l’annonce', await panel.inputValue('#pricing-asking') === '11');
+  check('assistant de prix : prix minimum et conseillé calculés', await panel.locator('#pricing-results .pricing-metrics').count() === 1 && /Prix conseillé/.test(await panel.textContent('#pricing-results')));
+  check('assistant de prix : comparaison avec une vente réellement enregistrée', /12,00/.test(await panel.textContent('#pricing-results')) && /vente/.test(await panel.textContent('#pricing-suggestions')));
+  await panel.fill('#pricing-offer', '10');
+  check('assistant de prix : simulation de négociation affichée', /Offre reçue/.test(await panel.textContent('#pricing-negotiation')));
+  await panel.click('#pricing-save');
+  check('assistant de prix : estimation conservée dans l’historique', /Article 1/.test(await panel.textContent('#pricing-history')));
+
   await panel.click('#tools-menu summary');
   check('menu Outils : exports et sauvegarde', await panel.locator('#export-csv').isVisible() && await panel.locator('#import-backup').isVisible());
   await panel.click('#q');
