@@ -25,6 +25,7 @@ L'interface et les messages sont **en français**, en tutoiement, en langage sim
 | `panel-lib.js` | Fonctions pures du panel (`normalizeItem`, `hasNextPage`, `stats`, `filterSort`, `staleInfo`, `pushSnapshot`/`baseline`/`gains`, `lastRelist`, `brandStats`, `relistPayload`…). Exporte `VPLib`. |
 | `inventory-*.js`, `stock-*.js` | Prix d'achat (PR #1, #2) et stock (PR #3). Ils décorent les cartes `.card[data-item-id]` du panel et ajoutent leurs cases dans `#stats` ; leurs champs ne s'affichent qu'en mode Gestion (`body.manage`). |
 | `sales-*.js` | Historique local des ventes et calculs de rentabilité (`vp_sales`). |
+| `goals-*.js` | Objectifs mensuels et progression calculée depuis `vp_sales`, stockés dans `vp_monthly_goals`. |
 | `tests/` | `*.test.js` (Node, `node --test`) et `e2e*.mjs` (Playwright + Chromium, faux vinted.fr). |
 | `backup-0.2.0/` | Ancienne version, à ne pas modifier. |
 
@@ -70,7 +71,7 @@ npm run test:e2e         # republication de bout en bout (≈ 5 min)
 
 - JavaScript simple, aucune dépendance, aucun bundler. Les fichiers `*-lib.js` sont purs (pas de DOM, pas de `chrome.*`) et chargés à la fois par le navigateur et par Node (motif UMD en bas de fichier).
 - Service worker : toute écriture de la file passe par `locked()`. Tout état qui doit survivre va dans `chrome.storage` (le worker s'endort).
-- Préfixes de stockage : `vr_` (republication), `vp_` (panel). Un futur module Leboncoin : `lbc_`. Clés du panel : `vp_cache` (dernière lecture), `vp_ui` (réglages d'affichage), `vp_seen` (premier jour où une annonce est vue), `vp_snaps` (une photo vues/favoris par jour, 45 j), `vp_purchase_costs`, `vp_stock_records`, `vp_sales`.
+- Préfixes de stockage : `vr_` (republication), `vp_` (panel). Un futur module Leboncoin : `lbc_`. Clés du panel : `vp_cache` (dernière lecture), `vp_ui` (réglages d'affichage), `vp_seen` (premier jour où une annonce est vue), `vp_snaps` (une photo vues/favoris par jour, 45 j), `vp_purchase_costs`, `vp_stock_records`, `vp_sales`, `vp_monthly_goals`.
 - CSS du panel : couleurs uniquement par variables (`--card`, `--text`, `--line`, `--tint`…) pour que le mode sombre (`body.dark`) marche ; `[hidden]` est forcé en `display:none`.
 - MV3 : pas de script en ligne ni de `onclick=""` dans les pages de l'extension (CSP).
 - Toujours échapper le texte venu du site avant de l'insérer en HTML (`esc()`).
@@ -115,7 +116,7 @@ Cette section est la **mémoire produit du projet**. Les agents doivent conserve
 4. **Gestion des lots**
    - Permettre de regrouper plusieurs articles dans un lot, suivre leur coût total et répartir le prix de vente selon une méthode explicite.
    - Éviter de compter deux fois les articles ou leurs coûts.
-5. **Objectifs mensuels**
+5. **Objectifs mensuels — implémentée dans la branche `feat/monthly-reseller-goals` (PR #8)**
    - Définir des objectifs configurables (ventes, chiffre d'affaires réellement encaissé, bénéfice).
    - Afficher la progression à partir des ventes enregistrées, sans confondre chiffre d'affaires, valeur du stock et bénéfice.
 6. **Analyse des prix / assistant de prix**
