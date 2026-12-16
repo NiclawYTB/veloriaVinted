@@ -212,3 +212,39 @@ body.sales-mode #queue,body.sales-mode #stats,body.sales-mode #brands,body.sales
 .sales-filters{display:flex;gap:8px;flex-wrap:wrap;margin:20px 0 10px}.sales-filters input{padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--text)}
 .sales-list{display:grid;gap:10px}.sale-row{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:13px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 14px}.sale-row h4{margin:0 0 4px;font-size:14px}.sale-meta,.sale-breakdown{color:var(--muted);font-size:12px;line-height:1.6}.sale-profit{font-weight:700;font-variant-numeric:tabular-nums;text-align:right}.sale-actions{display:flex;justify-content:flex-end;align-items:flex-start}.sale-empty{padding:24px;text-align:center;color:var(--muted);background:var(--card);border:1px dashed var(--line);border-radius:8px}
 @media(max-width:600px){.sales-app{margin:14px 12px 28px}.sale-row{grid-template-columns:1fr}.sale-profit,.sale-actions{text-align:left;justify-content:flex-start}}
+
+
+/* Assistant de prix : formulaire et résultats locaux */
+.pricing-assistant { margin: 14px 24px 0; padding: 0 14px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); }
+.pricing-assistant > summary { cursor: pointer; padding: 12px 0; font-weight: 650; }
+.pricing-content { padding: 0 0 14px; }
+.pricing-content > p { margin: 4px 0 12px; }
+.pricing-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; align-items: end; }
+.pricing-form label { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 12px; }
+.pricing-form input, .pricing-form select { width: 100%; min-width: 0; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--text); }
+.pricing-form input:focus, .pricing-form select:focus { outline: 2px solid var(--ring); border-color: var(--teal); }
+#pricing-item-name, #pricing-sku { grid-column: 1 / -1; margin: 0; }
+.pricing-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.pricing-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; }
+.pricing-metric { display: flex; flex-direction: column; gap: 4px; padding: 10px; border: 1px solid var(--line); border-radius: 7px; }
+.pricing-metric span, .pricing-range-row span { color: var(--muted); font-size: 12px; }
+.pricing-metric strong { font-size: 19px; font-variant-numeric: tabular-nums; }
+.pricing-note, .pricing-warning, .pricing-error { margin: 10px 0; padding: 9px 10px; border-radius: 6px; background: var(--tint); color: var(--text); }
+.pricing-warning, .pricing-error { background: rgba(192,57,43,.10); color: var(--red); }
+.pricing-range, .pricing-advice { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.pricing-range h3, .pricing-advice h3 { margin: 0 0 8px; font-size: 14px; }
+.pricing-range-row, .pricing-offer-row { display: grid; grid-template-columns: 100px 100px minmax(160px, 1fr); gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.pricing-explain { margin-top: 10px; color: var(--muted); }
+.pricing-explain summary { cursor: pointer; }
+.pricing-explain ul, .pricing-advice ul { margin: 8px 0; padding-left: 20px; }
+.pricing-offer-row { grid-template-columns: 100px 90px minmax(140px, 1fr) 130px; }
+.pricing-offer-row em { font-size: 11px; font-style: normal; }
+.pricing-history-row { display: grid; grid-template-columns: minmax(180px, 1fr) 100px minmax(160px, 1fr); gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--line); align-items: center; }
+.pricing-history-row small { color: var(--muted); }
+.pricing-message { padding: 8px; border-radius: 6px; background: var(--tint); color: var(--teal-d); }
+.pricing-message.error { background: rgba(192,57,43,.10); color: var(--red); }
+@media (max-width: 760px) {
+  .pricing-assistant { margin-left: 12px; margin-right: 12px; }
+  .pricing-range-row, .pricing-offer-row, .pricing-history-row { grid-template-columns: 1fr 1fr; }
+  .pricing-range-row span, .pricing-history-row small { grid-column: 1 / -1; }
+}
