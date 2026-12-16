@@ -193,7 +193,7 @@
     renderHistory();
     showMessage('Estimation enregistrée localement sur cet appareil.');
   });
-  $('pricing-reload-items').addEventListener('click', async () => {
+  async function reloadItems() {
     const previousId = $('pricing-item').value;
     const stored = await chrome.storage.local.get(['vp_cache', COSTS_KEY, STOCK_KEY, 'vp_sales']);
     items = stored.vp_cache && Array.isArray(stored.vp_cache.items) ? stored.vp_cache.items : [];
@@ -208,7 +208,15 @@
     }
     syncSelectedItem();
     render();
+  }
+  $('pricing-reload-items').addEventListener('click', async () => {
+    await reloadItems();
     showMessage('Articles, coûts, stock et ventes actualisés depuis les données locales.');
+  });
+  // La liste des articles se remplit dès que le panel a lu les annonces (premier lancement,
+  // bouton Actualiser), sans attendre un clic sur « Actualiser les articles ».
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && changes.vp_cache) reloadItems().catch(() => {});
   });
   load().catch((error) => showMessage(error.message || 'Impossible de charger les données de prix.', true));
 })();
