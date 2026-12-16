@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),G=require('../goals-lib.js'),S=require('../sales-lib.js');
 const sale=(id,soldAt,overrides={})=>({id,itemId:id,sku:'',title:'Article',soldAt,receivedAmount:25,purchaseCost:10,platformFees:1.5,shippingCost:2,...overrides});
 test('valide les mois et les objectifs',()=>{assert.equal(G.validMonth('2026-12'),true);assert.equal(G.validMonth('2026-13'),false);assert.deepEqual(G.normalizeGoal({sales:'10',revenue:'500',profit:'150'},'2026-12'),{sales:10,revenue:500,profit:150})});
-test('refuse les objectifs invalides et les ventes fractionnaires',()=>{assert.throws(()=>G.normalizeGoal({sales:'2.5'},'2026-12'));assert.throws(()=>G.normalizeGoal({revenue:'-1'},'2026-12'));assert.throws(()=>G.normalizeGoal({profit:'NaN'},'2026-12'))});
+test('refuse les objectifs invalides et les ventes fractionnaires',()=>{assert.throws(()=>G.normalizeGoal({sales:'2.5'},'2026-12'));assert.throws(()=>G.normalizeGoal({revenue:'-1'},'2026-12'));assert.throws(()=>G.normalizeGoal({profit:'0'},'2026-12'));assert.throws(()=>G.normalizeGoal({profit:'NaN'},'2026-12'))});
 test('un objectif entièrement vide est supprimable',()=>assert.equal(G.normalizeGoal({sales:'',revenue:'',profit:''},'2026-12'),null));
 test('nettoie les mois et clés invalides à la restauration',()=>assert.deepEqual(G.normalizeGoals({'2026-12':{sales:5},'2026-13':{sales:8},'__proto__':{sales:2}}),{'2026-12':{sales:5,revenue:null,profit:null}}));
 test('résume uniquement les ventes du mois sélectionné',()=>{const x=G.summarizeMonth([sale('1','2026-12-01'),sale('2','2026-11-30')],'2026-12',S);assert.deepEqual(x,{month:'2026-12',salesCount:1,revenue:25,knownProfit:11.5,completeCount:1,incompleteCount:0,profit:11.5})});
