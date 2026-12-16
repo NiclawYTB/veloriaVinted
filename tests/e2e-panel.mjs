@@ -66,6 +66,9 @@ try {
   await sw.evaluate(({ T, DAY }) => chrome.storage.local.set({
     vp_seen: { 1001: T - 30 * DAY, 1002: T - 30 * DAY, 1003: T - 30 * DAY, 1004: T - 30 * DAY },
     vp_snaps: [{ at: T - 2 * DAY, day: 1, views: { 1001: 0, 1002: 2 }, favourites: { 1001: 0, 1002: 2 }, totals: { online: 24, value: 500, views: 300, favourites: 30 } }],
+    vp_purchase_costs: { 1001: 8.5 },
+    vp_stock_records: { 1001: { sku: 'VL-1001', quantity: 1, location: 'A1' } },
+    vp_sales: [{ id: 'sale-1', itemId: '1001', sku: 'VL-1001', title: 'Article 1', soldAt: '2026-11-01', receivedAmount: 12, purchaseCost: 8.5, platformFees: 0, shippingCost: 0 }],
   }), { T, DAY });
   const panel = await context.newPage();
   await panel.goto(`chrome-extension://${extId}/panel.html`);
@@ -111,6 +114,15 @@ try {
   await panel.click('#manage');
   check('mode Gestion : prix d’achat et stock visibles', await panel.locator('.inventory-cost-input').first().isVisible() && await panel.locator('.stock-fields').first().isVisible());
   await panel.click('#manage');
+  await panel.click('#sales-toggle');
+  await panel.waitForSelector('#sales-app:not([hidden])');
+  check('vue Ventes : historique local chargé', await panel.locator('#sales-list .sale-row').count() === 1 && /12,00/.test(await panel.textContent('#sales-list')));
+  check('vue Ventes : bénéfice calculé avec coût et frais connus', /3,50/.test(await panel.textContent('#sales-list')));
+  await panel.fill('#sale-search', 'Article 1');
+  check('vue Ventes : recherche dans l’historique', await panel.locator('#sales-list .sale-row').count() === 1);
+  await panel.fill('#sale-search', 'introuvable');
+  check('vue Ventes : recherche sans résultat gérée', /Aucune vente/.test(await panel.textContent('#sales-list')));
+  await panel.click('#sales-toggle');
   await panel.click('#tools-menu summary');
   check('menu Outils : exports et sauvegarde', await panel.locator('#export-csv').isVisible() && await panel.locator('#import-backup').isVisible());
   await panel.click('#q');
