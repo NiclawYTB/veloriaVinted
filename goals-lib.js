@@ -12,7 +12,7 @@ function target(v,key){
 function normalizeGoal(raw,month){
  if(!validMonth(month)||!raw||typeof raw!=='object'||Array.isArray(raw))throw Error('Objectif mensuel invalide.');
  if(RESERVED.has(month))throw Error('Mois invalide.');
- const out={sales:target(raw.sales,'ventes'),revenue:target(raw.revenue,'chiffre d’affaires'),profit:target(raw.profit,'bénéfice')};
+ const out={sales:target(raw.sales,'sales'),revenue:target(raw.revenue,'chiffre d’affaires'),profit:target(raw.profit,'bénéfice')};
  if(Object.values(out).every(v=>v==null))return null;
  return out;
 }
