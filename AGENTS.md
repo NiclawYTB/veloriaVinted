@@ -114,7 +114,7 @@ Cette section est la **mémoire produit du projet**. Les agents doivent conserve
 4. **Gestion des lots**
    - Permettre de regrouper plusieurs articles dans un lot, suivre leur coût total et répartir le prix de vente selon une méthode explicite.
    - Éviter de compter deux fois les articles ou leurs coûts.
-5. **Objectifs mensuels**
+5. **Objectifs mensuels — réalisés dans la PR #10**
    - Définir des objectifs configurables (ventes, chiffre d'affaires réellement encaissé, bénéfice).
    - Afficher la progression à partir des ventes enregistrées, sans confondre chiffre d'affaires, valeur du stock et bénéfice.
 6. **Analyse des prix / assistant de prix — PR #7 (`feat/smart-pricing-assistant`)**
