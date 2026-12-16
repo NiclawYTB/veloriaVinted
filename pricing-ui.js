@@ -49,7 +49,9 @@
     }
     const metrics = make('div', 'pricing-metrics');
     for (const [label, amount] of [
-      ['Prix minimum', result.minimumPrice], ['Prix conseillé', result.recommendedPrice],
+      ['Plancher de vente après réduction', result.minimumPrice],
+      ['Prix affiché minimum', result.minimumListingPrice],
+      ['Prix affiché conseillé', result.recommendedPrice],
       ['Bénéfice potentiel après réduction', result.potentialProfit],
       ['Marge estimée', result.potentialMargin],
     ]) {
@@ -58,7 +60,7 @@
       metrics.append(tile);
     }
     root.append(metrics);
-    root.append(make('p', 'pricing-note', 'Scénario : prix conseillé après réduction anticipée de ' + result.discountPercent + ' %, soit ' + money(result.effectiveSalePrice) + ' encaissés avant frais.'));
+    root.append(make('p', 'pricing-note', 'Le plancher correspond au montant de vente après réduction, avant frais variables. Le prix affiché minimum compense la réduction anticipée pour préserver ce plancher. Scénario conseillé : ' + result.discountPercent + ' % de réduction, soit ' + money(result.effectiveSalePrice) + ' encaissés avant frais.'));
     const range = make('div', 'pricing-range');
     range.append(make('h3', '', 'Fourchette indicative — calculée, pas issue du marché'));
     result.range.forEach((entry) => {
@@ -159,7 +161,7 @@
     render();
   }
 
-  $('pricing-item').addEventListener('change', () => {
+  function syncSelectedItem() {
     const id = $('pricing-item').value;
     const item = items.find((x) => String(x.id) === id);
     if (item) {
@@ -172,7 +174,12 @@
       $('pricing-sku').textContent = '';
       $('pricing-item-name').textContent = 'Estimation manuelle';
     }
-    render(); saveSettings();
+  }
+
+  $('pricing-item').addEventListener('change', () => {
+    syncSelectedItem();
+    render();
+    saveSettings();
   });
   fields.forEach((key) => {
     const id = { cost: 'cost', fixedFees: 'fixed-fees', feePercent: 'fee-percent', marginPercent: 'margin', discountPercent: 'discount', minimumPrice: 'floor', askingPrice: 'asking', offerPrice: 'offer' }[key];
@@ -187,13 +194,21 @@
     showMessage('Estimation enregistrée localement sur cet appareil.');
   });
   $('pricing-reload-items').addEventListener('click', async () => {
+    const previousId = $('pricing-item').value;
     const stored = await chrome.storage.local.get(['vp_cache', COSTS_KEY, STOCK_KEY, 'vp_sales']);
     items = stored.vp_cache && Array.isArray(stored.vp_cache.items) ? stored.vp_cache.items : [];
-    costs = stored[COSTS_KEY] || {};
-    stock = stored[STOCK_KEY] || {};
+    costs = stored[COSTS_KEY] && typeof stored[COSTS_KEY] === 'object' ? stored[COSTS_KEY] : {};
+    stock = stored[STOCK_KEY] && typeof stored[STOCK_KEY] === 'object' ? stored[STOCK_KEY] : {};
     sales = Array.isArray(stored.vp_sales) ? stored.vp_sales : [];
-    populateItems($('pricing-item').value);
-    showMessage('Liste des annonces actualisée depuis le cache du panel.');
+    const retainedId = items.some((item) => String(item.id) === previousId) ? previousId : '';
+    populateItems(retainedId);
+    if (previousId && !retainedId) {
+      setValue('pricing-cost', '');
+      setValue('pricing-asking', '');
+    }
+    syncSelectedItem();
+    render();
+    showMessage('Articles, coûts, stock et ventes actualisés depuis les données locales.');
   });
   load().catch((error) => showMessage(error.message || 'Impossible de charger les données de prix.', true));
 })();
