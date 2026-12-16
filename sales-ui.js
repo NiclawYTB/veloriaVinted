@@ -2,7 +2,7 @@
 const S=self.VPSales,KEY='vp_sales',COSTS='vp_purchase_costs',STOCK='vp_stock_records';
 const $=s=>document.querySelector(s),money=n=>n==null?'Inconnu':new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(n);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const today=()=>new Date().toISOString().slice(0,10);
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 let sales=[],items=[],costs={},stock={};
 async function persist(){await chrome.storage.local.set({[KEY]:sales})}
 async function load(){const d=await chrome.storage.local.get([KEY,'vp_cache',COSTS,STOCK]);sales=S.normalizeCollection(d[KEY]);items=d.vp_cache&&Array.isArray(d.vp_cache.items)?d.vp_cache.items:[];costs=d[COSTS]||{};stock=d[STOCK]||{};await persist();render()}
