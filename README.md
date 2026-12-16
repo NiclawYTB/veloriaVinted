@@ -78,6 +78,7 @@ Idées et pistes étudiées : [docs/IDEES.md](docs/IDEES.md).
 | `panel-lib.js` | Fonctions pures du panel (normalisation d'une annonce, pagination, stats, filtres, tri), testées. |
 | `stock-lib.js` / `stock-ui.js` | Gestion locale des SKU, quantités et emplacements ; export CSV du stock. |
 | `sales-lib.js` / `sales-ui.js` | Historique local des ventes et calculs de rentabilité (`vp_sales`). |
+| `goals-lib.js` / `goals-ui.js` | Objectifs mensuels et progression sur les ventes réellement enregistrées (`vp_monthly_goals`). |
 | `inventory-lib.js` / `inventory-ui.js` | Suivi local des prix d'achat, calcul d'écarts indicatifs, synthèse du coût suivi et export CSV et sauvegarde/restauration JSON versionnée des coûts. Aucune donnée financière n'est envoyée à Vinted ni à un serveur. |
 | `inject.js` | Monde MAIN. Recopie les en-têtes des appels `/api/v2` du site et les réponses JSON d'articles (penderie : `can_edit`, `is_draft`, photos en grande taille). |
 
@@ -110,6 +111,13 @@ En-têtes : `x-csrf-token` (celui écrit dans la page, identique à celui du sit
 - Le coût d'achat et le SKU sont copiés dans la vente au moment de son enregistrement ; les changements ultérieurs du stock ne modifient pas l'historique.
 - Clé locale : `vp_sales`. Aucun nouvel endpoint, aucune permission et aucun envoi réseau.
 
+## Objectifs mensuels
+
+- Définir séparément un objectif de nombre de ventes, de chiffre d'affaires réellement encaissé et de bénéfice pour chaque mois.
+- La progression utilise uniquement les ventes dont la date de vente appartient au mois sélectionné ; elle ne compte ni les annonces en ligne ni la valeur du stock.
+- Si au moins une vente du mois a un coût ou des frais manquants, le bénéfice mensuel et sa progression restent indisponibles jusqu'à ce que les données soient complètes. Le bénéfice partiel n'est jamais présenté comme un total définitif.
+- Les objectifs sont conservés localement, par mois, dans `vp_monthly_goals`. Aucun nouvel endpoint, permission ou envoi réseau.
+
 ## Tests
 
 ```bash
@@ -125,7 +133,7 @@ Chaque test du service worker a été vérifié en réintroduisant le bug qu'il 
 ```bash
 npm run test:e2e-panel
 ```
-35 vérifications du panel (≈ 30 s) : seules les requêtes relevées, en-têtes du site, deux pages lues, stats, recherche, filtres, tri, cache, arrêt net sur 429 sans nouvel essai, endormies, vues gagnées, marques, mode Gestion, menu Outils, mode sombre mémorisé, sélection, lot lancé depuis le panel puis arrêté.
+Le scénario couvre aussi la vue Objectifs : changement de mois, progression sur les ventes réelles, sauvegarde locale des trois objectifs et exclusivité des vues. 35 vérifications historiques du panel (≈ 30 s) : seules les requêtes relevées, en-têtes du site, deux pages lues, stats, recherche, filtres, tri, cache, arrêt net sur 429 sans nouvel essai, endormies, vues gagnées, marques, mode Gestion, menu Outils, mode sombre mémorisé, sélection, lot lancé depuis le panel puis arrêté.
 
 ```bash
 npm run test:e2e
