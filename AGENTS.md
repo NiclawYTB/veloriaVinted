@@ -108,7 +108,7 @@ Cette section est la **mémoire produit du projet**. Les agents doivent conserve
 2. **Historique des ventes**
    - Historique consultable, recherche et filtres par période, statut ou catégorie.
    - Relier une vente à son annonce, son SKU et son coût d'achat lorsque ces informations existent.
-3. **Analyse du temps avant vente**
+3. **Analyse du temps avant vente — réalisée dans la PR #8**
    - Suivre la date de mise en ligne et la date de vente lorsqu'elles sont connues.
    - Calculer le délai de vente et proposer des statistiques par catégorie / période, sans inventer les dates manquantes.
 4. **Gestion des lots**
