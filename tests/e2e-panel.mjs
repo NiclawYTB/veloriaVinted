@@ -121,6 +121,22 @@ try {
   check('assistant de prix : prix affiché repris de l’annonce', await panel.inputValue('#pricing-asking') === '11');
   check('assistant de prix : prix minimum et conseillé calculés', await panel.locator('#pricing-results .pricing-metrics').count() === 1 && /Prix conseillé/.test(await panel.textContent('#pricing-results')));
   check('assistant de prix : comparaison avec une vente réellement enregistrée', /12,00/.test(await panel.textContent('#pricing-results')) && /vente/.test(await panel.textContent('#pricing-suggestions')));
+  await sw.evaluate(async () => {
+    const stored = await chrome.storage.local.get(['vp_cache', 'vp_purchase_costs', 'vp_stock_records', 'vp_sales']);
+    const cache = stored.vp_cache;
+    const item = cache.items.find((entry) => String(entry.id) === '1001');
+    item.price = 13;
+    await chrome.storage.local.set({
+      vp_cache: cache,
+      vp_purchase_costs: { ...stored.vp_purchase_costs, 1001: 9 },
+      vp_stock_records: { ...stored.vp_stock_records, 1001: { ...stored.vp_stock_records[1001], sku: 'VL-1001-UPDATED' } },
+      vp_sales: [...stored.vp_sales, { id: 'sale-2', itemId: '1001', sku: 'VL-1001-UPDATED', title: 'Article 1', soldAt: '2026-12-01', receivedAmount: 14, purchaseCost: 9, platformFees: 0, shippingCost: 0 }],
+    });
+  });
+  await panel.click('#pricing-reload-items');
+  check('actualiser les articles rafraîchit les champs de l’article sélectionné', await panel.inputValue('#pricing-cost') === '9' && await panel.inputValue('#pricing-asking') === '13' && /VL-1001-UPDATED/.test(await panel.textContent('#pricing-sku')));
+  check('actualiser les articles rafraîchit les comparaisons de ventes', /14,00/.test(await panel.textContent('#pricing-results')) && /13,00/.test(await panel.textContent('#pricing-results')));
+  check('prix plancher et prix affiché minimum sont distingués', /Plancher de vente après réduction/.test(await panel.textContent('#pricing-results')) && /Prix affiché minimum/.test(await panel.textContent('#pricing-results')));
   await panel.fill('#pricing-offer', '10');
   check('assistant de prix : simulation de négociation affichée', /Offre reçue/.test(await panel.textContent('#pricing-negotiation')));
   await panel.click('#pricing-save');
