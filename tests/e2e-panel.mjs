@@ -124,8 +124,10 @@ try {
   await panel.fill('#sale-search', 'introuvable');
   check('vue Ventes : recherche sans résultat gérée', /Aucune vente/.test(await panel.textContent('#sales-list')));
   await panel.locator('[name="title"]').fill('Console test');
-  await panel.locator('[name="soldAt"]').fill('2026-12-16');
-  await panel.locator('[name="listedAt"]').fill('2026-12-06');
+  const soldAt = new Date().toISOString().slice(0, 10);
+  const listedAt = new Date(Date.now() - 10 * 864e5).toISOString().slice(0, 10);
+  await panel.locator('[name="soldAt"]').fill(soldAt);
+  await panel.locator('[name="listedAt"]').fill(listedAt);
   await panel.locator('[name="category"]').fill('Jeux vidéo');
   await panel.locator('[name="receivedAmount"]').fill('20');
   await panel.locator('[name="purchaseCost"]').fill('10');
