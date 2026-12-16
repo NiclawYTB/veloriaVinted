@@ -16,25 +16,55 @@
     <div class="account">
       <span id="who"></span>
       <span id="when" class="muted"></span>
+      <details class="menu" id="tools-menu">
+        <summary class="btn">Outils ▾</summary>
+        <div class="menu-pop">
+          <p class="menu-title">Exports</p>
+          <button id="export-csv" class="btn">Exporter l’inventaire (CSV)</button>
+          <button id="export-stock-csv" class="btn">Exporter le stock (CSV)</button>
+          <p class="menu-title">Prix d’achat</p>
+          <button id="export-backup" class="btn">Sauvegarder les prix</button>
+          <button id="import-backup" class="btn">Importer une sauvegarde</button>
+          <input id="backup-file" type="file" accept=".json,application/json" hidden>
+          <p class="menu-title">Réglages</p>
+          <label class="menu-row">Endormie après
+            <select id="stale-days">
+              <option value="7">7 jours</option><option value="10">10 jours</option><option value="14">14 jours</option>
+              <option value="21">21 jours</option><option value="30">30 jours</option>
+            </select>
+          </label>
+        </div>
+      </details>
+      <button id="theme" class="btn icon" title="Mode sombre / clair">🌙</button>
       <button id="refresh" class="btn primary">Actualiser</button>
     </div>
   </header>
 
+  <div id="queue" class="queue" hidden></div>
   <div id="msg" class="msg" hidden></div>
 
   <section id="stats" class="stats"></section>
 
+  <details id="brands" class="brands">
+    <summary>Par marque <span class="muted">(annonces en ligne)</span></summary>
+    <div id="brands-body"></div>
+  </details>
+
   <section class="tools">
-    <input id="q" type="search" placeholder="Rechercher un titre, une marque, une taille…" autocomplete="off">
+    <input id="q" type="search" placeholder="Rechercher un titre, une marque, une taille…  ( / )" autocomplete="off">
     <div id="chips" class="chips"></div>
     <select id="sort">
       <option value="vinted">Ordre Vinted</option>
+      <option value="age">En ligne depuis le plus longtemps</option>
+      <option value="gain">Plus de vues gagnées</option>
       <option value="price-desc">Prix décroissant</option>
       <option value="price-asc">Prix croissant</option>
       <option value="views">Plus de vues</option>
       <option value="favourites">Plus de favoris</option>
       <option value="title">Titre (A → Z)</option>
     </select>
+    <button id="manage" class="btn toggle" title="Afficher les prix d’achat et le stock sur les cartes">Gestion</button>
+    <button id="select" class="btn toggle" title="Choisir des annonces à republier">Sélectionner</button>
     <div class="view">
       <button data-view="grid" class="on" title="Grille">▦</button>
       <button data-view="list" title="Liste">☰</button>
@@ -45,7 +75,36 @@
   <main id="grid" class="grid"></main>
   <p id="empty" class="empty" hidden></p>
 
+  <div id="selbar" class="selbar" hidden>
+    <span id="selcount"></span>
+    <button id="sel-stale" class="btn">+ Endormies</button>
+    <button id="sel-none" class="btn">Vider</button>
+    <button id="sel-go" class="btn primary">Republier…</button>
+  </div>
+
+  <dialog id="relist">
+    <form method="dialog" id="relist-form">
+      <h2 id="relist-title"></h2>
+      <p class="muted">Chaque annonce devient un brouillon complet, l’une après l’autre, dans un onglet en arrière-plan. C’est toi qui publies.</p>
+      <ul id="relist-list" class="relist-list"></ul>
+      <label>Délai entre deux annonces : de <input type="number" name="minDelayMin" min="1" max="240"> à <input type="number" name="maxDelayMin" min="1" max="240"> min</label>
+      <label>Limite par jour : <input type="number" name="dailyCap" min="1" max="50"> <span id="relist-today" class="muted"></span></label>
+      <label><input type="checkbox" name="windowOn"> Seulement de <input type="time" name="windowStart"> à <input type="time" name="windowEnd"></label>
+      <label><input type="checkbox" name="shuffle"> Ordre aléatoire</label>
+      <p id="relist-err" class="err" hidden></p>
+      <div class="dlg-acts">
+        <button value="cancel" class="btn">Annuler</button>
+        <button id="relist-go" value="go" class="btn primary">Lancer</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="lib.js"></script>
   <script src="panel-lib.js"></script>
+  <script src="inventory-lib.js"></script>
   <script src="panel.js"></script>
+  <script src="inventory-ui.js"></script>
+  <script src="stock-lib.js"></script>
+  <script src="stock-ui.js"></script>
 </body>
 </html>

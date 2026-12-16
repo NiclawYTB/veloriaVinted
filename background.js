@@ -12,6 +12,7 @@ const VR = self.VRLib;
 const QUEUE_KEY = 'vr_queue';
 const HISTORY_KEY = 'vr_history';
 const DRAFTS_KEY = 'vr_drafts';
+const COSTS_KEY = 'vp_purchase_costs'; // prix d'achat saisis dans le panel
 const WATCHDOG_MS = 6 * 60 * 1000;   // une annonce qui ne répond pas en 6 min met le lot en pause
 const PICKUP_MS = 90 * 1000;         // la page « Modifier » doit prendre la tâche dans les 90 s
 const MAX_ITEMS = 50;
@@ -173,6 +174,12 @@ async function onResult(q, result) {
         photos: result.photos, carried: result.carried || [], delta, deleted: false,
       });
       await chrome.storage.local.set({ [DRAFTS_KEY]: drafts.slice(-200) });
+      // Le prix d'achat (panel, inventory-ui.js) suit l'annonce : il est recopié sur le brouillon,
+      // qui garde son numéro une fois publié. L'ancien reste, au cas où.
+      const costs = (await chrome.storage.local.get(COSTS_KEY))[COSTS_KEY];
+      if (costs && typeof costs === 'object' && costs[item.id] != null && costs[String(result.draftId)] == null) {
+        await chrome.storage.local.set({ [COSTS_KEY]: { ...costs, [String(result.draftId)]: costs[item.id] } });
+      }
     } else {
       // Brouillon peut-être créé : gardé en mémoire pour prévenir avant une nouvelle tentative
       // (et compté dans la limite du jour, par prudence).
@@ -227,8 +234,12 @@ const HANDLERS = {
   },
 
   startQueue: (msg, sender) => locked(async () => {
-    const origin = sender.tab && vintedOrigin(sender.tab.url);
-    if (!origin) return { ok: false, error: 'page Vinted attendue' };
+    // Depuis le panel (page de l'extension) : lot en onglet de travail seulement, sur le site
+    // d'où viennent les annonces affichées.
+    const fromPanel = !!sender.tab && String(sender.url || '') === chrome.runtime.getURL('panel.html');
+    if (fromPanel) msg = { ...msg, mode: 'worker' };
+    const origin = fromPanel ? vintedOrigin(String(msg.origin || '')) : sender.tab && vintedOrigin(sender.tab.url);
+    if (!origin) return { ok: false, error: fromPanel ? 'Site Vinted inconnu : actualise le panel.' : 'page Vinted attendue' };
     const old = await getQueue();
     if (isActive(old)) return { ok: false, error: 'Un lot de republications est déjà en cours : mets-le en pause ou arrête-le d’abord.' };
     if (old && old.current) return { ok: false, error: 'Arrêt en cours : l’annonce en cours se termine, réessaie dans un instant.' };

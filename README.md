@@ -6,6 +6,8 @@ marque, taille, état, plateforme, couleurs, colis, prix, description. **C'est t
 
 ![Panel Mes annonces](docs/4-panel.png)
 
+![Panel en mode sombre](docs/5-panel-sombre.png)
+
 ![Sélection sur le profil](docs/2-selection.png)
 
 ## Installation
@@ -17,7 +19,7 @@ marque, taille, état, plateforme, couleurs, colis, prix, description. **C'est t
 
 | Où | Quoi |
 |---|---|
-| **Icône de l'extension** | Ouvre le **panel « Mes annonces »** (v0.5.0) : toutes tes annonces Vinted (en ligne, brouillons, réservées, vendues), chiffres clés (valeur en ligne, vues, favoris), recherche, filtres, tri, grille ou liste, liens **Voir** et **Modifier / ↻**. La lecture se fait avec ta session, dans un onglet Vinted déjà ouvert ou, sinon, dans un onglet épinglé en arrière-plan. La dernière lecture est gardée : réouverture instantanée, relecture automatique après 30 min ou avec **Actualiser**. Leboncoin : prochaine étape. |
+| **Icône de l'extension** | Ouvre le **panel « Mes annonces »** (v0.9.0) : toutes tes annonces Vinted (en ligne, brouillons, réservées, vendues), chiffres clés (valeur en ligne, vues, favoris), recherche, filtres, tri, grille ou liste, liens **Voir** et **Modifier / ↻**. La lecture se fait avec ta session, dans un onglet Vinted déjà ouvert ou, sinon, dans un onglet épinglé en arrière-plan. La dernière lecture est gardée : réouverture instantanée, relecture automatique après 30 min ou avec **Actualiser**. Tu peux aussi saisir le prix d'achat de chaque article (stocké localement), voir l'écart estimé avec le prix affiché et exporter l'inventaire en CSV, sauvegarder/restaurer les prix d'achat en JSON, gérer les SKU, les quantités et les emplacements de stock, puis exporter le stock en CSV. Le prix d’achat suit l’annonce quand tu la republies. Leboncoin : prochaine étape. |
 | Page d'une de tes annonces, ou sa page « Modifier » | **↻ Republier** (en bas à droite) : l'onglet ouvre la page Modifier, crée le brouillon puis l'ouvre. |
 | Ton profil | **↻ Republier** (en bas à droite) → touche les annonces à republier → **Continuer** → formulaire → **Lancer**. Les brouillons et les annonces vendues ou réservées ne sont pas sélectionnables. |
 | Pendant un lot | Panneau de suivi sur ton profil (pastille sur les autres pages) : avancement, compte à rebours, **Pause / Reprendre / Arrêter**. Badge sur l'icône de l'extension, notification à la fin ou en cas de pause. |
@@ -32,6 +34,24 @@ Réglages du formulaire (mémorisés) :
 - **mode** : brouillons seulement (voir « Limites »).
 
 ![Formulaire](docs/3-formulaire.png)
+
+## Le panel en détail (v0.9.0)
+
+| Fonction | Ce qu'elle fait |
+|---|---|
+| **Chiffres** | En ligne, valeur, vues et favoris avec l'**écart depuis la veille** (+60) et une mini-courbe des vues sur les dernières lectures (une photo par jour, 45 jours, gardée dans le navigateur). |
+| **💤 Endormies** | Annonces en ligne depuis au moins 14 jours (réglable : 7 à 30 j, menu **Outils**) avec 2 favoris ou moins. L'âge part de la dernière republication faite par l'extension, sinon du premier jour où le panel a vu l'annonce (Vinted ne donne pas la date de mise en ligne). Pastille orange sur la carte, filtre dédié, tri « En ligne depuis le plus longtemps ». |
+| **Vues gagnées** | Sur chaque carte, +N vues / +N favoris depuis la lecture d'au moins 20 h avant. Tri « Plus de vues gagnées ». |
+| **Republier depuis le panel** | **Sélectionner** (ou survoler une carte) → cocher les annonces en ligne, ou **+ Endormies** → **Republier…** → mêmes réglages que le formulaire du profil (délai, limite par jour, plage horaire, ordre aléatoire) → **Lancer**. Le lot tourne dans l'onglet de travail habituel, avec tous les garde-fous ci-dessous. Bandeau d'avancement dans le panel avec **Pause / Reprendre / Arrêter**. 50 annonces au plus. |
+| **Par marque** | Nombre d'annonces en ligne, valeur, vues et favoris moyens par marque ; un clic filtre la liste. |
+| **Gestion** | Bouton qui affiche sur les cartes le prix d'achat et le stock (SKU, quantité, emplacement). Caché par défaut pour garder des cartes lisibles. |
+| **Outils ▾** | Exports CSV (inventaire, stock), sauvegarde / import des prix d'achat, réglage « Endormie après ». |
+| **Mode sombre** | 🌙 / ☀️, mémorisé ; suit le réglage du système au premier lancement. |
+| **Clavier** | `/` pour chercher, `Échap` pour quitter la sélection. |
+
+![Lot depuis le panel](docs/6-panel-lot.png)
+
+Idées et pistes étudiées : [docs/IDEES.md](docs/IDEES.md).
 
 ## Garde-fous
 
@@ -55,6 +75,8 @@ Réglages du formulaire (mémorisés) :
 | `content.js` | Interface (boutons, sélection, formulaire, panneaux). Il exécute aussi une annonce dans la page Modifier : lecture, photos retraitées puis envoyées une par une, brouillon, rapport au service worker. |
 | `panel.html` / `panel.css` / `panel.js` | Panel « Mes annonces » (page de l'extension). Demande les données au service worker (message `panelFetch`), les garde dans `vp_cache`. N'écrit jamais rien sur Vinted. |
 | `panel-lib.js` | Fonctions pures du panel (normalisation d'une annonce, pagination, stats, filtres, tri), testées. |
+| `stock-lib.js` / `stock-ui.js` | Gestion locale des SKU, quantités et emplacements ; export CSV du stock. |
+| `inventory-lib.js` / `inventory-ui.js` | Suivi local des prix d'achat, calcul d'écarts indicatifs, synthèse du coût suivi et export CSV et sauvegarde/restauration JSON versionnée des coûts. Aucune donnée financière n'est envoyée à Vinted ni à un serveur. |
 | `inject.js` | Monde MAIN. Recopie les en-têtes des appels `/api/v2` du site et les réponses JSON d'articles (penderie : `can_edit`, `is_draft`, photos en grande taille). |
 
 Déroulé d'une annonce :
@@ -84,16 +106,17 @@ En-têtes : `x-csrf-token` (celui écrit dans la page, identique à celui du sit
 ```bash
 npm test
 ```
-47 tests :
+Tests unitaires :
 - `lib.js` : lecture de la page, lignes T et JSON, brouillon, nouveaux essais, calendrier, file d'attente ;
-- service worker avec un faux `chrome.*` : onglet de travail, prise en charge unique, délais, pause et reprise, redémarrage du navigateur, rechargement de l'extension, arrêt pendant une annonce, alarme en retard hors plage, redirection vers la connexion, échecs en série.
+- service worker avec un faux `chrome.*` : onglet de travail, prise en charge unique, délais, pause et reprise, redémarrage du navigateur, rechargement de l'extension, arrêt pendant une annonce, alarme en retard hors plage, redirection vers la connexion, échecs en série ;
+- `inventory-lib.js` : validation des coûts, calcul d'écart, agrégats, neutralisation des formules CSV et validation des sauvegardes JSON ; `stock-lib.js` : SKU, quantités, synthèse et export CSV.
 
 Chaque test du service worker a été vérifié en réintroduisant le bug qu'il couvre. Avec `VR_EDIT_HTML="…\Modifier l'annonce _ Vinted.html" npm test`, un test tourne en plus sur la vraie page enregistrée.
 
 ```bash
 npm run test:e2e-panel
 ```
-17 vérifications du panel (≈ 20 s) : seules les requêtes relevées, en-têtes du site, deux pages lues, stats, recherche, filtres, tri, cache, arrêt net sur 429 sans nouvel essai.
+35 vérifications du panel (≈ 30 s) : seules les requêtes relevées, en-têtes du site, deux pages lues, stats, recherche, filtres, tri, cache, arrêt net sur 429 sans nouvel essai, endormies, vues gagnées, marques, mode Gestion, menu Outils, mode sombre mémorisé, sélection, lot lancé depuis le panel puis arrêté.
 
 ```bash
 npm run test:e2e

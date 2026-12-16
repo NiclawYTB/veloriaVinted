@@ -1,18 +1,31 @@
 // Vinted Relist — panel « Mes annonces » (page de l'extension).
 // Les données viennent du service worker (message panelFetch), qui fait la requête dans un
-// onglet Vinted avec ta session. Rien n'est modifié sur Vinted depuis cette page.
+// onglet Vinted avec ta session. La seule action vers Vinted lancée d'ici est un lot de
+// republication (brouillons), confié au service worker avec ses garde-fous habituels.
 (() => {
   const P = self.VPLib;
+  const VR = self.VRLib;
   const CACHE_KEY = 'vp_cache';
   const UI_KEY = 'vp_ui';
+  const SEEN_KEY = 'vp_seen';         // { id: première lecture (ms) }
+  const SNAPS_KEY = 'vp_snaps';       // une photo des vues/favoris par jour
+  const QUEUE_KEY = 'vr_queue';
+  const HISTORY_KEY = 'vr_history';
+  const SETTINGS_KEY = 'vr_settings'; // mêmes réglages que le formulaire du profil
+  const MAX_SELECTION = 50;
   const $ = (s) => document.querySelector(s);
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const LABEL = { online: 'En ligne', draft: 'Brouillon', reserved: 'Réservée', sold: 'Vendue', hidden: 'Masquée' };
-  const CHIPS = [['all', 'Toutes'], ['online', 'En ligne'], ['draft', 'Brouillons'], ['reserved', 'Réservées'], ['sold', 'Vendues']];
+  const CHIPS = [['all', 'Toutes'], ['online', 'En ligne'], ['stale', '💤 Endormies'], ['draft', 'Brouillons'], ['reserved', 'Réservées'], ['sold', 'Vendues']];
+  const fmt = (n) => new Intl.NumberFormat('fr-FR').format(n);
+  const signed = (n) => (n > 0 ? `+${fmt(n)}` : fmt(n));
 
   let data = null; // { uid, login, origin, items, at }
-  let ui = { q: '', status: 'all', sort: 'vinted', view: 'grid' };
+  let ui = { q: '', status: 'all', sort: 'vinted', view: 'grid', theme: null, manage: false, staleDays: 14 };
+  let seen = {}, snaps = [], relistAt = {}, queue = null;
+  let selecting = false;
+  const selected = new Set();
   let loading = false;
 
   const send = (msg) => chrome.runtime.sendMessage(msg);
@@ -50,7 +63,7 @@
         showMsg(`Lecture de tes annonces… page ${page} (${items.length} pour l’instant)`, 'info');
         const r = await send({ type: 'panelFetch', path: P.wardrobeUrl('', user.id, page) });
         if (!r || !r.ok) {
-          if (items.length) { save({ uid: user.id, login: user.login, origin: me.origin, items, at: Date.now(), partial: true }); }
+          if (items.length) await save({ uid: user.id, login: user.login, origin: me.origin, items, at: Date.now(), partial: true });
           throw new Error(`${(r && r.error) || 'Erreur'}${items.length ? ` — ${items.length} annonces lues avant l’arrêt.` : ''}`);
         }
         const got = Array.isArray(r.json.items) ? r.json.items : [];
@@ -58,7 +71,11 @@
         if (!P.hasNextPage(r.json, page, got.length)) break;
         await sleep(700 + Math.random() * 700); // rythme d'un humain qui fait défiler
       }
-      await save({ uid: user.id, login: user.login, origin: me.origin, items, at: Date.now() });
+      const now = Date.now();
+      seen = P.updateSeen(seen, items, now);
+      snaps = P.pushSnapshot(snaps, items, now);
+      await chrome.storage.local.set({ [SEEN_KEY]: seen, [SNAPS_KEY]: snaps });
+      await save({ uid: user.id, login: user.login, origin: me.origin, items, at: now });
       showMsg('');
     } catch (e) {
       showMsg(String(e.message || e));
@@ -75,20 +92,51 @@
     await chrome.storage.local.set({ [CACHE_KEY]: d });
   }
 
+  // Annonces enrichies : âge, endormie, vues gagnées depuis la veille.
+  function enriched() {
+    if (!data) return [];
+    const now = Date.now();
+    const base = P.baseline(snaps, now);
+    const g = P.gains(base, data.items);
+    return data.items.map((it) => {
+      const s = P.staleInfo(it, { relistAt: relistAt[it.id], seenAt: seen[it.id], now, days: ui.staleDays });
+      return { ...it, age: s ? s.age : null, ageFrom: s ? s.from : null, stale: !!(s && s.stale), gain: g[it.id] ? g[it.id].views : null, favGain: g[it.id] ? g[it.id].favourites : null };
+    });
+  }
+
   // ------------------------------------------------------------------ affichage
   function render() {
+    document.body.classList.toggle('dark', ui.theme === 'dark');
+    document.body.classList.toggle('manage', !!ui.manage);
+    document.body.classList.toggle('selecting', selecting);
+    $('#theme').textContent = ui.theme === 'dark' ? '☀️' : '🌙';
+    $('#manage').classList.toggle('on', !!ui.manage);
+    $('#select').classList.toggle('on', selecting);
     $('#who').textContent = data ? (data.login || `compte ${data.uid}`) : '';
     $('#when').textContent = data ? `· mis à jour ${ago(data.at)}${data.partial ? ' (incomplet)' : ''}` : '';
-    const items = data ? data.items : [];
+
+    const items = enriched();
     const s = P.stats(items);
-    $('#stats').innerHTML = [
-      [s.online, 'En ligne'], [P.money(s.value), 'Valeur en ligne'], [s.views, 'Vues (en ligne)'],
-      [s.favourites, 'Favoris (en ligne)'], [s.draft, 'Brouillons'], [s.reserved, 'Réservées'], [s.sold, 'Vendues'],
-    ].map(([v, l]) => `<div class="stat"><b>${esc(v)}</b><span>${l}</span></div>`).join('');
+    const staleN = items.filter((x) => x.stale).length;
+    const base = P.baseline(snaps, Date.now());
+    const gainTot = base && base.totals ? s.views - base.totals.views : null;
+    const favTot = base && base.totals ? s.favourites - base.totals.favourites : null;
+    const tiles = [
+      [s.online, 'En ligne'],
+      [P.money(s.value), 'Valeur en ligne'],
+      [fmt(s.views), 'Vues (en ligne)', gainTot, sparkline(snaps.map((x) => x.totals && x.totals.views))],
+      [fmt(s.favourites), 'Favoris (en ligne)', favTot],
+      [staleN, `Endormies (${ui.staleDays} j et +)`, null, null, staleN ? 'warn' : ''],
+      [s.draft, 'Brouillons'], [s.reserved, 'Réservées'], [s.sold, 'Vendues'],
+    ];
+    $('#stats').innerHTML = tiles.map(([v, l, d, spark, cls]) => `<div class="stat ${cls || ''}"><b>${esc(v)}</b><span>${l}</span>${
+      d != null ? `<em class="${d >= 0 ? 'up' : 'down'}" title="depuis ${esc(ago(base.at))}">${esc(signed(d))}</em>` : ''}${spark || ''}</div>`).join('');
+
+    $('#brands-body').innerHTML = brandsTable(items);
 
     $('#chips').innerHTML = CHIPS.map(([k, l]) => {
-      const n = k === 'all' ? s.total : s[k] || 0;
-      return `<button class="chip${ui.status === k ? ' on' : ''}" data-status="${k}">${l} · ${n}</button>`;
+      const n = k === 'all' ? s.total : k === 'stale' ? staleN : s[k] || 0;
+      return `<button class="chip${ui.status === k ? ' on' : ''}${k === 'stale' ? ' stale' : ''}" data-status="${k}">${l} · ${n}</button>`;
     }).join('');
 
     const list = P.filterSort(items, ui);
@@ -98,21 +146,47 @@
     grid.innerHTML = list.map(card).join('');
     const empty = $('#empty');
     empty.hidden = !!list.length;
-    empty.textContent = !data ? 'Clique sur « Actualiser » pour lire tes annonces Vinted.' : 'Aucune annonce ne correspond.';
+    empty.textContent = !data ? 'Clique sur « Actualiser » pour lire tes annonces Vinted.'
+      : ui.status === 'stale' ? `Aucune annonce endormie : rien n’est en ligne depuis ${ui.staleDays} jours ou plus avec 2 favoris ou moins.` : 'Aucune annonce ne correspond.';
+    renderSelbar();
+    renderQueue();
+  }
+
+  function sparkline(values) {
+    const v = values.filter((x) => Number.isFinite(x));
+    if (v.length < 2) return '';
+    const min = Math.min(...v), max = Math.max(...v), w = 80, h = 22;
+    const pts = v.map((x, i) => `${(i / (v.length - 1)) * w},${max === min ? h / 2 : h - ((x - min) / (max - min)) * h}`).join(' ');
+    return `<svg class="spark" viewBox="0 0 ${w} ${h}" aria-hidden="true"><polyline points="${pts}"/></svg>`;
+  }
+
+  function brandsTable(items) {
+    const rows = P.brandStats(items);
+    if (!rows.length) return '<p class="muted">Aucune annonce en ligne.</p>';
+    const max = Math.max(...rows.map((r) => r.count));
+    return `<table class="brand-table"><thead><tr><th>Marque</th><th>Annonces</th><th>Valeur</th><th>Vues moy.</th><th>Favoris moy.</th></tr></thead><tbody>${
+      rows.map((r) => `<tr><td><button class="link" data-brand="${esc(r.brand)}">${esc(r.brand)}</button></td>
+        <td><span class="bar" style="--w:${Math.round((r.count / max) * 100)}%"></span>${r.count}</td>
+        <td>${esc(P.money(r.value))}</td><td>${r.avgViews}</td><td>${String(r.avgFav).replace('.', ',')}</td></tr>`).join('')
+    }</tbody></table>`;
   }
 
   function card(it) {
     const meta = [it.brand, it.size, it.condition].filter(Boolean).join(' · ');
     const edit = `${data.origin}/items/${it.id}/edit`;
-    return `<article class="card">
+    const can = it.canEdit && it.status === 'online';
+    const ageTxt = it.age == null ? '' : `${it.ageFrom === 'relist' ? 'republiée' : 'vue'} il y a ${it.age} j`;
+    return `<article class="card${selected.has(it.id) ? ' picked' : ''}${it.stale ? ' is-stale' : ''}" data-item-id="${esc(it.id)}">
       <div class="photo">${it.thumb ? `<img src="${esc(it.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}
         <span class="badge ${it.status}">${LABEL[it.status] || ''}</span>
-        ${it.photoCount > 1 ? `<span class="nphotos">${it.photoCount} 📷</span>` : ''}</div>
+        ${it.stale ? `<span class="badge zz" title="${esc(ageTxt)} · peu de favoris : à relancer">💤 ${it.age} j</span>` : ''}
+        ${it.photoCount > 1 ? `<span class="nphotos">${it.photoCount} 📷</span>` : ''}
+        ${can ? `<label class="pick" title="Sélectionner pour republier"><input type="checkbox" data-pick="${esc(it.id)}"${selected.has(it.id) ? ' checked' : ''}></label>` : ''}</div>
       <div class="body">
         <div class="price">${esc(P.money(it.price))}</div>
         <div class="title" title="${esc(it.title)}">${esc(it.title)}</div>
         <div class="meta">${esc(meta) || '&nbsp;'}</div>
-        <div class="eng"><span>👁 ${it.views}</span><span>♥ ${it.favourites}</span></div>
+        <div class="eng"><span>👁 ${it.views}${it.gain ? ` <b class="${it.gain > 0 ? 'up' : 'down'}">${esc(signed(it.gain))}</b>` : ''}</span><span>♥ ${it.favourites}${it.favGain ? ` <b class="${it.favGain > 0 ? 'up' : 'down'}">${esc(signed(it.favGain))}</b>` : ''}</span>${ageTxt && !it.stale && it.age >= 3 ? `<span class="age">${esc(ageTxt)}</span>` : ''}</div>
         <div class="acts">
           <a href="${esc(it.url)}" target="_blank" rel="noopener">Voir</a>
           ${it.canEdit && it.status !== 'sold' ? `<a href="${esc(edit)}" target="_blank" rel="noopener" title="Le bouton ↻ Republier est sur cette page">Modifier / ↻</a>` : ''}
@@ -120,12 +194,131 @@
       </div></article>`;
   }
 
+  // ------------------------------------------------------------------ sélection et lot
+  function renderSelbar() {
+    const bar = $('#selbar');
+    bar.hidden = !selecting;
+    $('#selcount').textContent = selected.size ? `${selected.size} annonce${selected.size > 1 ? 's' : ''} à republier` : 'Coche les annonces à republier';
+    $('#sel-go').disabled = !selected.size;
+  }
+
+  function toggleSelecting(on) {
+    selecting = on;
+    if (!on) selected.clear();
+    render();
+  }
+
+  async function openRelist() {
+    const items = enriched().filter((it) => selected.has(it.id));
+    if (!items.length) return;
+    const st = await chrome.storage.local.get([SETTINGS_KEY, HISTORY_KEY]);
+    const s = VR.normalizeSettings(st[SETTINGS_KEY] || {});
+    const today = VR.countToday(st[HISTORY_KEY] || [], Date.now());
+    const f = $('#relist-form');
+    for (const k of ['minDelayMin', 'maxDelayMin', 'dailyCap', 'windowStart', 'windowEnd']) f.elements[k].value = s[k];
+    f.elements.windowOn.checked = !!s.windowOn;
+    f.elements.shuffle.checked = !!s.shuffle;
+    $('#relist-title').textContent = `Republier ${items.length} annonce${items.length > 1 ? 's' : ''}`;
+    $('#relist-today').textContent = `· déjà ${today} aujourd’hui`;
+    $('#relist-list').innerHTML = items.map((it) => `<li>${it.thumb ? `<img src="${esc(it.thumb)}" alt="" referrerpolicy="no-referrer">` : '<span class="ph"></span>'}
+      <span class="t">${esc(it.title)}</span><span class="muted">${esc(P.money(it.price))}${it.age != null ? ` · ${it.age} j` : ''}</span></li>`).join('');
+    $('#relist-err').hidden = true;
+    $('#relist').showModal();
+  }
+
+  async function launchRelist() {
+    const f = $('#relist-form');
+    const raw = {};
+    for (const k of ['minDelayMin', 'maxDelayMin', 'dailyCap', 'windowStart', 'windowEnd']) raw[k] = f.elements[k].value;
+    raw.windowOn = f.elements.windowOn.checked;
+    raw.shuffle = f.elements.shuffle.checked;
+    const settings = VR.normalizeSettings(raw);
+    await chrome.storage.local.set({ [SETTINGS_KEY]: settings });
+    const items = data.items.filter((it) => selected.has(it.id)).map(P.relistPayload);
+    const r = await send({ type: 'startQueue', mode: 'worker', items, settings, origin: data.origin });
+    if (!r || !r.ok) {
+      const e = $('#relist-err');
+      e.hidden = false;
+      e.textContent = (r && r.error) || 'Le lot n’a pas pu démarrer.';
+      return;
+    }
+    $('#relist').close();
+    toggleSelecting(false);
+    showMsg('Lot lancé : suis l’avancement ici ou sur ton profil Vinted.', 'info');
+  }
+
+  // Bandeau du lot en cours (même file que le profil Vinted).
+  function renderQueue() {
+    const box = $('#queue');
+    const q = queue;
+    const endAt = q && q.items ? q.items.reduce((m, i) => Math.max(m, i.finishedAt || 0), 0) : 0;
+    if (!q || !q.items || q.state === 'stopped' || (q.state === 'done' && Date.now() - endAt > 6 * 3600e3)) { box.hidden = true; return; }
+    const done = q.items.filter((i) => i.status === 'done').length;
+    const failed = q.items.filter((i) => i.status === 'error' || i.status === 'uncertain').length;
+    const cur = q.current && q.items.find((i) => i.id === q.current.itemId);
+    const state = { running: 'En cours', paused: 'En pause', done: 'Terminé' }[q.state] || q.state;
+    let line = `${state} · ${done}/${q.items.length} brouillon${done > 1 ? 's' : ''}${failed ? ` · ${failed} échec${failed > 1 ? 's' : ''}` : ''}`;
+    if (cur) line += ` · maintenant : ${cur.title || cur.id}`;
+    else if (q.state === 'running' && q.nextAt) line += ` · prochaine à ${new Date(q.nextAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`;
+    if (q.state === 'paused' && q.pauseReason) line += ` — ${q.pauseReason}`;
+    const pct = Math.round((done / q.items.length) * 100);
+    box.hidden = false;
+    box.className = `queue ${q.state}`;
+    box.innerHTML = `<div class="qbar" style="--w:${pct}%"></div><span>↻ ${esc(line)}</span>
+      <span class="qacts">${q.state === 'running' ? '<button class="btn" data-q="pause">Pause</button>' : ''}
+      ${q.state === 'paused' ? '<button class="btn" data-q="resume">Reprendre</button>' : ''}
+      ${q.state === 'running' || q.state === 'paused' ? '<button class="btn" data-q="stop">Arrêter</button>' : '<button class="btn" data-q="clear">Fermer</button>'}</span>`;
+  }
+
   // ------------------------------------------------------------------ événements
-  const saveUi = () => chrome.storage.local.set({ [UI_KEY]: { status: ui.status, sort: ui.sort, view: ui.view } });
+  const saveUi = () => chrome.storage.local.set({ [UI_KEY]: { status: ui.status, sort: ui.sort, view: ui.view, theme: ui.theme, manage: ui.manage, staleDays: ui.staleDays } });
   $('#refresh').onclick = load;
   $('#q').oninput = (e) => { ui.q = e.target.value; render(); };
   $('#sort').onchange = (e) => { ui.sort = e.target.value; saveUi(); render(); };
   $('#chips').onclick = (e) => { const b = e.target.closest('[data-status]'); if (b) { ui.status = b.dataset.status; saveUi(); render(); } };
+  $('#theme').onclick = () => { ui.theme = ui.theme === 'dark' ? 'light' : 'dark'; saveUi(); render(); };
+  $('#manage').onclick = () => { ui.manage = !ui.manage; saveUi(); render(); };
+  $('#select').onclick = () => toggleSelecting(!selecting);
+  $('#stale-days').onchange = (e) => { ui.staleDays = Number(e.target.value) || 14; saveUi(); render(); };
+  $('#sel-none').onclick = () => { selected.clear(); render(); };
+  $('#sel-stale').onclick = () => {
+    for (const it of enriched()) if (it.stale && it.canEdit && selected.size < MAX_SELECTION) selected.add(it.id);
+    render();
+  };
+  $('#sel-go').onclick = openRelist;
+  $('#relist-form').addEventListener('submit', (e) => {
+    if (e.submitter && e.submitter.value === 'go') { e.preventDefault(); launchRelist(); }
+  });
+  $('#brands-body').onclick = (e) => {
+    const b = e.target.closest('[data-brand]');
+    if (!b) return;
+    ui.q = b.dataset.brand === 'Sans marque' ? '' : b.dataset.brand;
+    $('#q').value = ui.q;
+    render();
+    $('#q').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+  $('#grid').addEventListener('change', (e) => {
+    const box = e.target.closest('[data-pick]');
+    if (!box) return;
+    const id = box.dataset.pick;
+    if (box.checked) {
+      if (selected.size >= MAX_SELECTION) { box.checked = false; showMsg(`${MAX_SELECTION} annonces au plus par lot.`); return; }
+      if (!selecting) selecting = true;
+      selected.add(id);
+    } else selected.delete(id);
+    box.closest('.card').classList.toggle('picked', box.checked);
+    document.body.classList.toggle('selecting', selecting);
+    $('#select').classList.toggle('on', selecting);
+    renderSelbar();
+  });
+  // Une vignette qui ne charge pas laisse place au fond neutre.
+  document.addEventListener('error', (e) => { if (e.target.tagName === 'IMG' && e.target.closest('#grid, #relist-list')) e.target.remove(); }, true);
+  $('#queue').onclick = async (e) => {
+    const b = e.target.closest('[data-q]');
+    if (!b) return;
+    b.disabled = true;
+    await send({ type: 'control', action: b.dataset.q });
+  };
   document.querySelector('.view').onclick = (e) => {
     const b = e.target.closest('[data-view]');
     if (!b) return;
@@ -134,15 +327,35 @@
     saveUi();
     render();
   };
+  document.addEventListener('keydown', (e) => {
+    if (e.key === '/' && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); $('#q').focus(); }
+    if (e.key === 'Escape' && selecting && !$('#relist').open) toggleSelecting(false);
+  });
+  document.addEventListener('click', (e) => { const m = $('#tools-menu'); if (m.open && !m.contains(e.target)) m.open = false; });
+
+  // File de republication et historique : suivis en direct.
+  chrome.storage.onChanged.addListener((ch, area) => {
+    if (area !== 'local') return;
+    if (ch[QUEUE_KEY]) { queue = ch[QUEUE_KEY].newValue || null; renderQueue(); }
+    if (ch[HISTORY_KEY]) { relistAt = P.lastRelist(ch[HISTORY_KEY].newValue || []); render(); }
+  });
+  setInterval(renderQueue, 30000);
 
   // Au démarrage : affiche la dernière lecture tout de suite, relit si elle date de plus de 30 min.
   (async () => {
-    const st = await chrome.storage.local.get([CACHE_KEY, UI_KEY]);
+    const st = await chrome.storage.local.get([CACHE_KEY, UI_KEY, SEEN_KEY, SNAPS_KEY, QUEUE_KEY, HISTORY_KEY]);
     data = st[CACHE_KEY] || null;
     ui = { ...ui, ...(st[UI_KEY] || {}) };
+    if (!ui.theme) ui.theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    seen = st[SEEN_KEY] || {};
+    snaps = st[SNAPS_KEY] || [];
+    queue = st[QUEUE_KEY] || null;
+    relistAt = P.lastRelist(st[HISTORY_KEY] || []);
     $('#sort').value = ui.sort;
+    $('#stale-days').value = String(ui.staleDays);
     document.querySelectorAll('.view button').forEach((x) => x.classList.toggle('on', x.dataset.view === ui.view));
     render();
+    requestAnimationFrame(() => document.body.classList.add('ready'));
     if (!data || Date.now() - data.at > 30 * 60 * 1000) load();
   })();
 })();

@@ -7,7 +7,7 @@
 Extension Opera/Chrome **Manifest V3**, sans aucune dépendance ni étape de build : du JavaScript simple, chargé tel quel (`opera://extensions` → « Charger l'extension non empaquetée »). Usage **personnel** : un revendeur qui gère ses annonces Vinted.
 
 - **Republier** une annonce, seule ou par lots : chaque annonce devient un **brouillon complet** (photos, catégorie, marque, taille, état…). C'est l'utilisateur qui publie.
-- **Panel « Mes annonces »** (v0.5.0), ouvert au clic sur l'icône : toutes les annonces, stats, recherche, filtres, tri.
+- **Panel « Mes annonces »** (v0.9.0), ouvert au clic sur l'icône : toutes les annonces, stats avec écart depuis la veille, annonces endormies, marques, recherche, filtres, tri, mode sombre, mode Gestion (coûts, stock), et **lancement d'un lot de republication** depuis une sélection.
 - **Prochaine étape** : Leboncoin dans le même panel (lecture des annonces, puis publication croisée Vinted + Leboncoin). Voir « Feuille de route ».
 
 L'interface et les messages sont **en français**, en tutoiement, en langage simple.
@@ -22,7 +22,8 @@ L'interface et les messages sont **en français**, en tutoiement, en langage sim
 | `content.js` | Interface injectée dans vinted.fr (boutons, sélection sur le profil, formulaire, suivi) et exécution d'une republication dans la page Modifier. |
 | `inject.js` | Monde MAIN : recopie les en-têtes que le site envoie à `/api/v2` et les réponses JSON d'articles. |
 | `panel.html` / `panel.css` / `panel.js` | Panel « Mes annonces » (page de l'extension). Ne fait **aucune** requête lui-même : il passe par `panelFetch`. |
-| `panel-lib.js` | Fonctions pures du panel (`normalizeItem`, `hasNextPage`, `stats`, `filterSort`…). Exporte `VPLib`. |
+| `panel-lib.js` | Fonctions pures du panel (`normalizeItem`, `hasNextPage`, `stats`, `filterSort`, `staleInfo`, `pushSnapshot`/`baseline`/`gains`, `lastRelist`, `brandStats`, `relistPayload`…). Exporte `VPLib`. |
+| `inventory-*.js`, `stock-*.js` | Prix d'achat (PR #1, #2) et stock (PR #3). Ils décorent les cartes `.card[data-item-id]` du panel et ajoutent leurs cases dans `#stats` ; leurs champs ne s'affichent qu'en mode Gestion (`body.manage`). |
 | `tests/` | `*.test.js` (Node, `node --test`) et `e2e*.mjs` (Playwright + Chromium, faux vinted.fr). |
 | `backup-0.2.0/` | Ancienne version, à ne pas modifier. |
 
@@ -34,7 +35,7 @@ L'interface et les messages sont **en français**, en tutoiement, en langage sim
 4. **Aucun onglet au premier plan** : un onglet Vinted déjà ouvert, ou un onglet épinglé et **inactif** (`active: false`).
 5. **Protection du compte** : délais aléatoires, limite par jour, plage horaire, un seul lot à la fois, pause après 2 échecs de suite. Une nouvelle action en masse doit avoir les mêmes garde-fous.
 6. **Rien n'est publié automatiquement** tant que la requête de publication n'a pas été relevée dans un HAR. Une suppression n'est permise que si la nouvelle annonce est vue en ligne.
-7. **Liste fermée de requêtes pour le panel** : `PANEL_PATHS` dans `background.js`. Pour ajouter une requête, l'ajouter à cette liste **et** au README, avec sa source.
+7. **Liste fermée de requêtes pour le panel** : `PANEL_PATHS` dans `background.js`. Pour ajouter une requête, l'ajouter à cette liste **et** au README, avec sa source. Le panel peut aussi lancer un lot (`startQueue` avec `origin`) : le service worker le force en mode onglet de travail, avec les mêmes délais et limites que le profil.
 8. **Ne jamais committer** de capture HAR, de page enregistrée, de cookie, de jeton ni de données personnelles (le dépôt est **public**). Les tests utilisent des données inventées (`tests/fixture.js`).
 
 ## Requêtes connues (Vinted)
@@ -68,7 +69,8 @@ npm run test:e2e         # republication de bout en bout (≈ 5 min)
 
 - JavaScript simple, aucune dépendance, aucun bundler. Les fichiers `*-lib.js` sont purs (pas de DOM, pas de `chrome.*`) et chargés à la fois par le navigateur et par Node (motif UMD en bas de fichier).
 - Service worker : toute écriture de la file passe par `locked()`. Tout état qui doit survivre va dans `chrome.storage` (le worker s'endort).
-- Préfixes de stockage : `vr_` (republication), `vp_` (panel). Un futur module Leboncoin : `lbc_`.
+- Préfixes de stockage : `vr_` (republication), `vp_` (panel). Un futur module Leboncoin : `lbc_`. Clés du panel : `vp_cache` (dernière lecture), `vp_ui` (réglages d'affichage), `vp_seen` (premier jour où une annonce est vue), `vp_snaps` (une photo vues/favoris par jour, 45 j), `vp_purchase_costs`, `vp_stock_records`.
+- CSS du panel : couleurs uniquement par variables (`--card`, `--text`, `--line`, `--tint`…) pour que le mode sombre (`body.dark`) marche ; `[hidden]` est forcé en `display:none`.
 - MV3 : pas de script en ligne ni de `onclick=""` dans les pages de l'extension (CSP).
 - Toujours échapper le texte venu du site avant de l'insérer en HTML (`esc()`).
 - Monter la `version` du manifest et mettre à jour le README à chaque livraison.
@@ -81,3 +83,209 @@ npm run test:e2e         # republication de bout en bout (≈ 5 min)
 4. **Publication Vinted directe** — seulement après un HAR de la publication d'un brouillon.
 
 En cas de doute sur une règle, **s'arrêter et demander** plutôt que deviner.
+
+
+## Backlog produit à conserver — Veloria Vinted
+
+Cette section est la **mémoire produit du projet**. Les agents doivent conserver ces idées même lorsqu'elles ne sont pas traitées dans la PR en cours. Ne pas les supprimer ni les remplacer par une roadmap plus courte sans accord explicite du propriétaire. Avant chaque nouvelle PR, vérifier si une idée ci-dessous existe déjà partiellement dans le code ou dans une PR ouverte afin d'éviter les doublons.
+
+### Déjà commencé dans les PR ouvertes
+
+- **Coûts d'achat et inventaire** — PR #1 : saisie locale du coût d'achat et export CSV.
+- **Sauvegarde / restauration** — PR #2 : export/import JSON versionné des coûts d'achat.
+- **Stock et SKU** — PR #3 : SKU, quantité et emplacement, avec export CSV.
+- **Panel v0.9.0** (branche `feat/panel-ideas`, regroupe #1 → #3 + corrections) : endormies, vues gagnées, marques, lot depuis le panel, mode sombre (idée 13 faite), mode Gestion, menu Outils. Étude du marché et idées suivantes : `docs/IDEES.md`.
+- Ces PR sont empilées dans l'ordre #1 → #2 → #3. Elles restent indépendantes du futur calcul du bénéfice réel : un prix affiché n'est pas une vente encaissée.
+
+### Idées à développer en PR distinctes
+
+1. **Rentabilité réelle / calculateur de bénéfices**
+   - Enregistrer manuellement une vente réellement conclue : prix encaissé, coût d'achat, réductions et frais applicables.
+   - Calculer bénéfice net estimé, marge et retour sur coût d'achat, avec une distinction claire entre données saisies et données calculées.
+   - Ne jamais présenter le prix affiché d'une annonce comme une vente réalisée.
+2. **Historique des ventes**
+   - Historique consultable, recherche et filtres par période, statut ou catégorie.
+   - Relier une vente à son annonce, son SKU et son coût d'achat lorsque ces informations existent.
+3. **Analyse du temps avant vente**
+   - Suivre la date de mise en ligne et la date de vente lorsqu'elles sont connues.
+   - Calculer le délai de vente et proposer des statistiques par catégorie / période, sans inventer les dates manquantes.
+4. **Gestion des lots**
+   - Permettre de regrouper plusieurs articles dans un lot, suivre leur coût total et répartir le prix de vente selon une méthode explicite.
+   - Éviter de compter deux fois les articles ou leurs coûts.
+5. **Objectifs mensuels**
+   - Définir des objectifs configurables (ventes, chiffre d'affaires réellement encaissé, bénéfice).
+   - Afficher la progression à partir des ventes enregistrées, sans confondre chiffre d'affaires, valeur du stock et bénéfice.
+6. **Analyse des prix / assistant de prix**
+   - Aider à définir un prix de mise en vente à partir des informations disponibles et de règles transparentes.
+   - Afficher une fourchette indicative et expliquer les facteurs utilisés ; ne pas prétendre connaître les prix de vente réels du marché sans données vérifiées.
+7. **Générateur de descriptions**
+   - Préparer des descriptions personnalisables à partir des caractéristiques saisies par l'utilisateur.
+   - Ne jamais inventer l'état, la marque, la taille, les caractéristiques ou les défauts d'un article.
+8. **Amélioration des photos**
+   - Outils d'aide à la préparation des photos d'annonces (recadrage, redimensionnement, ordre, aperçu).
+   - Préserver l'apparence réelle de l'article ; ne pas masquer les défauts ni créer une représentation trompeuse.
+9. **Multi-plateformes**
+   - Préparer progressivement la prise en charge de Leboncoin et d'autres plateformes pertinentes : lecture des annonces d'abord, puis fonctions supplémentaires uniquement avec des sources techniques vérifiées.
+   - Garder une architecture séparée par plateforme et ne jamais inventer d'API ou d'endpoint.
+10. **Exports et intégrations**
+    - Exports comptables / CRM dans des formats documentés (CSV d'abord, autres formats si utile).
+    - Permettre une sauvegarde et une restauration cohérentes des données locales, avec validation, versionnement et confirmation avant écrasement.
+11. **Notifications et rappels**
+    - Notifications configurables pour les événements utiles : objectifs, stock faible, tâches à traiter ou rappels définis par l'utilisateur.
+    - Éviter les notifications répétitives ou intrusives.
+12. **Historique et journal d'activité**
+    - Journaliser les actions importantes de l'extension et les modifications locales utiles, avec une possibilité de consultation.
+    - Ne pas y enregistrer de cookies, jetons, secrets ou données personnelles inutiles.
+13. **Mode sombre**
+    - Ajouter un thème sombre cohérent, mémorisé localement et accessible depuis les réglages.
+
+### Principes de découpage des prochaines PR
+
+- Une PR = une fonctionnalité cohérente, testable et documentée. Ne pas mélanger comptabilité, génération de descriptions, photos et multi-plateformes dans une seule PR.
+- Ordre conseillé après la chaîne actuelle : **rentabilité réelle + modèle de vente**, puis **historique des ventes**, puis **objectifs et statistiques**, puis **lots**, ensuite **assistant de prix / descriptions / photos**, puis **exports avancés / notifications / thème sombre**. La partie multi-plateformes avance séparément selon les prérequis techniques.
+- Chaque PR doit inspecter les PR ouvertes et les fichiers existants avant de coder, réutiliser les modules purs existants (fichiers *-lib.js), ajouter des tests Node (node --test) et mettre à jour le README ainsi que la version du manifest si l'extension est livrée.
+- Les données de ventes, coûts, stock, objectifs et préférences restent locales par défaut. Ne pas ajouter de serveur, de permissions ou de collecte distante sans besoin démontré et accord explicite.
+- Pour les messages aux favoris ou offres : prévoir des modèles configurables et une préparation / copie manuelle par l'utilisateur. Pas d'envoi automatique massif, de spam ni de contournement des règles de Vinted.
+- Respecter les règles de plateforme et les garde-fous existants : aucune publication ou suppression automatique non validée, aucun contournement anti-bot, arrêt net sur refus de la plateforme.
+- Pour toute fonction dépendant d'une donnée externe (prix du marché, ventes, frais, état d'une annonce), afficher la source et le niveau de fiabilité ; si la donnée n'est pas accessible ou confirmée, demander une saisie manuelle ou afficher « indisponible ».
+
+### Consigne aux agents
+
+Quand le propriétaire demande « continue », « ajoute la prochaine fonctionnalité » ou une nouvelle PR, reprendre cette feuille de route, vérifier l'état réel du dépôt et des PR, puis proposer / réaliser **la prochaine brique non déjà implémentée**. Conserver toutes les idées non traitées dans ce fichier et ne jamais les considérer comme abandonnées simplement parce qu'elles ne font pas partie de la PR actuelle.
+
+
+### Idées complémentaires à explorer (à valider par recherche et faisabilité)
+
+14. **Calculateur d'achat / sourcing**
+    - Saisir un article repéré, son prix d'achat envisagé, les frais et le prix de revente cible.
+    - Estimer le bénéfice potentiel et un prix d'achat maximum selon une marge cible définie par l'utilisateur.
+    - Séparer clairement estimation et résultat réel ; ne jamais présenter une estimation comme une vente garantie.
+15. **Suivi des achats fournisseurs / brocantes**
+    - Enregistrer date, lieu ou source d'achat, montant, notes et articles acquis.
+    - Relier un achat à un ou plusieurs articles du stock, avec répartition explicite du coût lorsqu'un lot est acheté.
+16. **Trésorerie et flux d'argent**
+    - Distinguer dépenses d'achat, recettes encaissées, frais, remboursements et argent encore immobilisé dans le stock.
+    - Afficher une période et une méthode de calcul explicites ; ne pas assimiler chiffre d'affaires, trésorerie et bénéfice.
+17. **Préparation des colis**
+    - Checklist de préparation, notes d'emballage, suivi manuel du statut et consommables utilisés.
+    - Ne pas récupérer ni stocker de données d'adresse ou d'étiquette au-delà du strict nécessaire.
+18. **Retours, annulations et litiges**
+    - Suivre les ventes annulées, remboursements, retours et articles remis en stock.
+    - Recalculer les indicateurs sans compter une vente annulée comme recette définitive.
+19. **Historique des prix**
+    - Garder les changements de prix décidés par l'utilisateur, la date et le motif éventuel.
+    - Visualiser l'évolution du prix demandé, sans la confondre avec l'évolution des prix de vente réellement observés.
+20. **Actions groupées sur le panel**
+    - Sélectionner plusieurs annonces pour appliquer des modifications locales (catégorisation interne, notes, SKU, emplacement ou export).
+    - Toute action ayant un effet sur Vinted doit être distincte, confirmée et protégée par les garde-fous existants.
+21. **Notes et étiquettes personnalisées**
+    - Ajouter des notes privées et tags internes (à nettoyer, à photographier, prêt à publier, à vérifier).
+    - Ces informations restent locales et ne sont jamais injectées dans les descriptions publiques sans validation.
+22. **Détection de doublons et qualité des données**
+    - Repérer les fiches locales potentiellement en double ou les champs incomplets (SKU identique, coût absent, quantité incohérente).
+    - Proposer une vérification ; ne jamais fusionner ou supprimer automatiquement.
+23. **Tableau de bord personnalisable**
+    - Permettre de choisir les indicateurs affichés : stock, ventes, bénéfices saisis, objectifs, articles à traiter.
+    - Conserver des valeurs par défaut lisibles et éviter les graphiques trompeurs quand les données sont insuffisantes.
+24. **Recherche et filtres avancés**
+    - Combiner recherche texte et filtres (stock disponible, SKU, coût renseigné, statut, date, catégorie).
+    - Garder des performances correctes sur un grand nombre d'annonces.
+25. **Import de données depuis d'autres outils**
+    - Import CSV avec aperçu, correspondance des colonnes, validation et rapport d'erreurs avant toute écriture.
+    - Prévoir détection des doublons, sauvegarde préalable et annulation ou restauration en cas d'erreur.
+26. **Centre de réglages et personnalisation**
+    - Paramètres de devise, seuil de stock faible, objectifs, thème, formats d'export et préférences d'affichage.
+    - Valider les valeurs et documenter les paramètres qui changent les calculs.
+27. **Aide intégrée et première configuration**
+    - Petit parcours de démarrage expliquant coûts d'achat, SKU, stock, ventes et sauvegardes.
+    - Fournir des données de démonstration facultatives clairement identifiées et supprimables.
+28. **Rapports périodiques**
+    - Générer un récapitulatif local par semaine ou par mois : ventes saisies, bénéfice calculé, stock, dépenses et objectifs.
+    - L'utilisateur choisit la période et exporte le rapport ; pas d'envoi automatique d'e-mail sans consentement explicite.
+29. **Accessibilité et ergonomie**
+    - Navigation clavier, libellés accessibles, contrastes suffisants, retours d'erreur compréhensibles et interface adaptée au mobile / petit panneau.
+30. **Diagnostic et maintenance**
+    - Écran de diagnostic non sensible : version, état des modules, stockage utilisé et erreurs récentes expurgées.
+    - Bouton d'export de diagnostic avec aperçu ; ne jamais inclure cookies, jetons, identifiants de session ou données privées.
+
+Avant d'ajouter une de ces idées, l'agent doit vérifier qu'elle répond à un vrai besoin, qu'elle n'existe pas déjà, qu'elle respecte les règles de la plateforme et qu'elle peut être testée sans appeler les vrais services.
+
+
+## Compléments validés après Product Discovery (16/12/2026)
+
+Le rapport détaillé, les sources et les critères de priorité sont dans `docs/PRODUCT_DISCOVERY.md`. Les ajouts ci-dessous complètent le backlog existant : ils ne le remplacent pas.
+
+### Nouvelles pistes produit à conserver
+
+31. **Fiche article centrale et liens multi-plateformes**
+    - Créer une fiche produit interne stable, indépendante d'une annonce, puis relier les annonces de chaque plateforme à cette fiche.
+    - Conserver les identifiants externes, URL, prix, statut et date de dernière vérification par plateforme.
+    - Objectif : éviter les doublons et préparer une synchronisation fiable. Les correspondances restent manuelles tant qu'aucune intégration autorisée et vérifiée n'existe.
+32. **Journal des mouvements de stock**
+    - Enregistrer les événements datés : achat, entrée en stock, mise en ligne, réservation, vente, retour, perte, correction.
+    - Reconstituer la quantité à partir des mouvements et conserver l'historique des corrections.
+    - Complète le champ quantité de la PR #3 : une quantité seule ne permet pas de comprendre les changements.
+33. **Répartition du prix et des coûts des ventes en lot**
+    - Pour une vente groupée, répartir le montant encaissé, les remises et les frais entre les articles selon une méthode choisie et visible.
+    - Permettre une répartition égale ou proportionnelle aux prix individuels ; garder le total de contrôle égal à la transaction.
+    - Complète la gestion des lots existante : ne pas confondre lot d'achat et vente groupée.
+34. **Rapprochement ventes, frais et versements**
+    - Enregistrer le montant de la vente, les frais réellement appliqués, les remboursements et le montant effectivement versé.
+    - Permettre une saisie manuelle et, si un format officiel/export utilisateur est disponible, un import local avec aperçu.
+    - Distinguer vente conclue, paiement en attente et argent reçu ; ne pas supposer que le prix affiché est le montant encaissé.
+35. **Registre des dépenses et justificatifs**
+    - Catégoriser les achats, emballages, déplacements et autres dépenses utiles, avec date, montant, moyen de paiement et référence de justificatif.
+    - Attacher éventuellement un fichier local, avec avertissement sur les données personnelles et limites de stockage.
+    - Proposer des exports structurés ; ne jamais présenter Veloria comme logiciel comptable certifié ni garantir la conformité fiscale.
+36. **Suivi de l'ancienneté et snapshots de performance**
+    - Enregistrer localement des snapshots datés des indicateurs déjà visibles (vues, favoris, prix et statut) lorsque l'utilisateur actualise le panel.
+    - Calculer évolution, ratio favoris/vues lorsque les données sont suffisantes, et ancienneté depuis la première observation.
+    - Les snapshots sont des observations, pas des données exhaustives ni une preuve de vente.
+37. **Liste de contrôle de préparation d'annonce**
+    - Contrôler les champs internes : photos ajoutées, description relue, défauts renseignés, prix, catégorie, coût d'achat et emplacement.
+    - Afficher les éléments manquants avant que l'utilisateur ouvre ou prépare une annonce.
+    - Ne jamais inventer ni compléter automatiquement des caractéristiques factuelles.
+38. **Étiquettes de rangement imprimables**
+    - Générer des étiquettes simples contenant SKU, emplacement et identifiant interne, avec QR code local si une bibliothèque légère et maintenable est justifiée.
+    - Le QR code ne doit contenir ni URL privée, ni cookie, ni donnée de compte.
+    - Dépend de la stabilisation du modèle SKU et du stock.
+39. **Planificateur de révision des prix**
+    - Définir des règles personnelles (âge de l'annonce, nombre de favoris, prix plancher, date de prochaine revue) et générer une liste de tâches.
+    - L'utilisateur décide et applique lui-même chaque changement sur la plateforme.
+    - Complète l'analyse et l'historique des prix sans automatiser les modifications.
+40. **Tableau de préparation des expéditions**
+    - Regrouper les ventes à préparer, checklist, date limite saisie ou connue, statut d'emballage et numéro de suivi saisi manuellement.
+    - Ne pas récupérer d'adresses ou d'étiquettes par des endpoints non documentés ; limiter les données conservées.
+41. **Modèles de réponses et journal d'offres manuel**
+    - Préparer des modèles personnalisables, les copier manuellement et noter qu'une réponse/offre a été traitée.
+    - Aucun envoi automatique, aucune relance automatique et aucun message massif.
+    - Complète les idées de messages aux favoris et CRM déjà présentes.
+42. **Sauvegarde complète et migration du modèle de données**
+    - Étendre la sauvegarde PR #2 au stock, ventes, dépenses, mouvements, lots, tags et réglages.
+    - Prévoir version de schéma, validation stricte, aperçu, détection de conflits, sauvegarde préalable et restauration testable.
+    - Ne pas écraser silencieusement les données locales.
+43. **Profils de frais par plateforme et simulateur de marge**
+    - Permettre de saisir des frais fixes/variables et des règles datées par plateforme ou type de transaction.
+    - Simuler un prix minimum et un bénéfice estimé ; afficher la règle appliquée et distinguer estimation et frais réellement constatés.
+    - Ne jamais coder des taux présentés comme universels ou permanents sans source officielle à jour.
+44. **Intégration Vinted Pro officielle (veille uniquement)**
+    - Étudier l'API Vinted Pro uniquement si le compte et l'activité sont explicitement autorisés/allowlistés par Vinted.
+    - Les intégrations officielles documentent la gestion des articles, commandes, étiquettes et webhooks, mais l'accès est restreint.
+    - Ne pas tenter d'utiliser cette API avec un compte standard, ni bâtir une intégration sur des endpoints privés non autorisés.
+
+### Ordre de priorité issu de la recherche
+
+- **P0 — conformité avant toute extension des automatisations** : examiner les conditions Vinted applicables à la republication et à l'usage de logiciels externes. Les conditions publiques consultées interdisent notamment certains outils externes non autorisés et la suppression/republication en masse. Suspendre toute extension de ces workflows tant que leur autorisation n'est pas établie. Cette vérification concerne aussi les fonctions déjà présentes ; elle ne doit pas être contournée par des délais ou des mécanismes anti-détection.
+- **P1 — socle de gestion** : terminer et tester la chaîne PR #1 → #2 → #3 ; sauvegarde complète ; modèle article central ; journal de stock ; ventes et rapprochement des versements ; répartition des ventes groupées ; dépenses ; snapshots de performance ; checklist d'annonce.
+- **P2 — productivité** : profils de frais et simulateur ; planificateur de prix ; étiquettes QR ; préparation des expéditions ; modèles de réponses manuels.
+- **P3 — dépendances externes / exploration** : multi-plateformes approfondi, intégrations autorisées, OCR local facultatif, rapports avancés et fonctions CRM plus poussées.
+
+### Garde-fous supplémentaires
+
+- Une quantité de stock est un état courant ; un journal de mouvements est la piste d'audit. Ne pas les confondre.
+- Une vente en lot doit conserver un total de transaction invariant et une méthode de ventilation explicite.
+- Les données financières doivent séparer montant affiché, prix négocié, vente conclue, frais, remboursement, versement et bénéfice calculé.
+- Toute importation doit être prévisualisée, validée et réversible ; toute exportation CSV doit neutraliser les formules.
+- Les indicateurs issus de snapshots doivent afficher leur période et leur couverture ; ne pas extrapoler les données manquantes.
+- Une intégration plateforme nécessite une source officielle ou une autorisation explicite. Une API documentée mais réservée à des comptes allowlistés n'est pas une API disponible pour tous.
+- La priorité produit est la fiabilité des données et la sécurité du compte, pas le volume d'automatisations.
