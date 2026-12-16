@@ -124,7 +124,7 @@ npm test
 Tests unitaires :
 - `lib.js` : lecture de la page, lignes T et JSON, brouillon, nouveaux essais, calendrier, file d'attente ;
 - service worker avec un faux `chrome.*` : onglet de travail, prise en charge unique, délais, pause et reprise, redémarrage du navigateur, rechargement de l'extension, arrêt pendant une annonce, alarme en retard hors plage, redirection vers la connexion, échecs en série ;
-- `inventory-lib.js` : validation des coûts, calcul d'écart, agrégats, neutralisation des formules CSV et validation des sauvegardes JSON ; `stock-lib.js` : SKU, quantités, synthèse et export CSV ; `pricing-lib.js` : calcul du prix minimum / conseillé, frais variables, réduction, arrondis, fourchette, négociation et comparaison avec les ventes réellement encaissées.
+- `inventory-lib.js` : validation des coûts, calcul d'écart, agrégats, neutralisation des formules CSV et validation des sauvegardes JSON ; `stock-lib.js` : SKU, quantités, synthèse et export CSV ; `pricing-lib.js` : calcul du prix minimum / conseillé, frais variables, réduction, arrondis, fourchette, négociation et comparaison avec les ventes réellement encaissées (15 tests unitaires dédiés).
 
 Chaque test du service worker a été vérifié en réintroduisant le bug qu'il couvre. Avec `VR_EDIT_HTML="…\Modifier l'annonce _ Vinted.html" npm test`, un test tourne en plus sur la vraie page enregistrée.
 
