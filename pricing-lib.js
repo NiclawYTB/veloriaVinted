@@ -65,16 +65,17 @@
     const asking = normalizeMoney(input.askingPrice);
     const offer = normalizeMoney(input.offerPrice);
     const prices = [
-      { label: 'Prix affiché', price: asking },
-      { label: 'Offre reçue', price: offer },
-      { label: 'Prix plancher', price: result.minimumPrice },
+      { label: 'Prix affiché', price: asking, effectivePrice: asking == null ? null : asking * (1 - result.discountPercent / 100) },
+      { label: 'Offre reçue', price: offer, effectivePrice: offer },
+      { label: 'Prix plancher', price: result.minimumPrice, effectivePrice: result.minimumPrice },
     ].filter((x) => x.price != null);
     return {
       valid: true,
       proposals: prices.map((entry) => ({
         ...entry,
-        profit: profitAtPrice(entry.price, result.cost, result.fixedFees, result.feePercent),
-        belowFloor: entry.price < result.minimumPrice,
+        effectivePrice: roundMoney(entry.effectivePrice),
+        profit: profitAtPrice(entry.effectivePrice, result.cost, result.fixedFees, result.feePercent),
+        belowFloor: entry.effectivePrice < result.minimumPrice,
       })),
       minimumPrice: result.minimumPrice,
     };
@@ -102,7 +103,8 @@
     if (result.potentialProfit < 0) out.push('Attention : le scénario retenu génère une perte.');
     if (input.askingPrice != null && String(input.askingPrice).trim() !== '') {
       const asking = normalizeMoney(input.askingPrice);
-      if (asking != null && asking < result.minimumPrice) out.push('Le prix actuellement demandé est inférieur au plancher : une vente à ce montant ferait perdre de l’argent.');
+      const afterDiscount = asking == null ? null : asking * (1 - result.discountPercent / 100);
+      if (asking != null && afterDiscount < result.minimumPrice) out.push('Après la réduction anticipée, le prix demandé passe sous le plancher : une vente à ce montant ferait perdre de l’argent.');
       else if (asking != null && asking > result.recommendedPrice * 1.15) out.push('Le prix demandé dépasse de plus de 15 % le prix calculé : vérifie si cette stratégie est volontaire.');
       else if (asking != null) out.push('Le prix demandé est cohérent avec le prix calculé.');
     }
