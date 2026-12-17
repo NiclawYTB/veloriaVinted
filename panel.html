@@ -21,7 +21,6 @@
         <span id="when" class="muted"></span>
       </div>
       <div class="account-actions">
-        <button id="sales-toggle" class="btn toggle" type="button" aria-pressed="false">Ventes</button>
         <details class="menu" id="tools-menu">
           <summary class="btn">Outils ▾</summary>
           <div class="menu-pop">
@@ -52,16 +51,40 @@
     </div>
   </header>
 
-  <!-- Contenu : bandeaux, vue Ventes, chiffres, outils, puis la grille des annonces -->
+  <!-- Onglets : une rubrique à la fois -->
+  <nav class="tabs" role="tablist" aria-label="Rubriques">
+    <button class="tab on" role="tab" data-tab="home" aria-selected="true">🏠 Accueil</button>
+    <button class="tab" role="tab" data-tab="listings" aria-selected="false">📦 Annonces</button>
+    <button id="sales-toggle" class="tab" role="tab" data-tab="sales" aria-selected="false">💶 Ventes</button>
+    <button class="tab" role="tab" data-tab="expenses" aria-selected="false">🧾 Dépenses</button>
+    <button class="tab" role="tab" data-tab="pricing" aria-selected="false">🏷️ Prix</button>
+  </nav>
+
   <div class="page">
+    <!-- Bandeaux communs à toutes les rubriques -->
     <div id="queue" class="queue" hidden></div>
     <div id="msg" class="msg" hidden></div>
 
-    <section id="sales-app" class="sales-app" hidden aria-label="Suivi des ventes"></section>
-    <section id="expenses-app" class="sales-app expenses-app" hidden aria-label="Registre des dépenses"></section>
-    <section id="stats" class="stats"></section>
+    <!-- 🏠 Accueil : tableau de bord -->
+    <div class="pane on" data-pane="home">
+      <section id="dash" class="dash" aria-label="Tableau de bord"></section>
+      <h2 class="pane-title">Mes annonces Vinted</h2>
+      <section id="stats" class="stats"></section>
+    </div>
 
-    <details id="pricing-assistant" class="pricing-assistant disclosure">
+    <!-- 💶 Ventes -->
+    <div class="pane" data-pane="sales">
+      <section id="sales-app" class="sales-app" aria-label="Suivi des ventes"></section>
+    </div>
+
+    <!-- 🧾 Dépenses -->
+    <div class="pane" data-pane="expenses">
+      <section id="expenses-app" class="sales-app expenses-app" hidden aria-label="Registre des dépenses"></section>
+    </div>
+
+    <!-- 🏷️ Prix -->
+    <div class="pane" data-pane="pricing">
+    <details id="pricing-assistant" class="pricing-assistant disclosure" open>
       <summary>Assistant de prix <span class="muted">· calcul local, sans prix de marché inventés</span></summary>
       <div class="pricing-content">
         <p class="muted">Calcule un prix à partir de ton coût, de tes frais et de ta marge cible. Les montants restent sur cet appareil. Rien n’est modifié sur Vinted.</p>
@@ -85,7 +108,10 @@
         <section class="pricing-advice"><h3>Historique des estimations</h3><div id="pricing-history"></div></section>
       </div>
     </details>
+    </div>
 
+    <!-- 📦 Annonces -->
+    <div class="pane" data-pane="listings">
     <details id="brands" class="brands disclosure">
       <summary>Par marque <span class="muted">(annonces en ligne)</span></summary>
       <div id="brands-body"></div>
@@ -119,6 +145,7 @@
     <p id="count" class="muted count"></p>
     <main id="grid" class="grid"></main>
     <p id="empty" class="empty" hidden></p>
+    </div>
   </div>
 
   <!-- Barre flottante de sélection (mode Sélectionner) -->
@@ -181,5 +208,8 @@
   <script src="expenses-ui.js"></script>
   <script src="backup-lib.js"></script>
   <script src="backup-ui.js"></script>
+  <script src="dashboard-lib.js"></script>
+  <script src="dashboard-ui.js"></script>
+  <script src="nav-ui.js"></script>
 </body>
 </html>

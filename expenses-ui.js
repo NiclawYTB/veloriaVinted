@@ -125,16 +125,14 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  // Affiché avec la vue Ventes (bouton « Ventes » de l'en-tête).
-  const sync = () => {
-    const on = document.body.classList.contains('sales-mode');
+  // Onglet Dépenses (nav-ui.js).
+  document.addEventListener('vp:tab', (e) => {
+    const on = e.detail.tab === 'expenses';
     if (on && root.hidden) { root.hidden = false; load(); } else if (!on) root.hidden = true;
-  };
-  new MutationObserver(sync).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  });
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local' || root.hidden) return;
     if (changes.vp_sales) { sales = Array.isArray(changes.vp_sales.newValue) ? changes.vp_sales.newValue : []; renderSummary(); }
     if (changes[KEY]) { expenses = E.normalizeCollection(changes[KEY].newValue); renderSummary(); list(); }
   });
-  sync();
 })();

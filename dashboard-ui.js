@@ -1,0 +1,71 @@
+// Onglet Accueil : chiffres du mois et liste « À faire ». Lecture seule des données locales.
+(() => {
+  const D = self.VPDashboard;
+  const P = self.VPLib;
+  const root = document.getElementById('dash');
+  if (!root) return;
+  const KEYS = ['vp_cache', 'vp_sales', 'vp_sales_goals', 'vp_expenses', 'vp_purchase_costs', 'vp_stock_records', 'vp_checklist', 'vp_seen', 'vp_ui', 'vr_history'];
+  const money = (n) => (n == null ? '—' : new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(n));
+  const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const thisMonth = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
+  const monthName = (m) => new Date(m + '-01T12:00:00').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+
+  async function render() {
+    const d = await chrome.storage.local.get(KEYS);
+    const items = d.vp_cache && Array.isArray(d.vp_cache.items) ? d.vp_cache.items : [];
+    const month = thisMonth();
+    const m = D.monthSummary({ sales: d.vp_sales || [], goals: d.vp_sales_goals || {}, expenses: d.vp_expenses || [], month });
+
+    const days = (d.vp_ui && Number(d.vp_ui.staleDays)) || 14;
+    const relistAt = P.lastRelist(d.vr_history || []);
+    const seen = d.vp_seen || {};
+    const now = Date.now();
+    const staleIds = items.filter((it) => { const s = P.staleInfo(it, { relistAt: relistAt[it.id], seenAt: seen[it.id], now, days }); return s && s.stale; }).map((it) => it.id);
+    const todo = D.todo({ items, staleIds, costs: d.vp_purchase_costs || {}, stock: d.vp_stock_records || {}, manual: (self.VPChecklist.normalizeManual(d.vp_checklist).value), sales: d.vp_sales || [] });
+
+    const tile = (value, label, cls = '') => '<div class="dash-tile ' + cls + '"><b>' + esc(value) + '</b><span>' + esc(label) + '</span></div>';
+    const goalBars = ['salesCount', 'revenue', 'profit'].filter((k) => m.goals[k] != null).map((k) => {
+      const actual = k === 'salesCount' ? m.salesCount : k === 'revenue' ? m.revenue : (m.knownProfit || 0);
+      const fmt = k === 'salesCount' ? String : money;
+      const pct = m.progress[k] == null ? 0 : Math.max(0, Math.min(100, m.progress[k]));
+      const label = { salesCount: 'Ventes', revenue: 'Chiffre d’affaires', profit: 'Bénéfice' }[k];
+      return '<div class="dash-goal"><div class="dash-goal-head"><span>' + label + '</span><span>' + esc(fmt(actual)) + ' / ' + esc(fmt(m.goals[k])) + '</span></div>' +
+        '<div class="goal-track"><i style="width:' + pct + '%"></i></div></div>';
+    }).join('');
+
+    root.innerHTML =
+      '<div class="dash-grid">' +
+        '<section class="dash-card dash-month"><h2>Ce mois-ci <small>' + esc(monthName(month)) + '</small></h2>' +
+          '<div class="dash-tiles">' +
+            tile(m.salesCount, 'Ventes') +
+            tile(money(m.revenue), 'Encaissé') +
+            tile(money(m.knownProfit), 'Bénéfice des ventes') +
+            tile(money(m.net), 'Résultat net (après dépenses)', m.net != null && m.net < 0 ? 'neg' : '') +
+          '</div>' +
+          (m.incompleteProfitCount ? '<p class="dash-note">' + m.incompleteProfitCount + ' vente(s) sans tous les coûts ne comptent pas dans le bénéfice.</p>' : '') +
+          (goalBars ? '<div class="dash-goals">' + goalBars + '</div>'
+            : '<button class="link dash-link" data-go=\'{"tab":"sales"}\'>Fixer des objectifs pour le mois →</button>') +
+          '<div class="dash-actions"><button class="btn" data-go=\'{"tab":"sales"}\'>+ Noter une vente</button><button class="btn" data-go=\'{"tab":"expenses"}\'>+ Noter une dépense</button></div>' +
+        '</section>' +
+        '<section class="dash-card dash-todo"><h2>À faire</h2>' +
+          (!items.length ? '<p class="dash-note">Clique sur « Actualiser » en haut à droite pour lire tes annonces Vinted.</p>'
+            : todo.length ? '<ul>' + todo.map((t) => '<li><button class="dash-todo-row" data-todo="' + t.key + '" data-go=\'' + esc(JSON.stringify(t.go)) + '\'><b>' + t.count + '</b><span>' + esc(t.label) + '</span><i aria-hidden="true">→</i></button></li>').join('') + '</ul>'
+            : '<p class="dash-ok">✓ Rien d’urgent : tout est à jour.</p>') +
+        '</section>' +
+      '</div>';
+  }
+
+  root.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-go]');
+    if (!b) return;
+    let go;
+    try { go = JSON.parse(b.dataset.go); } catch (_) { return; }
+    document.dispatchEvent(new CustomEvent('vp:go', { detail: go }));
+  });
+
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && KEYS.some((k) => changes[k])) render();
+  });
+  document.addEventListener('vp:tab', (e) => { if (e.detail.tab === 'home') render(); });
+  render();
+})();
