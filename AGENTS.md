@@ -119,7 +119,7 @@ npm run test:e2e         # republication de bout en bout (≈ 5 min)
 
 - JavaScript simple, aucune dépendance, aucun bundler. Les fichiers `*-lib.js` sont purs (pas de DOM, pas de `chrome.*`) et chargés à la fois par le navigateur et par Node (motif UMD en bas de fichier).
 - Service worker : toute écriture de la file passe par `locked()`. Tout état qui doit survivre va dans `chrome.storage` (le worker s'endort).
-- Préfixes de stockage : `vr_` (republication), `vp_` (panel). Un futur module Leboncoin : `lbc_`. Clés du panel : `vp_cache` (dernière lecture), `vp_ui` (réglages d'affichage), `vp_seen` (premier jour où une annonce est vue), `vp_snaps` (une photo vues/favoris par jour, 45 j), `vp_purchase_costs`, `vp_stock_records`, `vp_sales`, `vp_pricing_settings`, `vp_pricing_history`, `vp_sales_goals`, `vp_expenses`, `vp_checklist`, `vp_reminder_settings`, `vp_restore_point`. Toute nouvelle clé s'ajoute ici **et** dans `SECTIONS` de `backup-lib.js`.
+- Préfixes de stockage : `vr_` (republication), `vp_` (panel). Un futur module Leboncoin : `lbc_`. Clés du panel : `vp_cache` (dernière lecture), `vp_ui` (réglages d'affichage), `vp_seen` (premier jour où une annonce est vue), `vp_snaps` (une photo vues/favoris par jour, 45 j), `vp_purchase_costs`, `vp_stock_records`, `vp_sales`, `vp_pricing_settings`, `vp_pricing_history`, `vp_sales_goals`, `vp_expenses`, `vp_checklist`, `vp_reminder_settings`, `vp_listing_tags`, `vp_restore_point`. Toute nouvelle clé s'ajoute ici **et** dans `SECTIONS` de `backup-lib.js`.
 - CSS du panel : couleurs uniquement par variables (`--card`, `--text`, `--line`, `--tint`…) pour que le mode sombre (`body.dark`) marche ; `[hidden]` est forcé en `display:none`.
 - MV3 : pas de script en ligne ni de `onclick=""` dans les pages de l'extension (CSP).
 - Toujours échapper le texte venu du site avant de l'insérer en HTML (`esc()`).
@@ -155,6 +155,7 @@ Cette section est la **mémoire produit du projet**. Les agents doivent conserve
 | Sauvegarde complète avec aperçu et annulation | `backup-*` | fait (idée 42, socle) |
 | Registre des dépenses, résultat net, export CSV filtré | `expenses-*` | fait (idée 35, sans pièce jointe) |
 | Liste de contrôle de préparation d'annonce | `checklist-*` | fait (idée 37) |
+| Étiquettes privées sur les annonces | `vp_listing_tags`, `panel.js` | fait (idée 21) |
 
 Toutes les PR jusqu'à #21 sont fusionnées. Avant de commencer, regarder `gh pr list` : une PR plus récente peut être en cours.
 
@@ -165,7 +166,7 @@ Chacune est **locale** (aucune nouvelle requête Vinted), testable avec `node --
 1. **Journal des mouvements de stock** (idée 32) — clé `vp_stock_moves` ; entrée, vente, retour, perte, correction ; quantité recalculée ; liste dans l'onglet Annonces (mode Gestion) ou un futur onglet Stock. Ajouter la clé à `backup-lib.js`.
 2. **Rapprochement ventes / versements** (idée 34) — statut d'une vente : conclue, paiement en attente, argent reçu, remboursée ; ligne « À faire » « N ventes en attente de versement » dans `dashboard-lib.js`.
 3. **Retours et annulations** (idée 18) — une vente annulée ne compte plus dans le chiffre d'affaires ni les objectifs ; article remis en stock.
-4. **Notes et étiquettes privées** (idée 21) — tags locaux sur les cartes (à photographier, à vérifier…), filtre par tag dans l'onglet Annonces. Jamais copiés dans une description publique.
+4. **Notes et étiquettes privées** (idée 21) — réalisé en v1.8.0 : une étiquette locale par annonce et filtre par étiquette. Jamais copiée dans une description publique.
 5. **Vente en lot** (idée 33) — répartition égale ou proportionnelle, total de contrôle identique à la transaction.
 6. **Rapport mensuel exportable** (idée 28) — récapitulatif ventes, dépenses, résultat net, objectifs, en CSV ou page imprimable ; pas d'envoi automatique.
 7. **Préparation des expéditions** (idée 40) — liste des ventes à expédier avec checklist ; aucune adresse récupérée.
