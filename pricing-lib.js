@@ -64,17 +64,22 @@
     if (!result.valid) return result;
     const asking = normalizeMoney(input.askingPrice);
     const offer = normalizeMoney(input.offerPrice);
+    const counter = normalizeMoney(input.counterPrice);
     const prices = [
-      { label: 'Prix affiché', price: asking, effectivePrice: asking == null ? null : asking * (1 - result.discountPercent / 100) },
       { label: 'Offre reçue', price: offer, effectivePrice: offer },
-      { label: 'Prix plancher', price: result.minimumPrice, effectivePrice: result.minimumPrice },
+      { label: 'Contre-proposition', price: counter, effectivePrice: counter },
+      { label: 'Prix idéal', price: result.recommendedPrice, effectivePrice: result.recommendedPrice },
+      { label: 'Prix minimum', price: result.minimumPrice, effectivePrice: result.minimumPrice },
     ].filter((x) => x.price != null);
+    if (asking != null) prices.unshift({ label: 'Prix affiché', price: asking, effectivePrice: asking * (1 - result.discountPercent / 100) });
     return {
       valid: true,
       proposals: prices.map((entry) => ({
         ...entry,
         effectivePrice: roundMoney(entry.effectivePrice),
         profit: profitAtPrice(entry.effectivePrice, result.cost, result.fixedFees, result.feePercent),
+        margin: entry.effectivePrice > 0 ? roundMoney(profitAtPrice(entry.effectivePrice, result.cost, result.fixedFees, result.feePercent) / entry.effectivePrice * 100) : null,
+        roi: result.cost > 0 ? roundMoney(profitAtPrice(entry.effectivePrice, result.cost, result.fixedFees, result.feePercent) / result.cost * 100) : null,
         belowFloor: entry.effectivePrice < result.minimumPrice,
       })),
       minimumPrice: result.minimumPrice,
@@ -124,6 +129,8 @@
       cost: result.cost, recommendedPrice: result.recommendedPrice,
       minimumPrice: result.minimumPrice, potentialProfit: result.potentialProfit,
       marginPercent: result.marginPercent, discountPercent: result.discountPercent,
+      askingPrice: normalizeMoney(input.askingPrice), offerPrice: normalizeMoney(input.offerPrice), counterPrice: normalizeMoney(input.counterPrice),
+      scenarios: simulateOffers(input).proposals.map((scenario) => ({ label: scenario.label, price: scenario.price, profit: scenario.profit, margin: scenario.margin, roi: scenario.roi, belowFloor: scenario.belowFloor })),
     };
   }
   function trimHistory(history, limit = 50) {
