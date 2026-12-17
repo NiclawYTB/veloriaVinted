@@ -61,5 +61,7 @@ test('cohérence du solde courant et normalisation des mouvements invalides', ()
   const move = make();
   assert.equal(M.isBalanceConsistent([move], 'item-1', 3), true);
   assert.equal(M.isBalanceConsistent([move], 'item-1', 2), false);
-  assert.equal(M.normalizeCollection([move, { id: '__proto__', itemId: 'i', type: 'purchase', direction: 'in', quantity: 1, at: '2026-12-17T10:00:00Z', quantityBefore: 0, quantityAfter: 1 }]).length, 1);
+  const reserved = { id: '__proto__', itemId: 'i', type: 'purchase', direction: 'in', quantity: 1, at: '2026-12-17T10:00:00Z', quantityBefore: 0, quantityAfter: 1 };
+  assert.equal(M.normalizeCollection([move, reserved]).length, 1);
+  assert.equal(M.normalizeCollection([move, { ...move, at: '2026-12-18T10:00:00Z' }]).length, 1);
 });
