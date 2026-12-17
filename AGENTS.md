@@ -7,7 +7,7 @@
 Extension Opera/Chrome **Manifest V3**, sans aucune dépendance ni étape de build : du JavaScript simple, chargé tel quel (`opera://extensions` → « Charger l'extension non empaquetée »). Usage **personnel** : un revendeur qui gère ses annonces Vinted.
 
 - **Republier** une annonce, seule ou par lots : chaque annonce devient un **brouillon complet** (photos, catégorie, marque, taille, état…). C'est l'utilisateur qui publie.
-- **Panel « Mes annonces »** (v1.6.0), ouvert au clic sur l'icône, organisé en **5 onglets** :
+- **Panel « Mes annonces »** (v1.7.0), ouvert au clic sur l'icône, organisé en **5 onglets** :
   - 🏠 **Accueil** : tableau de bord (chiffres du mois, objectifs, liste « À faire » cliquable, chiffres des annonces) ;
   - 📦 **Annonces** : toutes les annonces, marques, recherche, filtres, tri, mode Gestion (coûts, stock, liste de contrôle), sélection et **lot de republication** ;
   - 💶 **Ventes** : historique des ventes réelles, bénéfice, objectifs mensuels et historique, temps avant vente, export CSV ;
@@ -30,7 +30,7 @@ L'interface et les messages sont **en français**, en tutoiement, en langage sim
 | `panel.html` / `panel.css` / `panel.js` | Panel « Mes annonces » (page de l'extension). Ne fait **aucune** requête lui-même : il passe par `panelFetch`. |
 | `panel-lib.js` | Fonctions pures du panel (`normalizeItem`, `hasNextPage`, `stats`, `filterSort`, `staleInfo`, `pushSnapshot`/`baseline`/`gains`, `lastRelist`, `brandStats`, `relistPayload`…). Exporte `VPLib`. |
 | `inventory-*.js`, `stock-*.js` | Prix d'achat (PR #1, #2) et stock (PR #3). Ils décorent les cartes `.card[data-item-id]` du panel et ajoutent leurs tuiles dans `#stats` (onglet Accueil) ; leurs champs ne s'affichent qu'en mode Gestion (`body.manage`). |
-| `sales-lib.js`, `sales-ui.js` | Onglet Ventes : historique local des ventes, rentabilité, temps avant vente, objectifs mensuels (cartes, comparaison au mois précédent, historique 12 mois), export CSV filtré (`vp_sales`, `vp_sales_goals`). |
+| `sales-lib.js`, `sales-ui.js`, `sales-lifecycle-ui.js` | Onglet Ventes : historique local, rentabilité, objectifs, cycle de vie (annulations, retours, remboursements), journal des changements et remise en stock confirmée (`vp_sales`, `vp_stock_records`). |
 | `pricing-lib.js`, `pricing-ui.js` | Assistant de prix (PR #7) : calculs purs, comparaison avec les ventes réelles, simulateur, suggestions et historique local. Aucun accès réseau ni écriture sur Vinted. |
 | `nav-ui.js` | Onglets du panel (Accueil, Annonces, Ventes, Dépenses, Prix) : `.pane[data-pane]`, `body[data-tab]`. Émet `vp:tab` ; les modules s'y abonnent pour se charger quand leur onglet s'affiche. `vp:go` (depuis l'Accueil) → `vp:filter` géré par `panel.js`. Une nouvelle rubrique = un nouvel onglet, pas un bloc empilé. |
 | `dashboard-lib.js`, `dashboard-ui.js` | Onglet Accueil : chiffres du mois, liste « À faire » cliquable. Lecture seule. |
@@ -148,7 +148,8 @@ Cette section est la **mémoire produit du projet**. Les agents doivent conserve
 | Panel : endormies, vues gagnées, marques, lot depuis le panel, mode sombre, mode Gestion, menu Outils | `panel*`, `panel-lib.js` | fait (idée 13 faite) |
 | Refonte visuelle, système de design en variables | `panel.css` | fait (v1.1.0) |
 | Onglets + tableau de bord d'Accueil (« Ce mois-ci », « À faire ») | `nav-ui.js`, `dashboard-*` | fait (v1.5.0) |
-| Ventes réelles, bénéfice, marge, ROI, recherche, filtres par date, export CSV | `sales-*` | fait (idées 1 et 2, sauf filtres par statut / catégorie) |
+| Ventes réelles, bénéfice, marge, ROI, recherche, filtres par date et statut, export CSV | `sales-*` | fait |
+| Cycle de vie des ventes : annulation, retour, remboursement, historique et remise en stock confirmée | `sales-*` | fait (idée 18) |
 | Temps avant vente | `sales-*` | fait (idée 3) |
 | Objectifs mensuels, comparaison au mois précédent, historique 12 mois | `sales-*` | fait (idée 5) |
 | Assistant de prix, négociation, historique d'estimations | `pricing-*` | fait (idées 6 et 50) |
@@ -164,7 +165,7 @@ Chacune est **locale** (aucune nouvelle requête Vinted), testable avec `node --
 
 1. **Journal des mouvements de stock** (idée 32) — clé `vp_stock_moves` ; entrée, vente, retour, perte, correction ; quantité recalculée ; liste dans l'onglet Annonces (mode Gestion) ou un futur onglet Stock. Ajouter la clé à `backup-lib.js`.
 2. **Rapprochement ventes / versements** (idée 34) — statut d'une vente : conclue, paiement en attente, argent reçu, remboursée ; ligne « À faire » « N ventes en attente de versement » dans `dashboard-lib.js`.
-3. **Retours et annulations** (idée 18) — une vente annulée ne compte plus dans le chiffre d'affaires ni les objectifs ; article remis en stock.
+3. **Retours et annulations** (idée 18) — réalisé dans `sales-*` : cycle de vie, remboursements, historique et remise en stock confirmée.
 4. **Notes et étiquettes privées** (idée 21) — tags locaux sur les cartes (à photographier, à vérifier…), filtre par tag dans l'onglet Annonces. Jamais copiés dans une description publique.
 5. **Vente en lot** (idée 33) — répartition égale ou proportionnelle, total de contrôle identique à la transaction.
 6. **Rapport mensuel exportable** (idée 28) — récapitulatif ventes, dépenses, résultat net, objectifs, en CSV ou page imprimable ; pas d'envoi automatique.
