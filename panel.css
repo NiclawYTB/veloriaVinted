@@ -2758,3 +2758,40 @@ p.sales-hint {
 .menu-row.reminder-toggle { justify-content: flex-start; gap: var(--space-2); }
 .menu-row.reminder-toggle input { width: auto; margin: 0; }
 .menu-note { margin: 0; color: var(--muted); font-size: var(--text-xs); line-height: 1.4; max-width: 260px; }
+
+
+/* Étiquettes privées des annonces */
+.private-tag-control {
+  display: none;
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+body.manage .private-tag-control {
+  display: flex;
+}
+.private-tag-control select,
+.tag-filter select {
+  min-width: 0;
+  max-width: 100%;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+}
+.tag-filter {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.tag-filter select {
+  min-width: 180px;
+}
