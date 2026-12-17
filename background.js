@@ -74,7 +74,7 @@ async function sendDailyReminder() {
     title: 'Veloria — petit point sur tes annonces',
     message: count + ' ' + noun + ' à examiner. Ouvre Veloria pour voir lesquelles.',
     priority: 1,
-  });
+  }).catch(() => {});
 }
 
 async function openReminderPanel() {
