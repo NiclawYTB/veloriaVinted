@@ -23,7 +23,7 @@ L'interface et les messages sont **en français**, en tutoiement, en langage sim
 | Fichier | Rôle |
 |---|---|
 | `manifest.json` | Permissions, hôtes Vinted, scripts. Version à monter à chaque livraison. |
-| `background.js` | Service worker : file de republication (`chrome.storage` + `chrome.alarms`, verrou `locked()`), onglet de travail, notifications, badge, et le handler `panelFetch` du panel. Tous les messages passent par l'objet `HANDLERS`. |
+| `background.js` | Service worker : file de republication (`chrome.storage` + `chrome.alarms`, verrou `locked()`), rappels quotidiens, onglet de travail, notifications, badge, et le handler `panelFetch` du panel. Tous les messages passent par l'objet `HANDLERS`. |
 | `lib.js` | Fonctions **pures** de la republication (lecture du flux Next.js/React Flight de la page Modifier, corps du brouillon, délais, file). Exporte `VRLib` (navigateur) / `module.exports` (Node). |
 | `content.js` | Interface injectée dans vinted.fr (boutons, sélection sur le profil, formulaire, suivi) et exécution d'une republication dans la page Modifier. |
 | `inject.js` | Monde MAIN : recopie les en-têtes que le site envoie à `/api/v2` et les réponses JSON d'articles. |
@@ -214,6 +214,7 @@ Chacune est **locale** (aucune nouvelle requête Vinted), testable avec `node --
 12. **Historique et journal d'activité**
     - Journaliser les actions importantes de l'extension et les modifications locales utiles, avec une possibilité de consultation.
     - Ne pas y enregistrer de cookies, jetons, secrets ou données personnelles inutiles.
+- **Rappels quotidiens — réalisé** : réglage local, heure locale, notification uniquement si des annonces endormies existent dans le dernier cache complet ; aucune republication automatique.
 13. **Mode sombre — réalisé**
     - Ajouter un thème sombre cohérent, mémorisé localement et accessible depuis les réglages.
 
