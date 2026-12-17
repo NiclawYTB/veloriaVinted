@@ -147,8 +147,6 @@ Cette section est la **mémoire produit du projet**. Les agents doivent conserve
 | Coûts d'achat, export CSV, sauvegarde JSON des coûts | `inventory-*` | fait |
 | Stock : SKU, quantité, emplacement, export CSV | `stock-*` | fait |
 | Journal des mouvements de stock, solde avant/après, sauvegarde | `stock-movements-*`, `backup-lib.js` | fait (v1.7.0) |
-| Journal des mouvements de stock, solde avant/après, sauvegarde | `stock-movements-*`, `backup-lib.js` | fait (v1.7.0) |
-| Journal des mouvements de stock, solde avant/après, sauvegarde | `stock-movements-*`, `backup-lib.js` | fait (v1.7.0) |
 | Panel : endormies, vues gagnées, marques, lot depuis le panel, mode sombre, mode Gestion, menu Outils | `panel*`, `panel-lib.js` | fait (idée 13 faite) |
 | Refonte visuelle, système de design en variables | `panel.css` | fait (v1.1.0) |
 | Onglets + tableau de bord d'Accueil (« Ce mois-ci », « À faire ») | `nav-ui.js`, `dashboard-*` | fait (v1.5.0) |
@@ -302,7 +300,7 @@ Le rapport détaillé, les sources et les critères de priorité sont dans `docs
     - Créer une fiche produit interne stable, indépendante d'une annonce, puis relier les annonces de chaque plateforme à cette fiche.
     - Conserver les identifiants externes, URL, prix, statut et date de dernière vérification par plateforme.
     - Objectif : éviter les doublons et préparer une synchronisation fiable. Les correspondances restent manuelles tant qu'aucune intégration autorisée et vérifiée n'existe.
-32. **Journal des mouvements de stock — réalisé en v1.7.0** (réalisé en v1.7.0)
+32. **Journal des mouvements de stock — réalisé en v1.7.0**
     - Enregistrer les événements datés : achat, entrée en stock, mise en ligne, réservation, vente, retour, perte, correction.
     - Reconstituer la quantité à partir des mouvements et conserver l'historique des corrections.
     - Complète le champ quantité de la PR #3 : une quantité seule ne permet pas de comprendre les changements.
