@@ -98,10 +98,12 @@ try {
   await panel.waitForFunction(() => !document.querySelector('#dash .dash-month'));
   const dashPrefs = await sw.evaluate(() => chrome.storage.local.get('vp_ui').then((x) => x.vp_ui.dashboardWidgets));
   check('personnalisation : bloc Ce mois-ci masqué et préférence mémorisée', dashPrefs && dashPrefs.month === false);
+  await panel.locator('.dash-customize summary').click();
   await panel.locator('[data-dashboard-widget="month"]').check();
   await panel.waitForSelector('#dash .dash-month');
+  await panel.locator('.dash-customize summary').click();
   await panel.locator('[data-dashboard-reset]').click();
-  await panel.waitForFunction(() => !document.querySelector('#dash [data-dashboard-widget]'));
+  await panel.waitForFunction(async () => !(await chrome.storage.local.get('vp_ui')).vp_ui.dashboardWidgets);
   check('personnalisation : réinitialisation des blocs', await sw.evaluate(() => chrome.storage.local.get('vp_ui').then((x) => !x.vp_ui.dashboardWidgets)));
   await panel.click('[data-todo="stale"]');
   check('clic sur « endormies » : onglet Annonces filtré', await panel.evaluate(() => document.body.dataset.tab === 'listings') && await panel.locator('.card').count() === 3 && /\bon\b/.test(await panel.getAttribute('[data-status="stale"]', 'class')));
