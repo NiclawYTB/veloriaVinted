@@ -7,7 +7,7 @@
 Extension Opera/Chrome **Manifest V3**, sans aucune dépendance ni étape de build : du JavaScript simple, chargé tel quel (`opera://extensions` → « Charger l'extension non empaquetée »). Usage **personnel** : un revendeur qui gère ses annonces Vinted.
 
 - **Republier** une annonce, seule ou par lots : chaque annonce devient un **brouillon complet** (photos, catégorie, marque, taille, état…). C'est l'utilisateur qui publie.
-- **Panel « Mes annonces »** (v1.9.0), ouvert au clic sur l'icône, organisé en **6 onglets** :
+- **Panel « Mes annonces »** (v1.10.0), ouvert au clic sur l'icône, organisé en **6 onglets** :
   - 🏠 **Accueil** : tableau de bord personnalisable (chiffres du mois, objectifs, liste « À faire » cliquable, courbes vues / favoris, chiffres des annonces) ;
   - 📦 **Annonces** : toutes les annonces, marques, recherche, filtres, tri, mode Gestion (coûts, bouton Estimer, stock et journal des mouvements, étiquettes privées, liste de contrôle), sélection et **lot de republication** ;
   - 📊 **Analyse** : classements, évolution et signaux des annonces à partir de l’historique local ;
@@ -35,6 +35,7 @@ L'interface et les messages sont **en français**, en tutoiement, en langage sim
 | `listing-tags-lib.js` | Étiquettes privées des annonces (`vp_listing_tags`), affichées et filtrées par `panel.js`. |
 | `analytics-lib.js`, `analytics-ui.js` | Onglet Analyse : classements, évolution et signaux d'après `vp_snaps` ; catégories privées (`vp_listing_categories`). |
 | `estimate-lib.js`, `estimate-ui.js`, `cote/` | Bouton « Estimer » (mode Gestion). `cote/estim.js` + `cote/brands.js` = estimateur de l'appli Cote du propriétaire, **à garder tel quel** (le mettre à jour en recopiant la nouvelle version) ; `cote/stats.js` = fonctions dont il a besoin. Comparables = tes annonces (`vp_cache`) et tes ventes (`vp_sales`). Comparer aux annonces des autres vendeurs demanderait la recherche Vinted : **HAR obligatoire** avant d'y toucher. |
+| `report.html`, `report-lib.js`, `report-ui.js` | Rapport mensuel (page à part, ouverte depuis l'Accueil) : imprimable et export CSV. Lecture seule. |
 | `reminders-lib.js` | Réglages du rappel quotidien (`vp_reminder_settings`) ; alarme `vr-daily-reminder` et notification dans `background.js`. |
 | `sales-lib.js`, `sales-ui.js`, `sales-lifecycle-ui.js` | Onglet Ventes (`vp_sales`, `vp_sales_goals`). **Deux axes indépendants, à ne pas mélanger** : le **versement** (`financialStatus` : `concluded`, `pending`, `received`) et l'**après-vente** (`lifecycle.status` : annulation, retour, remboursement, clôture ; `lifecycle.refundedAmount`, `lifecycle.history`, `lifecycle.restock`). Le chiffre d'affaires = versement reçu − remboursements effectués ; un remboursement exige un versement reçu ; une vente annulée est exclue. Ne pas recréer de statut de remboursement côté versement. |
 | `pricing-lib.js`, `pricing-ui.js` | Assistant de prix (PR #7) : calculs purs, comparaison avec les ventes réelles, simulateur, suggestions et historique local. Aucun accès réseau ni écriture sur Vinted. |
@@ -70,6 +71,8 @@ Plusieurs agents (ChatGPT/Codex, Claude…) travaillent sur ce dépôt. Les PR o
 - **CSS** : uniquement les variables du système de design (`--space-1` à `--space-6`, `--radius`, `--radius-lg`, `--text-xs` à `--text-2xl`, `--weight-*`, `--card`, `--surface-2`, `--text`, `--muted`, `--line`, `--tint`, `--accent-text`, `--teal`, `--green`/`--green-soft`, `--red`/`--red-soft`, `--orange`/`--orange-soft`, `--shadow`…). **Jamais** de couleur en dur (`#347b42`, `rgba(…)`) ni de règle `body.dark …` : les variables gèrent déjà le mode sombre. Ajouter les nouvelles règles à la fin de `panel.css`, dans une section commentée.
 
 ### Avant d'ouvrir la PR
+
+- Après une fusion avec conflits dans `panel.css` : `npm test` vérifie maintenant que les accolades sont équilibrées (`tests/css.test.js`). En v1.8.0, une accolade perdue rendait tout le CSS suivant inactif sur grand écran.
 
 1. **Remettre la branche à jour** : `git fetch origin && git merge origin/main` (ou `git rebase origin/main`), corriger les conflits.
 2. **Lancer les tests** : `npm test` doit afficher `fail 0`. **Si tu ne peux pas exécuter Node, dis-le clairement dans la PR** et vérifie au moins la syntaxe à la main : la PR #17 contenait une expression régulière invalide (`/https://…/` sans échapper les `/`) qui empêchait tout le fichier de tests de se charger.
@@ -145,7 +148,7 @@ En cas de doute sur une règle, **s'arrêter et demander** plutôt que deviner.
 
 Cette section est la **mémoire produit du projet**. Les agents doivent conserver ces idées même lorsqu'elles ne sont pas traitées dans la PR en cours. Ne pas les supprimer ni les remplacer par une roadmap plus courte sans accord explicite du propriétaire. Avant chaque nouvelle PR, vérifier si une idée ci-dessous existe déjà partiellement dans le code ou dans une PR ouverte afin d'éviter les doublons.
 
-### État actuel du dépôt (v1.9.0, 17/12/2026) — déjà fait, ne pas refaire
+### État actuel du dépôt (v1.10.0, 17/12/2026) — déjà fait, ne pas refaire
 
 | Brique | Où | Statut |
 |---|---|---|
@@ -167,6 +170,7 @@ Cette section est la **mémoire produit du projet**. Les agents doivent conserve
 | Sauvegarde complète avec aperçu et annulation | `backup-*` | fait (idée 42, socle) |
 | Registre des dépenses, résultat net, export CSV filtré | `expenses-*` | fait (idée 35, sans pièce jointe) |
 | Liste de contrôle de préparation d'annonce | `checklist-*` | fait (idée 37) |
+| Rapport mensuel imprimable et CSV | `report-*` | fait (v1.10.0, idée 28) |
 | Estimation du prix d'une annonce (estimateur Cote) d'après ses propres annonces et ventes | `estimate-*`, `cote/` | fait (v1.9.0) ; reste : comparables du marché Vinted (HAR de la recherche requis) |
 
 Toutes les PR jusqu'à #31 sont fusionnées (v1.8.0). Avant de commencer, regarder `gh pr list` : une PR plus récente peut être en cours.
@@ -180,7 +184,7 @@ Chacune est **locale** (aucune nouvelle requête Vinted), testable avec `node --
 3. ~~Retours et annulations~~ — fait (v1.8.0), unifié avec les versements (voir `sales-lib.js` ci-dessus).
 4. ~~Étiquettes privées~~ — fait (v1.8.0). Reste possible : plusieurs étiquettes par annonce, notes libres.
 5. **Vente en lot** (idée 33) — répartition égale ou proportionnelle, total de contrôle identique à la transaction.
-6. **Rapport mensuel exportable** (idée 28) — récapitulatif ventes, dépenses, résultat net, objectifs, en CSV ou page imprimable ; pas d'envoi automatique.
+6. ~~Rapport mensuel exportable~~ — fait (v1.10.0). Reste possible : rapport sur une période libre ou à l'année.
 7. **Préparation des expéditions** (idée 40) — liste des ventes à expédier avec checklist ; aucune adresse récupérée.
 8. **Personnaliser l'Accueil** — blocs faits (v1.8.0) ; reste : choisir les lignes « À faire » et les tuiles.
 9. **Filtres avancés des ventes** — par versement et après-vente faits ; reste : par catégorie.

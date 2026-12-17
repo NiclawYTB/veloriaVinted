@@ -2859,6 +2859,8 @@ p.sales-hint {
   .analytics-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .analytics-alert-grid { grid-template-columns: 1fr; }
   .analytics-head { align-items: stretch; }
+}
+
 /* Journal des mouvements de stock (visible uniquement en mode Gestion). */
 .stock-movements { display: none; margin-top: var(--space-4); }
 .stock-movements.is-manage { display: block; }
@@ -2989,3 +2991,24 @@ body.manage .private-tag-control {
 .estimate[data-gap="high"] .estimate-meta { color: var(--orange); }
 .estimate[data-gap="low"] .estimate-meta { color: var(--teal-d); }
 .estimate-link { color: var(--accent-text); }
+/* Rapport mensuel (report.html) */
+.report-page { background: var(--bg); color: var(--text); }
+.report { max-width: 860px; margin: 0 auto; padding: var(--space-5) var(--space-4); }
+.report h1 { margin: var(--space-4) 0 var(--space-1); }
+.report h2 { margin: var(--space-5) 0 var(--space-2); font-size: var(--text-lg); }
+.report section { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: var(--space-2) var(--space-4) var(--space-4); margin-top: var(--space-3); }
+.report-controls { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
+.report-note { color: var(--muted); font-size: var(--text-sm); }
+.report-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--space-2); }
+.report-tile { background: var(--surface-2); border-radius: var(--radius); padding: var(--space-3); display: flex; flex-direction: column; gap: var(--space-1); }
+.report-tile b { font-size: var(--text-xl); }
+.report-tile span { color: var(--muted); font-size: var(--text-sm); }
+.report-tile.neg b { color: var(--red); }
+.report-list { margin: var(--space-2) 0 0; padding-left: var(--space-5); }
+.report-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+.report-table th, .report-table td { text-align: left; padding: var(--space-1) var(--space-2); border-bottom: 1px solid var(--line); }
+@media print {
+  .report-controls { display: none; }
+  .report-page { background: none; }
+  .report section { break-inside: avoid; border-color: var(--line-strong); }
+}

@@ -73,7 +73,7 @@
             tile(money(m.net), 'Résultat net (après dépenses)', m.net != null && m.net < 0 ? 'neg' : '') + '</div>' +
           (m.incompleteProfitCount ? '<p class="dash-note">' + m.incompleteProfitCount + ' vente(s) sans tous les coûts ne comptent pas dans le bénéfice.</p>' : '') +
           (goalBars ? '<div class="dash-goals">' + goalBars + '</div>' : '<button class="link dash-link" data-go=\'{"tab":"sales"}\'>Fixer des objectifs pour le mois →</button>') +
-          '<div class="dash-actions"><button class="btn" data-go=\'{"tab":"sales"}\'>+ Noter une vente</button><button class="btn" data-go=\'{"tab":"expenses"}\'>+ Noter une dépense</button></div></section>' : '') +
+          '<div class="dash-actions"><button class="btn" data-go=\'{"tab":"sales"}\'>+ Noter une vente</button><button class="btn" data-go=\'{"tab":"expenses"}\'>+ Noter une dépense</button><a class="btn" href="report.html?month=' + esc(month) + '" target="_blank" data-report-link>📄 Rapport du mois</a></div></section>' : '') +
         (showTodo ? '<section class="dash-card dash-todo"><h2>À faire</h2>' +
           (!items.length ? '<p class="dash-note">Clique sur « Actualiser » en haut à droite pour lire tes annonces Vinted.</p>' :
             todo.length ? '<ul>' + todo.map((t) => '<li><button class="dash-todo-row" data-todo="' + t.key + '" data-go=\'' + esc(JSON.stringify(t.go)) + '\'><b>' + t.count + '</b><span>' + esc(t.label) + '</span><i aria-hidden="true">→</i></button></li>').join('') + '</ul>' :

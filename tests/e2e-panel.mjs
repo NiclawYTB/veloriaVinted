@@ -2,7 +2,7 @@
 // vinted.fr (le DNS des vrais sites est bloqué : rien ne part chez Vinted). Environ 20 s.
 // Usage : npm run test:e2e-panel   (mêmes variables que tests/e2e.mjs)
 import { createRequire } from 'node:module';
-import { mkdtempSync, readdirSync, existsSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, existsSync, rmSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -423,7 +423,24 @@ try {
   await panel.screenshot({ path: path.join(extDir, 'docs', '4-panel.png') });
   await panel.click('[data-tab="listings"]');
   await panel.screenshot({ path: path.join(extDir, 'docs', '7-panel-annonces.png') });
-} finally {
+
+  // ---- Rapport mensuel : lien depuis l'Accueil, page locale, export CSV, aucune requête
+  await panel.click('[data-tab="home"]');
+  const reportHref = await panel.locator('[data-report-link]').getAttribute('href');
+  check('rapport : lien « Rapport du mois » dans l’Accueil', /^report\.html\?month=\d{4}-\d{2}$/.test(reportHref || ''), reportHref);
+  const hitsBeforeReport = hits.length;
+  const report = await context.newPage();
+  report.on('pageerror', (er) => console.log('PAGEERR rapport', er.message));
+  await report.goto(`chrome-extension://${extId}/report.html?month=2026-12`);
+  await report.waitForSelector('#report-body h1');
+  const reportText = await report.textContent('#report-body');
+  check('rapport : titre, ventes et dépenses du mois affichés', /Rapport de décembre 2026/.test(reportText) && /Ventes/.test(reportText) && /Dépenses/.test(reportText) && /Détail des ventes/.test(reportText), reportText.slice(0, 160));
+  const [dl] = await Promise.all([report.waitForEvent('download'), report.click('#report-csv')]);
+  const csvText = readFileSync(await dl.path(), 'utf8');
+  check('rapport : export CSV du mois', dl.suggestedFilename() === 'rapport-2026-12.csv' && csvText.includes('Rapport décembre 2026') && csvText.includes('Résultat net'));
+  await report.screenshot({ path: path.join(extDir, 'docs', '9-rapport.png'), fullPage: true });
+  await report.close();
+  check('rapport : aucune requête vers Vinted', hits.length === hitsBeforeReport);} finally {
   await context.close();
   rmSync(userDataDir, { recursive: true, force: true });
 }

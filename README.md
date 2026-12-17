@@ -37,7 +37,7 @@ Réglages du formulaire (mémorisés) :
 
 ![Formulaire](docs/3-formulaire.png)
 
-## Le panel en détail (v1.9.0)
+## Le panel en détail (v1.10.0)
 
 Refonte visuelle (v1.1.0) : interface type tableau de bord, système de design unifié (couleurs, espacements, rayons, ombres en variables), mode sombre sur toutes les sections, focus clavier visible et contrastes renforcés.
 
@@ -64,10 +64,13 @@ Refonte visuelle (v1.1.0) : interface type tableau de bord, système de design u
 | **Dépenses** | Onglet Dépenses : emballages, envois, déplacements, matériel, abonnements et achats d'articles à revendre. Par mois : total, fonctionnement, achats de stock et **résultat net** = bénéfice connu des ventes − dépenses de fonctionnement. Filtres et export CSV de ce qui est affiché. Ce n'est pas un logiciel comptable. |
 | **🏷️ Prix** | Plancher de vente après réduction, prix affiché minimum et prix conseillé selon coût, frais, marge et réduction. Négociation : offre reçue, contre-proposition, prix idéal et prix minimum avec bénéfice, marge et ROI ; historique supprimable des 50 dernières simulations par article. Comparaison avec les montants réellement encaissés sur le même article ou SKU. Aucune cote de marché inventée. |
 | **Sauvegarde complète** | « Tout sauvegarder » télécharge un fichier JSON : prix d'achat, stock, journal des mouvements, ventes, objectifs, dépenses, liste de contrôle, assistant de prix, étiquettes et catégories privées, rappel, préférences et historique des vues. Aperçu avant restauration et « Annuler le dernier import ». Ni tes annonces ni tes identifiants Vinted ne sont dans le fichier. |
+| **📄 Rapport du mois** | Bouton dans « Ce mois-ci » de l'Accueil : page imprimable (ou en PDF via l'impression) avec ventes, encaissé, bénéfice connu, résultat net, comparaison au mois précédent, dépenses par catégorie, objectifs, meilleures ventes, détail des ventes et annonces en ligne. Choix du mois, **Exporter CSV** (formules neutralisées). Les ventes annulées sont exclues. Rien n'est envoyé. |
 | **Mode sombre** | 🌙 / ☀️, mémorisé ; suit le réglage du système au premier lancement. |
 | **Clavier** | `/` pour chercher, `Échap` pour quitter la sélection. |
 
 ![Lot depuis le panel](docs/6-panel-lot.png)
+
+![Rapport du mois](docs/9-rapport.png)
 
 Idées et pistes étudiées : [docs/IDEES.md](docs/IDEES.md).
 
@@ -103,6 +106,7 @@ Idées et pistes étudiées : [docs/IDEES.md](docs/IDEES.md).
 | `checklist-lib.js` / `checklist-ui.js` | Liste de contrôle de préparation d'annonce : points automatiques et manuels, synthèse, cases cochées stockées dans `vp_checklist`. |
 | `expenses-lib.js` / `expenses-ui.js` | Registre local des dépenses (`vp_expenses`) : validation, synthèse par période et catégorie, résultat net, export CSV aux formules neutralisées. |
 | `estimate-lib.js` / `estimate-ui.js` / `cote/` | Bouton « Estimer » des cartes. `cote/estim.js` et `cote/brands.js` viennent de l'appli Cote (sans modification), `cote/stats.js` leur fournit les fonctions de texte et de statistiques. Comparables : `vp_cache` et `vp_sales` ; aucune requête, rien n'est stocké. |
+| `report.html` / `report-lib.js` / `report-ui.js` | Rapport mensuel : calculs purs testés (réutilise `dashboard-lib`, `sales-lib`, `expenses-lib`), page imprimable et export CSV. |
 | `reminders-lib.js` | Réglages du rappel quotidien (`vp_reminder_settings`) et calcul de la prochaine heure locale ; l'alarme et la notification sont dans `background.js`. |
 | `backup-lib.js` / `backup-ui.js` | Sauvegarde complète versionnée (`schemaVersion` 1) : export, validation stricte section par section, aperçu, point de restauration (`vp_restore_point`) et annulation. N'exporte jamais `vp_cache` ni les clés `vr_`. |
 | `pricing-lib.js` / `pricing-ui.js` | Calculs purs du prix plancher, prix conseillé, marge, fourchette, comparaison avec les ventes réellement encaissées et négociation ; paramètres et historique des estimations locaux (`vp_pricing_settings`, `vp_pricing_history`). |
