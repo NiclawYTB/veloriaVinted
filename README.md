@@ -37,7 +37,7 @@ Réglages du formulaire (mémorisés) :
 
 ![Formulaire](docs/3-formulaire.png)
 
-## Le panel en détail (v1.12.0)
+## Le panel en détail (v1.12.1)
 
 Refonte visuelle (v1.1.0) : interface type tableau de bord, système de design unifié (couleurs, espacements, rayons, ombres en variables), mode sombre sur toutes les sections, focus clavier visible et contrastes renforcés.
 
@@ -66,6 +66,7 @@ Refonte visuelle (v1.1.0) : interface type tableau de bord, système de design u
 | **Sauvegarde complète** | « Tout sauvegarder » télécharge un fichier JSON : prix d'achat, stock, journal des mouvements, ventes, objectifs, dépenses, liste de contrôle, assistant de prix, étiquettes et catégories privées, suggestions de l'IA, rappel, préférences et historique des vues. Aperçu avant restauration et « Annuler le dernier import ». Ni tes annonces ni tes identifiants Vinted ne sont dans le fichier. |
 | **📄 Rapport du mois** | Bouton dans « Ce mois-ci » de l'Accueil : page imprimable (ou en PDF via l'impression) avec ventes, encaissé, bénéfice connu, résultat net, comparaison au mois précédent, dépenses par catégorie, objectifs, meilleures ventes, détail des ventes et annonces en ligne. Choix du mois, **Exporter CSV** (formules neutralisées). Les ventes annulées sont exclues. Rien n'est envoyé. |
 | **🤖 IA (Claude, ChatGPT)** | **Outils → Exporter pour une IA…** télécharge (ou copie) un fichier `.md` avec **toutes tes annonces** (titre, marque, taille, état, statut, prix, vues, favoris, photos, ancienneté, endormie, et si tu veux ton prix d'achat) **et les consignes** : tu l'envoies toi-même à Claude ou ChatGPT, qui fait un bilan et propose pour chaque annonce un meilleur titre, un prix et éventuellement une description. Tu colles sa réponse dans **Outils → Importer les suggestions…** : un encadré **💡 Suggestion IA** apparaît sur les cartes (conseil, titre, prix actuel → proposé, boutons Copier, Ignorer). À la **republication**, la case « Mettre les suggestions de l'IA dans les nouveaux brouillons » remplace titre, description et prix dans le **nouveau brouillon** ; tout le reste vient de l'annonce. Rien n'est publié ni modifié sur Vinted sans toi, et l'extension n'envoie rien à une IA. La description actuelle n'est pas dans l'export (le panel ne la lit pas). |
+| **Cartes** | Clique sur le **titre** pour ouvrir l'annonce sur Vinted ; le bouton **Modifier / ↻** ouvre sa page Modifier (où se trouve ↻ Republier). Photos carrées pour voir plus d'annonces d'un coup. |
 | **Mode sombre** | 🌙 / ☀️, mémorisé ; suit le réglage du système au premier lancement. |
 | **Clavier** | `/` pour chercher, `Échap` pour quitter la sélection. |
 

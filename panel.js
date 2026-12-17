@@ -193,12 +193,11 @@
         ${can ? `<label class="pick" title="Sélectionner pour republier"><input type="checkbox" data-pick="${esc(it.id)}"${selected.has(it.id) ? ' checked' : ''}></label>` : ''}</div>
       <div class="body">
         <div class="price">${esc(P.money(it.price))}</div>
-        <div class="title" title="${esc(it.title)}">${esc(it.title)}</div>
+        <a class="title" href="${esc(it.url)}" target="_blank" rel="noopener" title="Voir sur Vinted : ${esc(it.title)}">${esc(it.title)}</a>
         <div class="meta">${esc(meta) || '&nbsp;'}</div>
         <label class="private-tag-control"><span>Étiquette privée</span><select data-private-tag="${esc(it.id)}" aria-label="Étiquette privée pour ${esc(it.title)}">${tagOptions}</select></label>
         <div class="eng"><span>👁 ${it.views}${it.gain ? ` <b class="${it.gain > 0 ? 'up' : 'down'}">${esc(signed(it.gain))}</b>` : ''}</span><span>♥ ${it.favourites}${it.favGain ? ` <b class="${it.favGain > 0 ? 'up' : 'down'}">${esc(signed(it.favGain))}</b>` : ''}</span>${ageTxt && !it.stale && it.age >= 3 ? `<span class="age">${esc(ageTxt)}</span>` : ''}</div>
         <div class="acts">
-          <a href="${esc(it.url)}" target="_blank" rel="noopener">Voir</a>
           ${it.canEdit && it.status !== 'sold' ? `<a href="${esc(edit)}" target="_blank" rel="noopener" title="Le bouton ↻ Republier est sur cette page">Modifier / ↻</a>` : ''}
         </div>
       </div></article>`;
