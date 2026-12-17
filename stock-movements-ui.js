@@ -95,10 +95,13 @@
       return;
     }
     try {
+      const latest = M.latestForItem(currentMoves, itemId);
+      const now = Date.now();
+      const movementAt = new Date(latest && Date.parse(latest.at) >= now ? Date.parse(latest.at) + 1 : now).toISOString();
       const movement = M.createMovement({
         id: crypto.randomUUID(), itemId, type: data.get('type'),
         direction: data.get('direction'), quantity: data.get('quantity'),
-        at: new Date().toISOString(), reason: data.get('reason'),
+        at: movementAt, reason: data.get('reason'),
       }, currentRecord.quantity);
       const nextMoves = [...currentMoves, movement];
       const nextRecords = { ...currentRecords, [itemId]: { ...currentRecord, quantity: movement.quantityAfter } };
@@ -122,5 +125,7 @@
     if (section) section.classList.toggle('is-manage', document.body.classList.contains('manage'));
   });
   observer.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  const section = $('#stock-movements');
+  if (section) section.classList.toggle('is-manage', document.body.classList.contains('manage'));
   load();
 })();
