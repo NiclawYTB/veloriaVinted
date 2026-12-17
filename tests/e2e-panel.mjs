@@ -113,7 +113,20 @@ try {
   check('champs de gestion cachés par défaut', !(await panel.locator('.inventory-cost-input').first().isVisible()));
   await panel.click('#manage');
   check('mode Gestion : prix d’achat et stock visibles', await panel.locator('.inventory-cost-input').first().isVisible() && await panel.locator('.stock-fields').first().isVisible());
+
+  // ---- Liste de contrôle de préparation (mode Gestion)
+  const cl = panel.locator('.card[data-item-id="1001"] .checklist');
+  check('liste de contrôle : 5/9 sur l’annonce 1001 (1 photo, coût et emplacement notés)', /5\/9/.test(await cl.locator('summary').textContent()), await cl.locator('summary').textContent());
+  check('liste de contrôle : absente des annonces vendues', await panel.locator('.card[data-item-id="1006"] .checklist').count() === 0);
+  check('liste de contrôle : tuile « Fiches à compléter »', /Fiches à compléter/.test(await panel.textContent('#stats')));
+  await cl.locator('summary').click();
+  await cl.locator('[data-check-key="defects"]').check();
+  await panel.waitForFunction(() => /6\/9/.test(document.querySelector('.card[data-item-id="1001"] .checklist summary').textContent));
+  const storedCl = await sw.evaluate(() => chrome.storage.local.get('vp_checklist').then((x) => x.vp_checklist));
+  check('liste de contrôle : point coché enregistré et compteur mis à jour', storedCl && storedCl['1001'] && storedCl['1001'].defects === true);
+  check('liste de contrôle : points automatiques non modifiables', await cl.locator('li input[disabled]').count() === 6);
   await panel.click('#manage');
+  check('liste de contrôle : cachée hors mode Gestion', !(await cl.isVisible()));
 
   await panel.click('#sales-toggle');
   await panel.waitForSelector('#sales-app:not([hidden])');
