@@ -314,3 +314,26 @@ body.sales-mode #queue,body.sales-mode #stats,body.sales-mode #brands,body.sales
 body.dark .goal-card.is-complete { border-color: #347b42; }
 @media (max-width: 760px) { .goal-cards { grid-template-columns: 1fr 1fr; } .goal-card:last-child { grid-column: 1 / -1; } }
 @media (max-width: 480px) { .sales-goals { padding: 13px; } .goals-head { align-items: flex-start; } .goals-head label { width: 100%; justify-content: space-between; } .goals-form { grid-template-columns: 1fr 1fr; padding: 10px; } .goals-form label:nth-child(2) { grid-column: 1 / -1; } .goals-form .btn { grid-column: 1 / -1; } .goal-cards { grid-template-columns: 1fr; } .goal-card:last-child { grid-column: auto; } }
+
+
+/* Finitions de l'historique des ventes */
+.sales-head h2 { letter-spacing: -.025em; }
+.sales-summary { grid-template-columns: repeat(auto-fit,minmax(160px,1fr)); }
+.sales-stat { border-radius: 10px; padding: 15px; }
+.sales-stat b { font-size: clamp(18px,2vw,22px); letter-spacing: -.02em; }
+.sales-form { box-shadow: var(--shadow); }
+.sales-form h3 { padding-bottom: 4px; }
+.sales-field input:focus,.sales-field select:focus,.sales-field textarea:focus,.sales-filters input:focus { outline: 2px solid var(--ring); outline-offset: 1px; border-color: var(--teal); }
+.sales-filters { align-items: end; }
+.sales-filters > input[type="search"] { flex: 1 1 240px; min-width: 0; border: 1px solid var(--line); border-radius: 7px; background: var(--card); color: var(--text); }
+.sale-row { border-radius: 10px; padding: 15px; box-shadow: var(--shadow); transition: border-color .15s,transform .15s; }
+.sale-row:hover { border-color: var(--ring); transform: translateY(-1px); }
+.sale-row h4 { font-size: 15px; letter-spacing: -.01em; }
+.sale-profit { display: inline-flex; align-items: center; justify-content: flex-end; min-height: 28px; padding: 4px 8px; border-radius: 6px; background: var(--tint); color: var(--teal); }
+.sale-profit.is-positive { color: var(--green); background: rgba(46,125,50,.10); }
+.sale-profit.is-negative { color: var(--red); background: rgba(192,57,43,.10); }
+.sale-profit.is-unknown { color: var(--muted); background: var(--bg); font-size: 12px; }
+.sale-actions .btn { padding: 5px 10px; font-size: 12px; }
+@media (max-width: 600px) { .sale-row { gap: 10px; } .sale-profit { justify-content: flex-start; } }
+body.dark .sale-profit.is-positive { color: #72cf7b; background: rgba(46,125,50,.18); }
+body.dark .sale-profit.is-negative { color: #ff8175; background: rgba(192,57,43,.18); }
