@@ -3111,3 +3111,32 @@ body.manage .grid.list .card .body > .checklist { flex: 1 1 200px; margin: 0; }
 .ai-opt { display: flex; gap: var(--space-2); align-items: center; }
 #ai-import-dialog textarea { width: 100%; min-height: 180px; font: inherit; font-size: var(--text-sm); }
 #ai-import-result.err { color: var(--red); }
+/* ==========================================================================
+   Panel allégé (v1.12.1) : moins de boutons, plus d'air, cartes plus compactes
+   ========================================================================== */
+:root { --gutter: var(--space-4); }
+/* Leboncoin pas encore disponible : on n'affiche pas un bouton inutilisable. */
+.site[disabled] { display: none; }
+/* Photos moins hautes : plus d'annonces visibles sans défiler. */
+.photo { aspect-ratio: 1 / 1; }
+.card .body { gap: 2px; padding: var(--space-2) var(--space-3) var(--space-3); }
+/* Le titre ouvre l'annonce sur Vinted (remplace le bouton « Voir »). */
+.card a.title { color: var(--text); text-decoration: none; }
+.card a.title:hover { color: var(--accent-text); text-decoration: underline; }
+.card .acts { margin-top: var(--space-2); }
+.card .acts a { min-height: 30px; padding: 0 var(--space-2); font-size: var(--text-xs); }
+.card .acts:not(:has(a)) { display: none; }
+/* « Personnaliser l'accueil » : simple lien discret au lieu d'un bandeau. */
+.dash-customize { background: none; border: 0; box-shadow: none; padding: 0; margin: 0 0 var(--space-2); text-align: right; }
+.dash-customize > details[open] { text-align: left; }
+.dash-customize > details > summary { display: inline-block; padding: 0; color: var(--muted); font-size: var(--text-xs); font-weight: var(--weight-medium); cursor: pointer; }
+.dash-customize > details > summary:hover { color: var(--accent-text); }
+.dash-customize > details[open] { padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--card); }
+/* Menu Outils plus compact. */
+.menu-pop { gap: 0; padding: var(--space-2); }
+.menu-pop .btn { min-height: 30px; padding-block: var(--space-1); }
+.menu-pop .menu-title { margin: var(--space-2) var(--space-2) 2px; }.dash-customize > details:not([open]) { padding: 0; border: 0; background: none; }
+.dash-grid { align-items: start; }
+.dash-actions { margin-top: var(--space-4); }
+.dash-todo ul { gap: var(--space-2); }
+.dash-todo-row { padding-block: var(--space-2); }
