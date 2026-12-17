@@ -37,13 +37,14 @@ Réglages du formulaire (mémorisés) :
 
 ![Formulaire](docs/3-formulaire.png)
 
-## Le panel en détail (v1.6.0)
+## Le panel en détail (v1.7.0)
 
 Refonte visuelle (v1.1.0) : interface type tableau de bord, système de design unifié (couleurs, espacements, rayons, ombres en variables), mode sombre sur toutes les sections, focus clavier visible et contrastes renforcés.
 
 | Fonction | Ce qu'elle fait |
 |---|---|
 | **Onglets** | Une rubrique à la fois : 🏠 **Accueil** · 📦 **Annonces** · 💶 **Ventes** · 🧾 **Dépenses** · 🏷️ **Prix**. Flèches ← → pour passer d'un onglet à l'autre. Le panel s'ouvre sur l'Accueil. |
+| **📊 Analyse** | Classements des annonces par vues et favoris, évolution sur 7 / 14 / 30 jours à partir des snapshots réels, signaux de faible progression, vues sans nouveaux favoris et favoris sans vente enregistrée. Analyse par marque et catégorie privée définie manuellement. Aucun chiffre n’est estimé ; les données restent locales. |
 | **🏠 Accueil** | Tableau de bord : **Ce mois-ci** (ventes, encaissé, bénéfice des ventes, résultat net après dépenses, barres d'objectifs, raccourcis « + Noter une vente / dépense ») ; **À faire** (réservées à expédier, endormies, brouillons, fiches à compléter, annonces sans prix d'achat, stock à 0, ventes au bénéfice inconnu) : un clic ouvre le bon onglet avec le bon filtre ; puis les chiffres des annonces Vinted. |
 | **Chiffres** | En ligne, valeur, vues et favoris avec l'**écart depuis la veille** (+60) et une mini-courbe des vues sur les dernières lectures (une photo par jour, 45 jours, gardée dans le navigateur). |
 | **💤 Endormies** | Annonces en ligne depuis au moins 14 jours (réglable : 7 à 30 j, menu **Outils**) avec 2 favoris ou moins. L'âge part de la dernière republication faite par l'extension, sinon du premier jour où le panel a vu l'annonce (Vinted ne donne pas la date de mise en ligne). Pastille orange sur la carte, filtre dédié, tri « En ligne depuis le plus longtemps ». |

@@ -55,6 +55,7 @@
   <nav class="tabs" role="tablist" aria-label="Rubriques">
     <button class="tab on" role="tab" data-tab="home" aria-selected="true">🏠 Accueil</button>
     <button class="tab" role="tab" data-tab="listings" aria-selected="false">📦 Annonces</button>
+    <button class="tab" role="tab" data-tab="analytics" aria-selected="false">📊 Analyse</button>
     <button id="sales-toggle" class="tab" role="tab" data-tab="sales" aria-selected="false">💶 Ventes</button>
     <button class="tab" role="tab" data-tab="expenses" aria-selected="false">🧾 Dépenses</button>
     <button class="tab" role="tab" data-tab="pricing" aria-selected="false">🏷️ Prix</button>
@@ -70,6 +71,11 @@
       <section id="dash" class="dash" aria-label="Tableau de bord"></section>
       <h2 class="pane-title">Mes annonces Vinted</h2>
       <section id="stats" class="stats"></section>
+    </div>
+
+    <!-- 📊 Analyse des performances -->
+    <div class="pane" data-pane="analytics">
+      <section id="analytics-app" class="analytics-app" aria-label="Analyse des performances des annonces"></section>
     </div>
 
     <!-- 💶 Ventes -->
@@ -198,6 +204,8 @@
   <script src="inventory-ui.js"></script>
   <script src="stock-lib.js"></script>
   <script src="stock-ui.js"></script>
+  <script src="analytics-lib.js"></script>
+  <script src="analytics-ui.js"></script>
   <script src="sales-lib.js"></script>
   <script src="sales-ui.js"></script>
   <script src="pricing-lib.js"></script>

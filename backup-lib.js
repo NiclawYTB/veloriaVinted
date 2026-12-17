@@ -126,6 +126,17 @@
     return { value: out, skipped: value.length - out.length };
   }
 
+  function cleanListingCategories(value) {
+    const allowed = new Set(['Vêtements', 'Chaussures', 'Accessoires', 'Jeux vidéo', 'Électronique', 'Maison', 'Autre']);
+    const out = {}; let skipped = 0;
+    if (!isPlainObject(value)) return { value: out, skipped: 0, invalid: value != null };
+    for (const [id, category] of Object.entries(value)) {
+      if (!validId(id) || typeof category !== 'string' || !allowed.has(category)) { skipped++; continue; }
+      out[id] = category;
+    }
+    return { value: out, skipped };
+  }
+
   // Ordre d'affichage de l'aperçu. Chaque section : clé de stockage, libellé, nettoyage.
   const SECTIONS = [
     { key: 'vp_purchase_costs', label: 'Prix d’achat', clean: cleanCosts },
@@ -139,6 +150,7 @@
     { key: 'vp_ui', label: 'Préférences d’affichage', clean: cleanUi },
     { key: 'vp_seen', label: 'Dates de première observation des annonces', clean: cleanSeen },
     { key: 'vp_snaps', label: 'Historique des vues et favoris', clean: cleanSnaps },
+    { key: 'vp_listing_categories', label: 'Catégories privées des annonces', clean: cleanListingCategories },
   ];
   const KEYS = SECTIONS.map((s) => s.key);
 
