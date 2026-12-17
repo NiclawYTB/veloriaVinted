@@ -26,6 +26,7 @@ L'interface et les messages sont **en français**, en tutoiement, en langage sim
 | `inventory-*.js`, `stock-*.js` | Prix d'achat (PR #1, #2) et stock (PR #3). Ils décorent les cartes `.card[data-item-id]` du panel et ajoutent leurs cases dans `#stats` ; leurs champs ne s'affichent qu'en mode Gestion (`body.manage`). |
 | `sales-*.js` | Historique local des ventes et calculs de rentabilité (`vp_sales`). |
 | `pricing-lib.js`, `pricing-ui.js` | Assistant de prix (PR #7) : calculs purs, comparaison avec les ventes réelles, simulateur, suggestions et historique local. Aucun accès réseau ni écriture sur Vinted. |
+| `backup-lib.js`, `backup-ui.js` | Sauvegarde complète de toutes les clés `vp_` saisies par l'utilisateur (pas `vp_cache`, pas `vr_`), aperçu avant import, point de restauration `vp_restore_point`. Toute nouvelle clé de données locale doit être ajoutée à `SECTIONS` dans `backup-lib.js`. |
 | `tests/` | `*.test.js` (Node, `node --test`) et `e2e*.mjs` (Playwright + Chromium, faux vinted.fr). |
 | `backup-0.2.0/` | Ancienne version, à ne pas modifier. |
 
@@ -71,7 +72,7 @@ npm run test:e2e         # republication de bout en bout (≈ 5 min)
 
 - JavaScript simple, aucune dépendance, aucun bundler. Les fichiers `*-lib.js` sont purs (pas de DOM, pas de `chrome.*`) et chargés à la fois par le navigateur et par Node (motif UMD en bas de fichier).
 - Service worker : toute écriture de la file passe par `locked()`. Tout état qui doit survivre va dans `chrome.storage` (le worker s'endort).
-- Préfixes de stockage : `vr_` (republication), `vp_` (panel). Un futur module Leboncoin : `lbc_`. Clés du panel : `vp_cache` (dernière lecture), `vp_ui` (réglages d'affichage), `vp_seen` (premier jour où une annonce est vue), `vp_snaps` (une photo vues/favoris par jour, 45 j), `vp_purchase_costs`, `vp_stock_records`, `vp_sales`, `vp_pricing_settings`, `vp_pricing_history`.
+- Préfixes de stockage : `vr_` (republication), `vp_` (panel). Un futur module Leboncoin : `lbc_`. Clés du panel : `vp_cache` (dernière lecture), `vp_ui` (réglages d'affichage), `vp_seen` (premier jour où une annonce est vue), `vp_snaps` (une photo vues/favoris par jour, 45 j), `vp_purchase_costs`, `vp_stock_records`, `vp_sales`, `vp_pricing_settings`, `vp_pricing_history`, `vp_sales_goals`, `vp_restore_point`.
 - CSS du panel : couleurs uniquement par variables (`--card`, `--text`, `--line`, `--tint`…) pour que le mode sombre (`body.dark`) marche ; `[hidden]` est forcé en `display:none`.
 - MV3 : pas de script en ligne ni de `onclick=""` dans les pages de l'extension (CSP).
 - Toujours échapper le texte venu du site avant de l'insérer en HTML (`esc()`).
@@ -262,7 +263,7 @@ Le rapport détaillé, les sources et les critères de priorité sont dans `docs
     - Préparer des modèles personnalisables, les copier manuellement et noter qu'une réponse/offre a été traitée.
     - Aucun envoi automatique, aucune relance automatique et aucun message massif.
     - Complète les idées de messages aux favoris et CRM déjà présentes.
-42. **Sauvegarde complète et migration du modèle de données**
+42. **Sauvegarde complète et migration du modèle de données — socle réalisé (`backup-lib.js`, v1.2.0) ; à étendre aux dépenses, mouvements, lots et tags quand ils existeront**
     - Étendre la sauvegarde PR #2 au stock, ventes, dépenses, mouvements, lots, tags et réglages.
     - Prévoir version de schéma, validation stricte, aperçu, détection de conflits, sauvegarde préalable et restauration testable.
     - Ne pas écraser silencieusement les données locales.

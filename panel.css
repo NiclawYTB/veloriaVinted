@@ -1513,6 +1513,31 @@ dialog input[type="number"] {
   border-bottom: 0;
 }
 
+/* Aperçu de restauration d'une sauvegarde complète */
+.backup-preview {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.backup-preview li {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--line);
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+.backup-preview li:last-child {
+  border-bottom: 0;
+}
+
+.backup-preview li.changed {
+  color: var(--text);
+  font-weight: 600;
+}
+
 .relist-list img,
 .relist-list .ph {
   flex: none;

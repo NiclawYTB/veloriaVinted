@@ -1,0 +1,96 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const B = require('../backup-lib.js');
+
+const stored = {
+  vp_purchase_costs: { 1001: 8.5, 1002: '3,20' },
+  vp_stock_records: { 1001: { sku: 'VL-1001', quantity: 2, location: 'A1' } },
+  vp_sales: [{ id: 'sale-1', itemId: '1001', soldAt: '2026-11-01', receivedAmount: 12, purchaseCost: 8.5, platformFees: 0, shippingCost: 0 }],
+  vp_sales_goals: { salesCount: 4, revenue: 100, profit: null },
+  vp_pricing_settings: { cost: '8,5', marginPercent: '30' },
+  vp_pricing_history: [{ at: '2026-12-01T10:00:00Z', itemId: '1001', title: 'Article 1', cost: 8.5, recommendedPrice: 15, minimumPrice: 9, potentialProfit: 4, marginPercent: 30, discountPercent: 0 }],
+  vp_ui: { theme: 'dark', view: 'list', staleDays: 14, manage: true },
+  vp_seen: { 1001: 1700000000000 },
+  vp_snaps: [{ at: 1700000000000, day: 1, views: { 1001: 3 }, favourites: { 1001: 1 }, totals: { online: 1 } }],
+  vp_cache: { items: [{ id: 1001, title: 'secret de la penderie' }] },
+  vr_session: { token: 'ne-doit-jamais-sortir' },
+};
+
+test('aller-retour : export puis import redonne les mêmes données', () => {
+  const text = B.createFullBackup(stored, { exportedAt: '2026-12-17T00:00:00Z', extensionVersion: '1.2.0' });
+  const parsed = B.parseFullBackup(text);
+  assert.deepEqual(parsed.data.vp_purchase_costs, { 1001: 8.5, 1002: 3.2 });
+  assert.deepEqual(parsed.data.vp_stock_records, stored.vp_stock_records);
+  assert.equal(parsed.data.vp_sales.length, 1);
+  assert.equal(parsed.data.vp_sales[0].receivedAmount, 12);
+  assert.deepEqual(parsed.data.vp_sales_goals, stored.vp_sales_goals);
+  assert.deepEqual(parsed.data.vp_ui, stored.vp_ui);
+  assert.equal(parsed.sections.length, 9);
+  assert.equal(parsed.exportedAt, '2026-12-17T00:00:00Z');
+});
+
+test('le cache Vinted et les données de republication ne sont jamais exportés', () => {
+  const text = B.createFullBackup(stored);
+  assert.ok(!text.includes('vp_cache') && !text.includes('secret de la penderie'));
+  assert.ok(!text.includes('vr_session') && !text.includes('ne-doit-jamais-sortir'));
+});
+
+test('une section absente de l’appareil n’est pas inventée dans la sauvegarde', () => {
+  const parsed = B.parseFullBackup(B.createFullBackup({ vp_sales: stored.vp_sales }));
+  assert.deepEqual(Object.keys(parsed.data), ['vp_sales']);
+});
+
+test('les ancienne sauvegardes « prix d’achat » (PR #2) sont acceptées', () => {
+  const legacy = JSON.stringify({ app: 'veloria-vinted', schemaVersion: 1, exportedAt: '2026-12-01T00:00:00Z', costs: { 42: 5 } });
+  const parsed = B.parseFullBackup(legacy);
+  assert.deepEqual(parsed.data, { vp_purchase_costs: { 42: 5 } });
+});
+
+test('fichiers refusés : JSON cassé, autre application, version plus récente, section illisible', () => {
+  assert.throws(() => B.parseFullBackup('{pas du json'), /JSON valide/);
+  assert.throws(() => B.parseFullBackup(JSON.stringify({ app: 'autre', kind: 'full', schemaVersion: 1, data: {} })), /pas une sauvegarde Veloria/);
+  assert.throws(() => B.parseFullBackup(JSON.stringify({ app: 'veloria-vinted', kind: 'full', schemaVersion: 2, data: {} })), /plus récente/);
+  assert.throws(() => B.parseFullBackup(JSON.stringify({ app: 'veloria-vinted', kind: 'full', schemaVersion: 1, data: { vp_sales: 'oups' } })), /Ventes/);
+  assert.throws(() => B.parseFullBackup(JSON.stringify({ app: 'veloria-vinted', kind: 'full', schemaVersion: 1, data: {} })), /aucune donnée/);
+});
+
+test('entrées invalides ignorées et comptées, clés dangereuses refusées', () => {
+  const text = '{"app":"veloria-vinted","kind":"full","schemaVersion":1,"data":{"vp_purchase_costs":{"1":"-3","2":"4","__proto__":"1","a b":"2"},' +
+    '"vp_sales":[{"id":"ok","soldAt":"2026-01-01","receivedAmount":1},{"id":"bad","soldAt":"2026-02-30","receivedAmount":1}],"vp_ui":{"theme":"rose","view":"grid"}}}';
+  const parsed = B.parseFullBackup(text);
+  assert.deepEqual(parsed.data.vp_purchase_costs, { 2: 4 });
+  assert.equal(Object.getPrototypeOf(parsed.data.vp_purchase_costs), Object.prototype);
+  assert.equal(parsed.sections.find((s) => s.key === 'vp_purchase_costs').skipped, 3);
+  assert.equal(parsed.data.vp_sales.length, 1);
+  assert.equal(parsed.sections.find((s) => s.key === 'vp_sales').skipped, 1);
+  assert.deepEqual(parsed.data.vp_ui, { view: 'grid' });
+});
+
+test('clés inconnues de la sauvegarde ignorées et signalées', () => {
+  const parsed = B.parseFullBackup(JSON.stringify({ app: 'veloria-vinted', kind: 'full', schemaVersion: 1, data: { vp_sales: [], vr_queue: { x: 1 } } }));
+  assert.deepEqual(parsed.ignored, ['vr_queue']);
+  assert.equal(parsed.data.vr_queue, undefined);
+});
+
+test('aperçu : nombre avant / après et sections identiques repérées', () => {
+  const incoming = { vp_purchase_costs: { 1001: 8.5 }, vp_sales: [] };
+  const rows = B.compare({ vp_purchase_costs: { 1001: 8.5 }, vp_sales: [{ id: 'x' }] }, incoming);
+  assert.deepEqual(rows.map((r) => [r.key, r.currentCount, r.incomingCount, r.changed]), [
+    ['vp_purchase_costs', 1, 1, false],
+    ['vp_sales', 1, 0, true],
+  ]);
+});
+
+test('point de restauration : garde les valeurs remplacées, null pour une section absente', () => {
+  const point = B.restorePoint({ vp_sales: [{ id: 'x' }] }, ['vp_sales', 'vp_stock_records', 'vr_queue'], '2026-12-17T00:00:00Z');
+  assert.deepEqual(point, { at: '2026-12-17T00:00:00Z', data: { vp_sales: [{ id: 'x' }], vp_stock_records: null } });
+});
+
+test('historique de prix limité à 50 et vues limitées à 60 jours', () => {
+  const many = Array.from({ length: 80 }, (_, i) => ({ at: String(i), title: 'x', cost: 1 }));
+  const snaps = Array.from({ length: 90 }, (_, i) => ({ at: i, views: {}, favourites: {}, totals: {} }));
+  const parsed = B.parseFullBackup(B.createFullBackup({ vp_pricing_history: many, vp_snaps: snaps }));
+  assert.equal(parsed.data.vp_pricing_history.length, 50);
+  assert.equal(parsed.data.vp_snaps.length, 60);
+  assert.equal(parsed.data.vp_snaps[0].at, 30);
+});
