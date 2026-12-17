@@ -65,7 +65,10 @@ try {
   const DAY = 864e5, T = Date.now();
   await sw.evaluate(({ T, DAY }) => chrome.storage.local.set({
     vp_seen: { 1001: T - 30 * DAY, 1002: T - 30 * DAY, 1003: T - 30 * DAY, 1004: T - 30 * DAY },
-    vp_snaps: [{ at: T - 2 * DAY, day: 1, views: { 1001: 0, 1002: 2 }, favourites: { 1001: 0, 1002: 2 }, totals: { online: 24, value: 500, views: 300, favourites: 30 } }],
+    vp_snaps: [
+      { at: T - 9 * DAY, day: 1, views: { 1001: 0, 1002: 1 }, favourites: { 1001: 0, 1002: 1 }, totals: { online: 24, value: 500, views: 280, favourites: 26 } },
+      { at: T - 2 * DAY, day: 2, views: { 1001: 0, 1002: 2 }, favourites: { 1001: 0, 1002: 2 }, totals: { online: 24, value: 500, views: 300, favourites: 30 } },
+    ],
     vp_purchase_costs: { 1001: 8.5 },
     vp_stock_records: { 1001: { sku: 'VL-1001', quantity: 1, location: 'A1' } },
     vp_sales: [{ id: 'sale-1', itemId: '1001', sku: 'VL-1001', title: 'Article 1', soldAt: '2026-11-01', receivedAmount: 12, purchaseCost: 8.5, platformFees: 0, shippingCost: 0 }],
@@ -93,6 +96,15 @@ try {
   check('À faire : endormies, brouillons et réservées comptés', /3\s*annonces endormies/.test(todoText) && /1\s*brouillon à publier/.test(todoText) && /1\s*annonce réservée/.test(todoText), todoText);
   check('À faire : annonces sans prix d’achat', /\d+\s*annonces en ligne sans prix d’achat/.test(todoText));
   check('Accueil : chiffres du mois', /Ce mois-ci/.test(await panel.textContent('#dash')) && /Résultat net/.test(await panel.textContent('#dash')));
+  await panel.click('[data-tab="analytics"]');
+  await panel.waitForSelector('#analytics-app .analytics-kpis');
+  check('onglet Analyse : classements et alertes', /Classement des annonces/.test(await panel.textContent('#analytics-app')) && /Signaux à examiner/.test(await panel.textContent('#analytics-app')));
+  check('analyse : évolution issue des snapshots réels', await panel.locator('.analytics-period-note').count() === 1 && /Vues gagnées/.test(await panel.textContent('#analytics-app')));
+  await panel.selectOption('[data-category-id="1001"]', 'Jeux vidéo');
+  check('catégorie privée conservée localement', await sw.evaluate(() => chrome.storage.local.get('vp_listing_categories').then((x) => x.vp_listing_categories['1001'])) === 'Jeux vidéo');
+  await panel.selectOption('#analytics-category', 'Jeux vidéo');
+  check('filtre de catégorie privée', await panel.locator('[data-category-id="1001"]').count() === 1);
+  await panel.click('[data-tab="home"]');
   await panel.click('[data-todo="stale"]');
   check('clic sur « endormies » : onglet Annonces filtré', await panel.evaluate(() => document.body.dataset.tab === 'listings') && await panel.locator('.card').count() === 3 && /\bon\b/.test(await panel.getAttribute('[data-status="stale"]', 'class')));
   await panel.click('[data-status="all"]');
@@ -250,7 +262,7 @@ try {
   const [backupDl] = await Promise.all([panel.waitForEvent('download'), panel.click('#export-full-backup')]);
   const backupText = await (await import('node:fs/promises')).readFile(await backupDl.path(), 'utf8');
   const backupJson = JSON.parse(backupText);
-  check('sauvegarde complète : ventes, stock et coûts présents, sans le cache Vinted', backupJson.kind === 'full' && backupJson.data.vp_sales.length >= 2 && backupJson.data.vp_stock_records['1001'] && backupJson.data.vp_purchase_costs['1001'] === 9 && !('vp_cache' in backupJson.data) && !/vr_/.test(backupText));
+  check('sauvegarde complète : ventes, stock et coûts présents, sans le cache Vinted', backupJson.kind === 'full' && backupJson.data.vp_sales.length >= 2 && backupJson.data.vp_stock_records['1001'] && backupJson.data.vp_purchase_costs['1001'] === 9 && !('vp_cache' in backupJson.data) && backupJson.data.vp_listing_categories['1001'] === 'Jeux vidéo' && !/vr_/.test(backupText));
   await sw.evaluate(() => chrome.storage.local.set({ vp_sales: [], vp_purchase_costs: {} }));
   await panel.reload(); await panel.waitForSelector('.card', { state: 'attached' }); await panel.click('[data-tab="listings"]');
   await panel.setInputFiles('#full-backup-file', { name: 'sauvegarde.json', mimeType: 'application/json', buffer: Buffer.from(backupText) });

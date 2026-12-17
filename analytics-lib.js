@@ -87,11 +87,12 @@
       };
     });
     const measured = !!(latest && baseline);
-    const currentViewsGain = measured ? rows.reduce((n, r) => n + (r.viewsGain || 0), 0) : null;
-    const currentFavouritesGain = measured ? rows.reduce((n, r) => n + (r.favouritesGain || 0), 0) : null;
+    const onlineRows = rows.filter((r) => r.status === 'online');
+    const currentViewsGain = measured ? onlineRows.reduce((n, r) => n + (r.viewsGain || 0), 0) : null;
+    const currentFavouritesGain = measured ? onlineRows.reduce((n, r) => n + (r.favouritesGain || 0), 0) : null;
     const previousMeasured = !!(baseline && previous);
-    const previousViews = previousMeasured ? rows.reduce((n, r) => n + (r.previousViewsGain || 0), 0) : null;
-    const previousFavourites = previousMeasured ? rows.reduce((n, r) => n + (r.previousFavouritesGain || 0), 0) : null;
+    const previousViews = previousMeasured ? onlineRows.reduce((n, r) => n + (r.previousViewsGain || 0), 0) : null;
+    const previousFavourites = previousMeasured ? onlineRows.reduce((n, r) => n + (r.previousFavouritesGain || 0), 0) : null;
     const compare = (current, old) => current == null || old == null || old === 0 ? null : round(((current - old) / Math.abs(old)) * 100);
     const online = rows.filter((r) => r.status === 'online');
     const ranked = (key) => rows.slice().sort((a, b) => b[key] - a[key] || a.title.localeCompare(b.title, 'fr'));
