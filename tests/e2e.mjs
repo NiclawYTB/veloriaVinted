@@ -75,6 +75,8 @@ const wardrobeItem = (id, title, extra = {}) => ({
 });
 
 const log = { photos: [], drafts: [], deletes: [], images: [] };
+let deleteMode = 'ok'; // 'ok' | 'forbidden' (403)
+let extraWardrobe = []; // annonces ajoutées à la penderie par un scénario
 let photoMode = 'flaky-once'; // 'ok' | 'flaky-once' (1re requête en 502) | 'limit' (429)
 const loads = {};
 let photoSeq = 0;
@@ -125,11 +127,12 @@ await context.route('https://www.vinted.fr/**', async (route) => {
   }
   if (/^\/api\/v2\/items\/\d+\/delete$/.test(p) && req.method() === 'POST') {
     log.deletes.push({ path: p, headers: req.headers() });
+    if (deleteMode === 'forbidden') return json({ code: 106, message: 'Forbidden' }, 403);
     return json({ code: 0 });
   }
   if (p === `/api/v2/wardrobe/${ME}/items`) {
     return json({ items: [wardrobeItem(B1, 'Pull mohair'), wardrobeItem(B2, 'Pull Noël'), wardrobeItem(B3, 'Chemise Oxford'),
-      wardrobeItem(DRAFTED, 'Manette (brouillon)', { is_draft: true })], code: 0 });
+      wardrobeItem(DRAFTED, 'Manette (brouillon)', { is_draft: true }), ...extraWardrobe], code: 0 });
   }
   if (p.startsWith('/api/')) return json({ code: 0 });
 
@@ -319,7 +322,33 @@ try {
   await page.goto(`https://www.vinted.fr/items/${OTHER}-x`);
   await sleep(9000);
   check('9. pas de bouton « Republier » sur l’annonce d’un autre vendeur', (await page.locator('#vr-fab').count()) === 0);
-} catch (e) {
+
+  // ================= 10. lot lancé avec « supprimer l’ancienne dès que la nouvelle est en ligne »
+  const PUB = 880, LATER = 881, OLD_A = 601, OLD_B = 602;
+  extraWardrobe = [wardrobeItem(PUB, 'Pull republié')]; // LATER absent : publication pas encore vue
+  await sw.evaluate((x) => chrome.storage.local.get('vr_drafts').then((s) => chrome.storage.local.set({ vr_drafts: [...(s.vr_drafts || []),
+    { oldId: x.OLD_A, draftId: x.PUB, title: 'Pull republié', at: Date.now(), deleted: false, autoDelete: true },
+    { oldId: x.OLD_B, draftId: x.LATER, title: 'Pas encore publiée', at: Date.now(), deleted: false, autoDelete: true }] })),
+    { PUB: String(PUB), LATER: String(LATER), OLD_A: String(OLD_A), OLD_B: String(OLD_B) });
+  const del0 = log.deletes.length;
+  await page.goto(`https://www.vinted.fr/member/${ME}-moi`);
+  const autoA = await waitFor(async () => log.deletes.some((d) => d.path === `/api/v2/items/${OLD_A}/delete`), 20000);
+  check('10. nouvelle vue en ligne sur le profil : ancienne supprimée sans clic, avec CSRF', autoA && log.deletes.slice(del0).every((d) => d.headers['x-csrf-token']));
+  await sleep(12000);
+  check('10. nouvelle pas encore vue en ligne : l’ancienne reste', !log.deletes.some((d) => d.path === `/api/v2/items/${OLD_B}/delete`) && log.deletes.length === del0 + 1, `${log.deletes.length - del0} suppression(s)`);
+  st = await storage();
+  check('10. ancienne notée supprimée', st.vr_drafts.find((d) => d.oldId === String(OLD_A))?.deleted === true);
+  // Vinted refuse (403) : arrêt net, noté, jamais retenté
+  deleteMode = 'forbidden';
+  extraWardrobe = [wardrobeItem(PUB, 'Pull republié'), wardrobeItem(LATER, 'Pas encore publiée')];
+  await page.goto(`https://www.vinted.fr/member/${ME}-moi`);
+  const triedB = await waitFor(async () => log.deletes.some((d) => d.path === `/api/v2/items/${OLD_B}/delete`), 20000);
+  await sleep(12000);
+  await page.reload();
+  await sleep(8000);
+  st = await storage();
+  const recB = st.vr_drafts.find((d) => d.oldId === String(OLD_B));
+  check('10. refus 403 : une seule tentative, échec noté, ancienne gardée', triedB && log.deletes.filter((d) => d.path === `/api/v2/items/${OLD_B}/delete`).length === 1 && recB?.deleteError && recB?.deleted === false, oneLine(recB?.deleteError));} catch (e) {
   check('déroulé sans exception', false, e.stack);
 } finally {
   await context.close();

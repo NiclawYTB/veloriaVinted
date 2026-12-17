@@ -327,3 +327,16 @@ test('rappel quotidien : aucun message avec un cache partiel', async () => {
   await b.fire('vr-daily-reminder');
   assert.equal(b.calls.notifications.length, 0);
 });
+
+test('lot avec « supprimer l’ancienne dès que la nouvelle est en ligne » : noté sur le brouillon ; échec noté, jamais retenté', async () => {
+  const b = browser();
+  await sleep(20);
+  await startLot(b, { autoDelete: true }, ['1']);
+  const tab = b.queue().current.tabId;
+  await b.send({ type: 'getJob', itemId: '1' }, tab);
+  await b.send({ type: 'jobDone', runId: b.queue().runId, itemId: '1', ok: true, draftId: '91' }, tab);
+  assert.equal(b.state.local.vr_drafts[0].autoDelete, true);
+  await b.send({ type: 'markDeleteFailed', oldId: '1', error: 'Suppression refusée (403)' });
+  assert.equal(b.state.local.vr_drafts[0].deleteError, 'Suppression refusée (403)');
+  assert.equal(b.state.local.vr_drafts[0].deleted, false);
+});

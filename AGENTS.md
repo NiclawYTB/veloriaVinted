@@ -7,7 +7,7 @@
 Extension Opera/Chrome **Manifest V3**, sans aucune dépendance ni étape de build : du JavaScript simple, chargé tel quel (`opera://extensions` → « Charger l'extension non empaquetée »). Usage **personnel** : un revendeur qui gère ses annonces Vinted.
 
 - **Republier** une annonce, seule ou par lots : chaque annonce devient un **brouillon complet** (photos, catégorie, marque, taille, état…). C'est l'utilisateur qui publie.
-- **Panel « Mes annonces »** (v1.10.0), ouvert au clic sur l'icône, organisé en **6 onglets** :
+- **Panel « Mes annonces »** (v1.11.0), ouvert au clic sur l'icône, organisé en **6 onglets** :
   - 🏠 **Accueil** : tableau de bord personnalisable (chiffres du mois, objectifs, liste « À faire » cliquable, courbes vues / favoris, chiffres des annonces) ;
   - 📦 **Annonces** : toutes les annonces, marques, recherche, filtres, tri, mode Gestion (coûts, bouton Estimer, stock et journal des mouvements, étiquettes privées, liste de contrôle), sélection et **lot de republication** ;
   - 📊 **Analyse** : classements, évolution et signaux des annonces à partir de l’historique local ;
@@ -91,7 +91,7 @@ Plusieurs agents (ChatGPT/Codex, Claude…) travaillent sur ce dépôt. Les PR o
 3. **Les requêtes partent de la session du navigateur**, depuis un onglet du site (monde MAIN, `chrome.scripting.executeScript`), avec les cookies et en-têtes du site. Jamais de mot de passe demandé, jamais de cookie ou de jeton envoyé ailleurs, aucun serveur externe.
 4. **Aucun onglet au premier plan** : un onglet Vinted déjà ouvert, ou un onglet épinglé et **inactif** (`active: false`).
 5. **Protection du compte** : délais aléatoires, limite par jour, plage horaire, un seul lot à la fois, pause après 2 échecs de suite. Une nouvelle action en masse doit avoir les mêmes garde-fous.
-6. **Rien n'est publié automatiquement** tant que la requête de publication n'a pas été relevée dans un HAR. Une suppression n'est permise que si la nouvelle annonce est vue en ligne.
+6. **Rien n'est publié automatiquement** tant que la requête de publication n'a pas été relevée dans un HAR. Une suppression n'est permise que si la nouvelle annonce est vue en ligne. Sans confirmation seulement si l'utilisateur l'a demandé pour le lot (`autoDelete`, `VR.autoDeleteCandidates`) : publication **vue** (jamais un doute), une à la fois, premier échec = arrêt et `deleteError` noté, jamais retenté.
 7. **Liste fermée de requêtes pour le panel** : `PANEL_PATHS` dans `background.js`. Pour ajouter une requête, l'ajouter à cette liste **et** au README, avec sa source. Le panel peut aussi lancer un lot (`startQueue` avec `origin`) : le service worker le force en mode onglet de travail, avec les mêmes délais et limites que le profil.
 8. **Ne jamais committer** de capture HAR, de page enregistrée, de cookie, de jeton ni de données personnelles (le dépôt est **public**). Les tests utilisent des données inventées (`tests/fixture.js`).
 
@@ -146,7 +146,7 @@ En cas de doute sur une règle, **s'arrêter et demander** plutôt que deviner.
 
 Cette section est la **mémoire produit du projet**. Les agents doivent conserver ces idées même lorsqu'elles ne sont pas traitées dans la PR en cours. Ne pas les supprimer ni les remplacer par une roadmap plus courte sans accord explicite du propriétaire. Avant chaque nouvelle PR, vérifier si une idée ci-dessous existe déjà partiellement dans le code ou dans une PR ouverte afin d'éviter les doublons.
 
-### État actuel du dépôt (v1.10.0, 17/12/2026) — déjà fait, ne pas refaire
+### État actuel du dépôt (v1.11.0, 17/12/2026) — déjà fait, ne pas refaire
 
 | Brique | Où | Statut |
 |---|---|---|
@@ -169,6 +169,7 @@ Cette section est la **mémoire produit du projet**. Les agents doivent conserve
 | Registre des dépenses, résultat net, export CSV filtré | `expenses-*` | fait (idée 35, sans pièce jointe) |
 | Liste de contrôle de préparation d'annonce | `checklist-*` | fait (idée 37) |
 | Rapport mensuel imprimable et CSV | `report-*` | fait (v1.10.0, idée 28) |
+| Republication depuis le panel avec suppression automatique de l'ancienne une fois la nouvelle vue en ligne | `panel.js`, `content.js` (`autoSweep`), `lib.js` | fait (v1.11.0) ; la publication du brouillon reste manuelle (pas de HAR de publication) |
 | Estimation du prix d'une annonce (estimateur Cote) d'après ses propres annonces et ventes | `estimate-*`, `cote/` | fait (v1.9.0) ; reste : comparables du marché Vinted (HAR de la recherche requis) |
 
 Toutes les PR jusqu'à #31 sont fusionnées (v1.8.0). Avant de commencer, regarder `gh pr list` : une PR plus récente peut être en cours.
