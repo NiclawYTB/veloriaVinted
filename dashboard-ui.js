@@ -4,7 +4,7 @@
   const P = self.VPLib;
   const root = document.getElementById('dash');
   if (!root) return;
-  const KEYS = ['vp_cache', 'vp_sales', 'vp_sales_goals', 'vp_expenses', 'vp_purchase_costs', 'vp_stock_records', 'vp_checklist', 'vp_seen', 'vp_ui', 'vr_history'];
+  const KEYS = ['vp_cache', 'vp_snaps', 'vp_sales', 'vp_sales_goals', 'vp_expenses', 'vp_purchase_costs', 'vp_stock_records', 'vp_checklist', 'vp_seen', 'vp_ui', 'vr_history'];
   const money = (n) => (n == null ? '—' : new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(n));
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const thisMonth = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
@@ -22,6 +22,19 @@
     const now = Date.now();
     const staleIds = items.filter((it) => { const s = P.staleInfo(it, { relistAt: relistAt[it.id], seenAt: seen[it.id], now, days }); return s && s.stale; }).map((it) => it.id);
     const todo = D.todo({ items, staleIds, costs: d.vp_purchase_costs || {}, stock: d.vp_stock_records || {}, manual: (self.VPChecklist.normalizeManual(d.vp_checklist).value), sales: d.vp_sales || [] });
+
+    const history = D.snapshotHistory(d.vp_snaps || [], 45);
+    const historyChart = (key, label) => {
+      if (history.length < 2) return '<p class="dash-note">Il faut au moins deux lectures à des jours différents pour afficher cette courbe.</p>';
+      const values = history.map((x) => x[key]);
+      const min = Math.min(...values), max = Math.max(...values);
+      const points = values.map((v, i) => {
+        const x = 8 + (i / (values.length - 1)) * 284;
+        const y = 52 - (max === min ? 0.5 : (v - min) / (max - min)) * 42;
+        return x.toFixed(1) + ',' + y.toFixed(1);
+      }).join(' ');
+      return '<div class="dash-history-series"><div><b>' + esc(label) + '</b><span>' + esc(values[values.length - 1].toLocaleString('fr-FR')) + '</span></div><svg viewBox="0 0 300 60" role="img" aria-label="' + esc(label) + ' sur les ' + history.length + ' dernières lectures"><polyline points="' + points + '"/></svg></div>';
+    };
 
     const tile = (value, label, cls = '') => '<div class="dash-tile ' + cls + '"><b>' + esc(value) + '</b><span>' + esc(label) + '</span></div>';
     const goalBars = ['salesCount', 'revenue', 'profit'].filter((k) => m.goals[k] != null).map((k) => {
