@@ -18,8 +18,10 @@ test('entrée achat : enregistre quantité positive et soldes avant/après', () 
 test('sortie vente et perte diminuent le stock', () => {
   const sale = M.createMovement({ id: 'm2', itemId: 'i1', type: 'sale', quantity: 2, at: '2026-12-17T10:00:00Z' }, 5);
   const loss = M.createMovement({ id: 'm3', itemId: 'i1', type: 'lost', quantity: 1, at: '2026-12-17T11:00:00Z' }, 3);
+  const damaged = M.createMovement({ id: 'm7', itemId: 'i1', type: 'damaged', quantity: 1, at: '2026-12-17T12:00:00Z' }, 2);
   assert.equal(sale.quantityAfter, 3);
   assert.equal(loss.quantityAfter, 2);
+  assert.equal(damaged.quantityAfter, 1);
 });
 
 test('retour : entrée en stock', () => {
@@ -59,5 +61,5 @@ test('cohérence du solde courant et normalisation des mouvements invalides', ()
   const move = make();
   assert.equal(M.isBalanceConsistent([move], 'item-1', 3), true);
   assert.equal(M.isBalanceConsistent([move], 'item-1', 2), false);
-  assert.equal(M.normalizeCollection([move, { id: '__proto__' }]).length, 1);
+  assert.equal(M.normalizeCollection([move, { id: '__proto__', itemId: 'i', type: 'purchase', direction: 'in', quantity: 1, at: '2026-12-17T10:00:00Z', quantityBefore: 0, quantityAfter: 1 }]).length, 1);
 });
