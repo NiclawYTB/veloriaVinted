@@ -104,7 +104,7 @@ test('la suggestion tient compte de la réduction sur le prix affiché', () => {
 test('simulation de négociation compare offre, contre-proposition, prix idéal et plancher', () => {
   const r = P.simulateOffers({ ...base, askingPrice: 40, offerPrice: 22, counterPrice: 25 });
   assert.deepEqual(r.proposals.map((x) => x.label), ['Prix affiché', 'Offre reçue', 'Contre-proposition', 'Prix idéal', 'Prix minimum']);
-  assert.ok(r.proposals.every((x) => Number.isFinite(x.profit) && Number.isFinite(x.margin) && Number.isFinite(x.roi)));
+  assert.ok(r.proposals.every((x) => Number.isFinite(x.profit) && Number.isFinite(x.margin) && Number.isFinite(x.roi) && Number.isFinite(x.gapToTarget)));
   assert.equal(r.proposals[1].belowFloor, true);
   assert.equal(r.proposals[2].belowFloor, false);
 });
