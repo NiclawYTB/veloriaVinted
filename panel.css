@@ -280,3 +280,37 @@ body.sales-mode #queue,body.sales-mode #stats,body.sales-mode #brands,body.sales
 .goal-track { height: 7px; overflow: hidden; margin: 9px 0 6px; border-radius: 10px; background: var(--line); }
 .goal-track i { display: block; height: 100%; border-radius: inherit; background: var(--teal); }
 @media (max-width: 600px) { .sales-goals { margin: 14px 12px; } }
+
+
+/* Tableau de bord des objectifs : hiérarchie visuelle, progression et mobile */
+.sales-goals { padding: 18px; }
+.goals-head { align-items: center; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.goals-head h3 { font-size: 17px; letter-spacing: -.02em; }
+.goals-head label { flex-direction: row; align-items: center; gap: 8px; }
+.goals-head input { min-height: 36px; }
+.goals-form { padding: 14px; margin-top: 14px; border-radius: 9px; background: var(--bg); }
+.goals-form label { font-weight: 600; }
+.goals-form input { min-height: 38px; background: var(--card); }
+.goals-form .btn { min-height: 38px; font-weight: 650; }
+.goal-progress { display: block; margin-top: 16px; }
+.goal-month-context { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 10px; color: var(--muted); font-size: 12px; }
+.goal-month-context span:first-child { color: var(--text); font-weight: 650; text-transform: capitalize; }
+.goal-cards { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; }
+.goal-card { min-width: 0; padding: 14px; border: 1px solid var(--line); border-radius: 9px; background: var(--card); box-shadow: var(--shadow); }
+.goal-card-top,.goal-card-bottom { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.goal-label { color: var(--muted); font-size: 12px; font-weight: 600; }
+.goal-icon { display: grid; place-items: center; width: 27px; height: 27px; border-radius: 7px; background: var(--tint); color: var(--teal); font-size: 12px; font-weight: 750; }
+.goal-value { margin-top: 12px; font-size: clamp(21px,2.4vw,27px); line-height: 1.15; font-weight: 750; font-variant-numeric: tabular-nums; letter-spacing: -.035em; overflow-wrap: anywhere; }
+.goal-target { min-height: 18px; margin-top: 4px; color: var(--muted); font-size: 11px; }
+.goal-track { height: 8px; margin: 14px 0 9px; background: var(--line); }
+.goal-track i { transition: width .25s ease; }
+.goal-card-bottom { align-items: flex-start; }
+.goal-card-bottom strong { color: var(--teal); font-size: 13px; font-variant-numeric: tabular-nums; }
+.goal-card-bottom span { color: var(--muted); font-size: 10px; text-align: right; }
+.goal-card.is-complete { border-color: var(--green); }
+.goal-card.is-complete .goal-card-bottom strong { color: var(--green); }
+.goal-card.is-complete .goal-track i { background: var(--green); }
+.goal-footnote { margin: 12px 0 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
+body.dark .goal-card.is-complete { border-color: #347b42; }
+@media (max-width: 760px) { .goal-cards { grid-template-columns: 1fr 1fr; } .goal-card:last-child { grid-column: 1 / -1; } }
+@media (max-width: 480px) { .sales-goals { padding: 13px; } .goals-head { align-items: flex-start; } .goals-head label { width: 100%; justify-content: space-between; } .goals-form { grid-template-columns: 1fr 1fr; padding: 10px; } .goals-form label:nth-child(2) { grid-column: 1 / -1; } .goals-form .btn { grid-column: 1 / -1; } .goal-cards { grid-template-columns: 1fr; } .goal-card:last-child { grid-column: auto; } }
