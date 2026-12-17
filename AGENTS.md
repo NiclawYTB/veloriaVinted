@@ -165,15 +165,15 @@ Toutes les PR jusqu'à #22 sont fusionnées. Avant de commencer, regarder `gh pr
 
 Chacune est **locale** (aucune nouvelle requête Vinted), testable avec `node --test` et a sa place dans un onglet existant :
 
-2. **Rapprochement ventes / versements** (idée 34) — statut d'une vente : conclue, paiement en attente, argent reçu, remboursée ; ligne « À faire » « N ventes en attente de versement » dans `dashboard-lib.js`.
-3. **Retours et annulations** (idée 18) — une vente annulée ne compte plus dans le chiffre d'affaires ni les objectifs ; article remis en stock.
-4. **Notes et étiquettes privées** (idée 21) — tags locaux sur les cartes (à photographier, à vérifier…), filtre par tag dans l'onglet Annonces. Jamais copiés dans une description publique.
-5. **Vente en lot** (idée 33) — répartition égale ou proportionnelle, total de contrôle identique à la transaction.
-6. **Rapport mensuel exportable** (idée 28) — récapitulatif ventes, dépenses, résultat net, objectifs, en CSV ou page imprimable ; pas d'envoi automatique.
-7. **Préparation des expéditions** (idée 40) — liste des ventes à expédier avec checklist ; aucune adresse récupérée.
-8. **Personnaliser l'Accueil** (idée 23) — choisir les tuiles et les lignes « À faire » affichées (`vp_ui`).
-9. **Filtres avancés des ventes** (fin de l'idée 2) — par catégorie et par statut.
-10. **Diagnostic** (idée 30) — version, taille du stockage par clé, dernières erreurs expurgées.
+1. **Rapprochement ventes / versements** (idée 34) — statut d'une vente : conclue, paiement en attente, argent reçu, remboursée ; ligne « À faire » « N ventes en attente de versement » dans `dashboard-lib.js`.
+2. **Retours et annulations** (idée 18) — une vente annulée ne compte plus dans le chiffre d'affaires ni les objectifs ; article remis en stock.
+3. **Notes et étiquettes privées** (idée 21) — tags locaux sur les cartes (à photographier, à vérifier…), filtre par tag dans l'onglet Annonces. Jamais copiés dans une description publique.
+4. **Vente en lot** (idée 33) — répartition égale ou proportionnelle, total de contrôle identique à la transaction.
+5. **Rapport mensuel exportable** (idée 28) — récapitulatif ventes, dépenses, résultat net, objectifs, en CSV ou page imprimable ; pas d'envoi automatique.
+6. **Préparation des expéditions** (idée 40) — liste des ventes à expédier avec checklist ; aucune adresse récupérée.
+7. **Personnaliser l'Accueil** (idée 23) — choisir les tuiles et les lignes « À faire » affichées (`vp_ui`).
+8. **Filtres avancés des ventes** (fin de l'idée 2) — par catégorie et par statut.
+9. **Diagnostic** (idée 30) — version, taille du stockage par clé, dernières erreurs expurgées.
 
 À ne pas lancer sans le propriétaire : tout ce qui touche Leboncoin ou une nouvelle requête Vinted (HAR obligatoire), la publication automatique, l'IA ou l'OCR via un service externe (idées 45 à 48), et toute extension de la republication en masse (voir « P0 — conformité »).
 
@@ -301,7 +301,7 @@ Le rapport détaillé, les sources et les critères de priorité sont dans `docs
     - Créer une fiche produit interne stable, indépendante d'une annonce, puis relier les annonces de chaque plateforme à cette fiche.
     - Conserver les identifiants externes, URL, prix, statut et date de dernière vérification par plateforme.
     - Objectif : éviter les doublons et préparer une synchronisation fiable. Les correspondances restent manuelles tant qu'aucune intégration autorisée et vérifiée n'existe.
-32. **Journal des mouvements de stock**
+32. **Journal des mouvements de stock** (réalisé en v1.7.0)
     - Enregistrer les événements datés : achat, entrée en stock, mise en ligne, réservation, vente, retour, perte, correction.
     - Reconstituer la quantité à partir des mouvements et conserver l'historique des corrections.
     - Complète le champ quantité de la PR #3 : une quantité seule ne permet pas de comprendre les changements.
