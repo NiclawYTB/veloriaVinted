@@ -30,5 +30,5 @@ test('mois invalide refusé',()=>assert.throws(()=>S.monthlyProgress([base],goal
 
 test('export CSV : en-têtes et montants calculés',()=>{const csv=S.toCSV([base]);assert.match(csv,/Date/);assert.match(csv,/Encaissé \(€\)/);assert.match(csv,/"25"/);assert.match(csv,/"11\.5"/)});
 test('export CSV : champs textuels échappés et protégés contre les formules',()=>{const csv=S.toCSV([{...base,title:'=HYPERLINK("https://example.com")',notes:'ligne; suivante'}]);assert.match(csv,/"'=HYPERLINK\(""https://example.com"")"/);assert.match(csv,/"ligne; suivante"/)});
-test('export CSV : les données financières inconnues restent vides',()=>{const csv=S.toCSV([{...base,purchaseCost:'',platformFees:''}]);const row=csv.split('\\r\\n')[1];assert.ok(row);assert.match(row,/"25";"";"";"2";"";"";"";""/);});
-test('export CSV : liste vide conserve uniquement les en-têtes',()=>assert.equal(S.toCSV([]).split('\\r\\n').length,1));
+test('export CSV : les données financières inconnues restent vides',()=>{const csv=S.toCSV([{...base,purchaseCost:'',platformFees:''}]);const row=csv.split('\r\n')[1];assert.ok(row);assert.match(row,/"25";"";"";"2";"";"";"";""/);});
+test('export CSV : liste vide conserve uniquement les en-têtes',()=>assert.equal(S.toCSV([]).split('\r\n').length,1));
