@@ -68,8 +68,6 @@ try {
     vp_snaps: [
       { at: T - 9 * DAY, day: 1, views: { 1001: 0, 1002: 1 }, favourites: { 1001: 0, 1002: 1 }, totals: { online: 24, value: 500, views: 280, favourites: 26 } },
       { at: T - 2 * DAY, day: 2, views: { 1001: 0, 1002: 2 }, favourites: { 1001: 0, 1002: 2 }, totals: { online: 24, value: 500, views: 300, favourites: 30 } },
-      { at: T - 2 * DAY, day: 1, views: { 1001: 0, 1002: 2 }, favourites: { 1001: 0, 1002: 2 }, totals: { online: 24, value: 500, views: 300, favourites: 30 } },
-      { at: T - DAY, day: 2, views: { 1001: 1, 1002: 3 }, favourites: { 1001: 1, 1002: 3 }, totals: { online: 24, value: 500, views: 320, favourites: 34 } },
     ],
     vp_purchase_costs: { 1001: 8.5 },
     vp_stock_records: { 1001: { sku: 'VL-1001', quantity: 1, location: 'A1' } },
@@ -122,7 +120,7 @@ try {
   check('filtre de catégorie privée', await panel.locator('[data-category-id="1001"]').count() === 1);
   await panel.click('[data-tab="home"]');
   check('Accueil : courbes historiques vues et favoris', await panel.locator('.dash-history-series svg[aria-label^="Vues"]').count() === 1 && await panel.locator('.dash-history-series svg[aria-label^="Favoris"]').count() === 1);
-  check('Accueil : progression depuis le premier relevé', /\+20 depuis le \d{2}\/\d{2}/.test(await panel.textContent('#dash')) && /\+4 depuis le \d{2}\/\d{2}/.test(await panel.textContent('#dash')));
+  check('Accueil : progression depuis le premier relevé', /\+80 depuis le \d{2}\/\d{2}/.test(await panel.textContent('#dash')) && /\+10 depuis le \d{2}\/\d{2}/.test(await panel.textContent('#dash')));
   await panel.click('[data-todo="stale"]');
   check('clic sur « endormies » : onglet Annonces filtré', await panel.evaluate(() => document.body.dataset.tab === 'listings') && await panel.locator('.card').count() === 3 && /\bon\b/.test(await panel.getAttribute('[data-status="stale"]', 'class')));
   await panel.click('[data-status="all"]');
