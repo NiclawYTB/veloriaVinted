@@ -9,7 +9,7 @@ const stored = {
   vp_sales_goals: { salesCount: 4, revenue: 100, profit: null },
   vp_pricing_settings: { cost: '8,5', marginPercent: '30' },
   vp_pricing_history: [{ at: '2026-12-01T10:00:00Z', itemId: '1001', title: 'Article 1', cost: 8.5, recommendedPrice: 15, minimumPrice: 9, potentialProfit: 4, marginPercent: 30, discountPercent: 0 }],
-  vp_ui: { theme: 'dark', view: 'list', staleDays: 14, manage: true },
+  vp_ui: { theme: 'dark', view: 'list', staleDays: 14, manage: true, dashboardWidgets: { month: false, todo: true } },
   vp_seen: { 1001: 1700000000000 },
   vp_snaps: [{ at: 1700000000000, day: 1, views: { 1001: 3 }, favourites: { 1001: 1 }, totals: { online: 1 } }],
   vp_cache: { items: [{ id: 1001, title: 'secret de la penderie' }] },
@@ -93,4 +93,11 @@ test('historique de prix limité à 50 et vues limitées à 60 jours', () => {
   assert.equal(parsed.data.vp_pricing_history.length, 50);
   assert.equal(parsed.data.vp_snaps.length, 60);
   assert.equal(parsed.data.vp_snaps[0].at, 30);
+});
+
+test('préférences du tableau de bord sauvegardées et valeurs invalides écartées', () => {
+  const parsed = B.parseFullBackup(B.createFullBackup({ vp_ui: { dashboardWidgets: { month: false, todo: true } } }));
+  assert.deepEqual(parsed.data.vp_ui.dashboardWidgets, { month: false, todo: true });
+  const invalid = B.parseFullBackup(JSON.stringify({ app: 'veloria-vinted', kind: 'full', schemaVersion: 1, data: { vp_ui: { dashboardWidgets: { month: 'non', unknown: true } } } }));
+  assert.equal(invalid.data.vp_ui.dashboardWidgets, undefined);
 });
