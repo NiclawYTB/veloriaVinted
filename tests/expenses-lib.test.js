@@ -84,5 +84,5 @@ test('export CSV filtré : mois, catégorie et recherche respectés', () => {
 test('export CSV filtré : aucun résultat ne génère que les en-têtes', () => {
   const rows = E.filter(month, { from: '2026-12-01', to: '2026-12-31', category: 'equipment' });
   assert.equal(rows.length, 0);
-  assert.equal(E.toCsv(rows).split('\\r\\n').length, 1);
+  assert.equal(E.toCsv(rows).split('\r\n').length, 1);
 });
