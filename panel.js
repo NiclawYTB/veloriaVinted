@@ -5,13 +5,16 @@
 (() => {
   const P = self.VPLib;
   const VR = self.VRLib;
+  const Tags = self.VPListingTags;
   const CACHE_KEY = 'vp_cache';
   const UI_KEY = 'vp_ui';
   const SEEN_KEY = 'vp_seen';         // { id: première lecture (ms) }
   const SNAPS_KEY = 'vp_snaps';       // une photo des vues/favoris par jour
+  const TAGS_KEY = 'vp_listing_tags'; // étiquettes privées, jamais transmises à Vinted
   const QUEUE_KEY = 'vr_queue';
   const HISTORY_KEY = 'vr_history';
   const SETTINGS_KEY = 'vr_settings'; // mêmes réglages que le formulaire du profil
+  const REMINDER_KEY = 'vp_reminder_settings';
   const MAX_SELECTION = 50;
   const $ = (s) => document.querySelector(s);
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -23,7 +26,8 @@
 
   let data = null; // { uid, login, origin, items, at }
   let ui = { q: '', status: 'all', sort: 'vinted', view: 'grid', theme: null, manage: false, staleDays: 14 };
-  let seen = {}, snaps = [], relistAt = {}, queue = null;
+  let seen = {}, snaps = [], relistAt = {}, queue = null, listingTags = {};
+  let tagFilter = 'all';
   let selecting = false;
   const selected = new Set();
   let loading = false;
@@ -139,7 +143,8 @@
       return `<button class="chip${ui.status === k ? ' on' : ''}${k === 'stale' ? ' stale' : ''}" data-status="${k}">${l} · ${n}</button>`;
     }).join('');
 
-    const list = P.filterSort(items, ui);
+    const list = Tags.filter(P.filterSort(items, ui), listingTags, tagFilter);
+    $('#tag-filter').value = tagFilter;
     $('#count').textContent = data ? `${list.length} annonce${list.length > 1 ? 's' : ''} affichée${list.length > 1 ? 's' : ''}` : '';
     const grid = $('#grid');
     grid.className = 'grid' + (ui.view === 'list' ? ' list' : '');
@@ -176,6 +181,8 @@
     const edit = `${data.origin}/items/${it.id}/edit`;
     const can = it.canEdit && it.status === 'online';
     const ageTxt = it.age == null ? '' : `${it.ageFrom === 'relist' ? 'republiée' : 'vue'} il y a ${it.age} j`;
+    const tagId = listingTags[String(it.id)] || '';
+    const tagOptions = '<option value="">Aucune</option>' + Tags.DEFINITIONS.map((tag) => `<option value="${tag.id}"${tag.id === tagId ? ' selected' : ''}>${esc(tag.label)}</option>`).join('');
     return `<article class="card${selected.has(it.id) ? ' picked' : ''}${it.stale ? ' is-stale' : ''}" data-item-id="${esc(it.id)}">
       <div class="photo">${it.thumb ? `<img src="${esc(it.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}
         <span class="badge ${it.status}">${LABEL[it.status] || ''}</span>
@@ -186,6 +193,7 @@
         <div class="price">${esc(P.money(it.price))}</div>
         <div class="title" title="${esc(it.title)}">${esc(it.title)}</div>
         <div class="meta">${esc(meta) || '&nbsp;'}</div>
+        <label class="private-tag-control"><span>Étiquette privée</span><select data-private-tag="${esc(it.id)}" aria-label="Étiquette privée pour ${esc(it.title)}">${tagOptions}</select></label>
         <div class="eng"><span>👁 ${it.views}${it.gain ? ` <b class="${it.gain > 0 ? 'up' : 'down'}">${esc(signed(it.gain))}</b>` : ''}</span><span>♥ ${it.favourites}${it.favGain ? ` <b class="${it.favGain > 0 ? 'up' : 'down'}">${esc(signed(it.favGain))}</b>` : ''}</span>${ageTxt && !it.stale && it.age >= 3 ? `<span class="age">${esc(ageTxt)}</span>` : ''}</div>
         <div class="acts">
           <a href="${esc(it.url)}" target="_blank" rel="noopener">Voir</a>
@@ -276,10 +284,21 @@
   $('#q').oninput = (e) => { ui.q = e.target.value; render(); };
   $('#sort').onchange = (e) => { ui.sort = e.target.value; saveUi(); render(); };
   $('#chips').onclick = (e) => { const b = e.target.closest('[data-status]'); if (b) { ui.status = b.dataset.status; saveUi(); render(); } };
+  $('#tag-filter').onchange = (e) => { tagFilter = e.target.value; render(); };
   $('#theme').onclick = () => { ui.theme = ui.theme === 'dark' ? 'light' : 'dark'; saveUi(); render(); };
   $('#manage').onclick = () => { ui.manage = !ui.manage; saveUi(); render(); };
   $('#select').onclick = () => toggleSelecting(!selecting);
   $('#stale-days').onchange = (e) => { ui.staleDays = Number(e.target.value) || 14; saveUi(); render(); };
+  async function saveReminderSettings() {
+    const settings = self.VPReminders.normalizeSettings({ enabled: $('#daily-reminder').checked, time: $('#reminder-time').value });
+    $('#reminder-time').disabled = !settings.enabled;
+    await chrome.storage.local.set({ [REMINDER_KEY]: settings });
+    const result = await send({ type: 'configureReminders', settings });
+    if (!result || !result.ok) showMsg('Impossible d’enregistrer le rappel quotidien.');
+    else showMsg(settings.enabled ? 'Rappel quotidien activé à ' + settings.time + '.' : 'Rappel quotidien désactivé.', 'info');
+  }
+  $('#daily-reminder').onchange = saveReminderSettings;
+  $('#reminder-time').onchange = saveReminderSettings;
   $('#sel-none').onclick = () => { selected.clear(); render(); };
   $('#sel-stale').onclick = () => {
     for (const it of enriched()) if (it.stale && it.canEdit && selected.size < MAX_SELECTION) selected.add(it.id);
@@ -297,7 +316,15 @@
     render();
     $('#q').scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
-  $('#grid').addEventListener('change', (e) => {
+  $('#grid').addEventListener('change', async (e) => {
+    const tagSelect = e.target.closest('[data-private-tag]');
+    if (tagSelect) {
+      listingTags = Tags.setTag(listingTags, tagSelect.dataset.privateTag, tagSelect.value);
+      await chrome.storage.local.set({ [TAGS_KEY]: listingTags });
+      showMsg('Étiquette privée enregistrée.', 'info');
+      render();
+      return;
+    }
     const box = e.target.closest('[data-pick]');
     if (!box) return;
     const id = box.dataset.pick;
@@ -347,22 +374,28 @@
   chrome.storage.onChanged.addListener((ch, area) => {
     if (area !== 'local') return;
     if (ch[QUEUE_KEY]) { queue = ch[QUEUE_KEY].newValue || null; renderQueue(); }
+    if (ch[TAGS_KEY]) { listingTags = Tags.normalize(ch[TAGS_KEY].newValue); render(); }
     if (ch[HISTORY_KEY]) { relistAt = P.lastRelist(ch[HISTORY_KEY].newValue || []); render(); }
   });
   setInterval(renderQueue, 30000);
 
   // Au démarrage : affiche la dernière lecture tout de suite, relit si elle date de plus de 30 min.
   (async () => {
-    const st = await chrome.storage.local.get([CACHE_KEY, UI_KEY, SEEN_KEY, SNAPS_KEY, QUEUE_KEY, HISTORY_KEY]);
+    const st = await chrome.storage.local.get([CACHE_KEY, UI_KEY, SEEN_KEY, SNAPS_KEY, QUEUE_KEY, HISTORY_KEY, REMINDER_KEY, TAGS_KEY]);
     data = st[CACHE_KEY] || null;
     ui = { ...ui, ...(st[UI_KEY] || {}) };
     if (!ui.theme) ui.theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
     seen = st[SEEN_KEY] || {};
     snaps = st[SNAPS_KEY] || [];
+    listingTags = Tags.normalize(st[TAGS_KEY]);
     queue = st[QUEUE_KEY] || null;
     relistAt = P.lastRelist(st[HISTORY_KEY] || []);
     $('#sort').value = ui.sort;
     $('#stale-days').value = String(ui.staleDays);
+    const reminder = self.VPReminders.normalizeSettings(st[REMINDER_KEY]);
+    $('#daily-reminder').checked = reminder.enabled;
+    $('#reminder-time').value = reminder.time;
+    $('#reminder-time').disabled = !reminder.enabled;
     document.querySelectorAll('.view button').forEach((x) => x.classList.toggle('on', x.dataset.view === ui.view));
     render();
     requestAnimationFrame(() => document.body.classList.add('ready'));

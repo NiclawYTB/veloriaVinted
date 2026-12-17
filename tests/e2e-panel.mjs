@@ -65,7 +65,10 @@ try {
   const DAY = 864e5, T = Date.now();
   await sw.evaluate(({ T, DAY }) => chrome.storage.local.set({
     vp_seen: { 1001: T - 30 * DAY, 1002: T - 30 * DAY, 1003: T - 30 * DAY, 1004: T - 30 * DAY },
-    vp_snaps: [{ at: T - 2 * DAY, day: 1, views: { 1001: 0, 1002: 2 }, favourites: { 1001: 0, 1002: 2 }, totals: { online: 24, value: 500, views: 300, favourites: 30 } }],
+    vp_snaps: [
+      { at: T - 9 * DAY, day: 1, views: { 1001: 0, 1002: 1 }, favourites: { 1001: 0, 1002: 1 }, totals: { online: 24, value: 500, views: 280, favourites: 26 } },
+      { at: T - 2 * DAY, day: 2, views: { 1001: 0, 1002: 2 }, favourites: { 1001: 0, 1002: 2 }, totals: { online: 24, value: 500, views: 300, favourites: 30 } },
+    ],
     vp_purchase_costs: { 1001: 8.5 },
     vp_stock_records: { 1001: { sku: 'VL-1001', quantity: 1, location: 'A1' } },
     vp_sales: [{ id: 'sale-1', itemId: '1001', sku: 'VL-1001', title: 'Article 1', soldAt: '2026-11-01', receivedAmount: 12, purchaseCost: 8.5, platformFees: 0, shippingCost: 0 }],
@@ -93,6 +96,31 @@ try {
   check('À faire : endormies, brouillons et réservées comptés', /3\s*annonces endormies/.test(todoText) && /1\s*brouillon à publier/.test(todoText) && /1\s*annonce réservée/.test(todoText), todoText);
   check('À faire : annonces sans prix d’achat', /\d+\s*annonces en ligne sans prix d’achat/.test(todoText));
   check('Accueil : chiffres du mois', /Ce mois-ci/.test(await panel.textContent('#dash')) && /Résultat net/.test(await panel.textContent('#dash')));
+  await panel.locator('.dash-customize summary').click();
+  await panel.locator('[data-dashboard-widget="month"]').uncheck();
+  await panel.waitForFunction(() => !document.querySelector('#dash .dash-month'));
+  const dashPrefs = await sw.evaluate(() => chrome.storage.local.get('vp_ui').then((x) => x.vp_ui.dashboardWidgets));
+  check('personnalisation : bloc Ce mois-ci masqué et préférence mémorisée', dashPrefs && dashPrefs.month === false);
+  await panel.locator('.dash-customize summary').click();
+  await panel.locator('[data-dashboard-widget="month"]').check();
+  await panel.waitForSelector('#dash .dash-month');
+  await panel.locator('.dash-customize summary').click();
+  await panel.locator('[data-dashboard-reset]').click();
+  await panel.waitForFunction(async () => !(await chrome.storage.local.get('vp_ui')).vp_ui.dashboardWidgets);
+  check('personnalisation : réinitialisation des blocs', await sw.evaluate(() => chrome.storage.local.get('vp_ui').then((x) => !x.vp_ui.dashboardWidgets)));
+  await panel.click('[data-tab="analytics"]');
+  await panel.waitForSelector('#analytics-app .analytics-kpis');
+  check('onglet Analyse : classements et alertes', /Classement des annonces/.test(await panel.textContent('#analytics-app')) && /Signaux à examiner/.test(await panel.textContent('#analytics-app')));
+  check('analyse : évolution issue des snapshots réels', await panel.locator('.analytics-period-note').count() === 1 && /Vues gagnées/.test(await panel.textContent('#analytics-app')));
+  await panel.selectOption('[data-category-id="1001"]', 'Jeux vidéo');
+  await panel.waitForFunction(async () => (await chrome.storage.local.get('vp_listing_categories')).vp_listing_categories?.['1001'] === 'Jeux vidéo');
+  check('catégorie privée conservée localement', await sw.evaluate(() => chrome.storage.local.get('vp_listing_categories').then((x) => x.vp_listing_categories['1001'])) === 'Jeux vidéo');
+  await panel.selectOption('#analytics-category', 'Jeux vidéo');
+  await panel.waitForFunction(() => document.querySelectorAll('[data-category-id]').length === 1);
+  check('filtre de catégorie privée', await panel.locator('[data-category-id="1001"]').count() === 1);
+  await panel.click('[data-tab="home"]');
+  check('Accueil : courbes historiques vues et favoris', await panel.locator('.dash-history-series svg[aria-label^="Vues"]').count() === 1 && await panel.locator('.dash-history-series svg[aria-label^="Favoris"]').count() === 1);
+  check('Accueil : progression depuis le premier relevé', /\+80 depuis le \d{2}\/\d{2}/.test(await panel.textContent('#dash')) && /\+10 depuis le \d{2}\/\d{2}/.test(await panel.textContent('#dash')));
   await panel.click('[data-todo="stale"]');
   check('clic sur « endormies » : onglet Annonces filtré', await panel.evaluate(() => document.body.dataset.tab === 'listings') && await panel.locator('.card').count() === 3 && /\bon\b/.test(await panel.getAttribute('[data-status="stale"]', 'class')));
   await panel.click('[data-status="all"]');
@@ -124,6 +152,17 @@ try {
   check('champs de gestion cachés par défaut', !(await panel.locator('.inventory-cost-input').first().isVisible()));
   await panel.click('#manage');
   check('mode Gestion : prix d’achat et stock visibles', await panel.locator('.inventory-cost-input').first().isVisible() && await panel.locator('.stock-fields').first().isVisible());
+  await panel.waitForFunction(() => document.querySelector('#stock-movements')?.classList.contains('is-manage'));
+  check('journal des mouvements visible en mode Gestion', await panel.locator('#stock-movements').isVisible());
+  check('migration prudente : quantité existante conservée sans historique inventé', await panel.locator('#stock-moves-history').textContent().then((t) => /Aucun mouvement/.test(t)) && await panel.locator('#stock-moves-balance').textContent() === '1');
+  await panel.click('#stock-moves-add');
+  await panel.selectOption('#stock-moves-form [name="itemId"]', '1001');
+  await panel.selectOption('#stock-moves-form [name="type"]', 'purchase');
+  await panel.fill('#stock-moves-form [name="quantity"]', '2');
+  await panel.fill('#stock-moves-form [name="reason"]', 'Test entrée');
+  await panel.click('#stock-moves-form button[type="submit"]');
+  check('mouvement manuel : entrée ajoutée et solde actualisé', /Achat \/ entrée/.test(await panel.textContent('#stock-moves-history')) && await panel.locator('#stock-moves-balance').textContent() === '3');
+
 
   // ---- Liste de contrôle de préparation (mode Gestion)
   const cl = panel.locator('.card[data-item-id="1001"] .checklist');
@@ -138,6 +177,21 @@ try {
   check('liste de contrôle : points automatiques non modifiables', await cl.locator('li input[disabled]').count() === 6);
   await panel.click('#manage');
   check('liste de contrôle : cachée hors mode Gestion', !(await cl.isVisible()));
+
+  // ---- Étiquettes privées : locales, filtrables et persistantes
+  await panel.click('#manage');
+  await panel.locator('.card[data-item-id="1001"] [data-private-tag]').selectOption('to-photo');
+  await panel.waitForFunction(() => document.querySelector('.card[data-item-id="1001"] [data-private-tag]')?.value === 'to-photo');
+  const savedTags = await sw.evaluate(() => chrome.storage.local.get('vp_listing_tags').then((x) => x.vp_listing_tags));
+  check('étiquette privée enregistrée localement', savedTags && savedTags['1001'] === 'to-photo');
+  await panel.reload();
+  await panel.waitForSelector('.card[data-item-id="1001"]', { state: 'attached' });
+  await panel.click('[data-tab="listings"]');
+  check('étiquette conservée après réouverture du panel', await panel.locator('.card[data-item-id="1001"] [data-private-tag]').inputValue() === 'to-photo');
+  await panel.selectOption('#tag-filter', 'to-photo');
+  check('filtre par étiquette privée', await panel.locator('.card').count() === 1 && await panel.locator('.card').first().getAttribute('data-item-id') === '1001');
+  await panel.selectOption('#tag-filter', 'all');
+  await panel.click('#manage');
 
   await panel.click('#sales-toggle');
   await panel.waitForSelector('#sales-app:not([hidden])');
@@ -241,6 +295,17 @@ try {
   await panel.click('[data-tab="listings"]');
   await panel.click('#tools-menu summary');
   check('menu Outils : exports et sauvegarde', await panel.locator('#export-csv').isVisible() && await panel.locator('#import-backup').isVisible());
+  check('réglage du rappel visible et désactivé par défaut', await panel.locator('#daily-reminder').isVisible() && !(await panel.isChecked('#daily-reminder')) && await panel.isDisabled('#reminder-time'));
+  await panel.check('#daily-reminder');
+  await panel.fill('#reminder-time', '09:30');
+  await panel.locator('#reminder-time').dispatchEvent('change');
+  await panel.waitForTimeout(100);
+  const reminderSettings = await sw.evaluate(() => chrome.storage.local.get('vp_reminder_settings').then((x) => x.vp_reminder_settings));
+  const reminderAlarm = await sw.evaluate(() => chrome.alarms.get('vr-daily-reminder'));
+  check('rappel : activation, heure et alarme enregistrées', reminderSettings && reminderSettings.enabled && reminderSettings.time === '09:30' && !!reminderAlarm);
+  await panel.uncheck('#daily-reminder');
+  await panel.waitForTimeout(100);
+  check('rappel : désactivation', !(await sw.evaluate(() => chrome.alarms.get('vr-daily-reminder'))));
   check('menu Outils : sauvegarde complète', await panel.locator('#export-full-backup').isVisible() && await panel.locator('#import-full-backup').isVisible() && !(await panel.locator('#undo-import').isVisible()));
   await panel.click('#q');
   check('le menu se ferme au clic ailleurs', !(await panel.locator('#export-csv').isVisible()));
@@ -250,7 +315,7 @@ try {
   const [backupDl] = await Promise.all([panel.waitForEvent('download'), panel.click('#export-full-backup')]);
   const backupText = await (await import('node:fs/promises')).readFile(await backupDl.path(), 'utf8');
   const backupJson = JSON.parse(backupText);
-  check('sauvegarde complète : ventes, stock et coûts présents, sans le cache Vinted', backupJson.kind === 'full' && backupJson.data.vp_sales.length >= 2 && backupJson.data.vp_stock_records['1001'] && backupJson.data.vp_purchase_costs['1001'] === 9 && !('vp_cache' in backupJson.data) && !/vr_/.test(backupText));
+  check('sauvegarde complète : ventes, stock et coûts présents, sans le cache Vinted', backupJson.kind === 'full' && backupJson.data.vp_sales.length >= 2 && backupJson.data.vp_stock_records['1001'] && backupJson.data.vp_purchase_costs['1001'] === 9 && !('vp_cache' in backupJson.data) && backupJson.data.vp_listing_categories['1001'] === 'Jeux vidéo' && !/vr_/.test(backupText));
   await sw.evaluate(() => chrome.storage.local.set({ vp_sales: [], vp_purchase_costs: {} }));
   await panel.reload(); await panel.waitForSelector('.card', { state: 'attached' }); await panel.click('[data-tab="listings"]');
   await panel.setInputFiles('#full-backup-file', { name: 'sauvegarde.json', mimeType: 'application/json', buffer: Buffer.from(backupText) });
@@ -273,6 +338,43 @@ try {
   check('mode sombre', await panel.evaluate(() => document.body.classList.contains('dark')));
   await panel.reload(); await panel.waitForSelector('.card', { state: 'attached' }); await panel.click('[data-tab="listings"]');
   check('mode sombre mémorisé', await panel.evaluate(() => document.body.classList.contains('dark')));
+  // ---- Rapprochement financier : attente puis versement réellement reçu
+  await panel.click('[data-tab="sales"]');
+  await panel.waitForSelector('#sale-form');
+  await panel.locator('#sale-form [name="title"]').fill('Vente à rapprocher');
+  const financialDate = new Date().toISOString().slice(0, 10);
+  await panel.locator('#sale-form [name="soldAt"]').fill(financialDate);
+  await panel.locator('#sale-form [name="saleAmount"]').fill('20');
+  await panel.selectOption('#sale-form [name="financialStatus"]', 'pending');
+  await panel.locator('#sale-form button[type="submit"]').click();
+  await panel.waitForFunction(() => /Vente à rapprocher/.test(document.querySelector('#sales-list').textContent));
+  check('versements : vente en attente sans montant reçu inventé', /Paiement en attente/.test(await panel.textContent('#sales-list')));
+  const paymentRow = panel.locator('.sale-row[data-sale-id]').first();
+  await paymentRow.locator('.payment-edit summary').click();
+  await paymentRow.locator('[data-financial-field="financialStatus"]').selectOption('received');
+  await paymentRow.locator('[data-financial-field="receivedAmount"]').fill('18');
+  await paymentRow.locator('[data-financial-field="paidAt"]').fill(financialDate);
+  await paymentRow.locator('[data-financial-field="actualFees"]').fill('2');
+  await paymentRow.locator('[data-financial-field="paymentReference"]').fill('TEST-REF');
+  await paymentRow.locator('[data-financial-field="privateNotes"]').fill('Contrôle e2e');
+  await paymentRow.locator('[data-financial-save]').click();
+  await panel.waitForFunction(() => /Versement reçu/.test(document.querySelector('#sales-list').textContent));
+  const storedFinancial = await sw.evaluate(() => chrome.storage.local.get('vp_sales').then((x) => x.vp_sales.find((s) => s.title === 'Vente à rapprocher')));
+  check('versements : réception, frais et référence enregistrés', /18,00/.test(await panel.textContent('#sales-list')) && storedFinancial && storedFinancial.paymentReference === 'TEST-REF' && storedFinancial.privateNotes === 'Contrôle e2e');
+  check('versements : écart entre 20 € attendus et 18 € reçus détecté', /écart\(s\)/.test(await panel.textContent('#payment-reconciliation')));
+  // ---- Après-vente : remboursement effectué sur le versement reçu
+  const lifeRow = panel.locator('.sale-row[data-sale-id]').filter({ hasText: 'Vente à rapprocher' });
+  await lifeRow.locator('.sale-lifecycle summary').click();
+  await lifeRow.locator('.sale-lifecycle-form [name="status"]').selectOption('remboursement_effectue');
+  await lifeRow.locator('.sale-lifecycle-form [name="refundedAmount"]').fill('18');
+  const lifeDialogs = [];
+  const onLifeDialog = (d) => { lifeDialogs.push(d.message()); d.accept(); };
+  panel.on('dialog', onLifeDialog);
+  await lifeRow.locator('.sale-lifecycle-form button[type="submit"]').click();
+  for (let i = 0; i < 50; i++) { const r = await sw.evaluate(() => chrome.storage.local.get('vp_sales').then((x) => x.vp_sales.find((s) => s.title === 'Vente à rapprocher')?.lifecycle?.refundedAmount)); if (r === 18) break; await panel.waitForTimeout(100); }
+  panel.off('dialog', onLifeDialog);
+  const refundedSale = await sw.evaluate(() => chrome.storage.local.get('vp_sales').then((x) => x.vp_sales.find((s) => s.title === 'Vente à rapprocher')));
+  check('après-vente : remboursement enregistré sur le versement reçu, historique conservé', refundedSale.financialStatus === 'received' && refundedSale.lifecycle.status === 'remboursement_effectue' && refundedSale.lifecycle.history.length >= 2, lifeDialogs.join(' | '));  await panel.click('[data-tab="listings"]');
   await panel.screenshot({ path: path.join(extDir, 'docs', '5-panel-sombre.png') });
   await panel.click('#theme');
 

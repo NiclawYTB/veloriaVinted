@@ -4,9 +4,11 @@
   const isNode = typeof module !== 'undefined' && module.exports;
   const Inv = isNode ? require('./inventory-lib.js') : root.VPInventory;
   const Stock = isNode ? require('./stock-lib.js') : root.VPStock;
+  const StockMoves = isNode ? require('./stock-movements-lib.js') : root.VPStockMoves;
   const Sales = isNode ? require('./sales-lib.js') : root.VPSales;
   const Expenses = isNode ? require('./expenses-lib.js') : root.VPExpenses;
   const Checklist = isNode ? require('./checklist-lib.js') : root.VPChecklist;
+  const ListingTags = isNode ? require('./listing-tags-lib.js') : root.VPListingTags;
 
   const APP = 'veloria-vinted';
   const KIND = 'full';
@@ -40,6 +42,12 @@
     return { value: out, skipped };
   }
 
+  function cleanStockMoves(value) {
+    if (!Array.isArray(value)) return { value: [], skipped: 0, invalid: value != null };
+    const out = StockMoves.normalizeCollection(value);
+    return { value: out, skipped: value.length - out.length };
+  }
+
   function cleanSales(value) {
     if (!Array.isArray(value)) return { value: [], skipped: 0, invalid: value != null };
     const out = Sales.normalizeCollection(value);
@@ -57,7 +65,7 @@
     catch (_) { return { value: { salesCount: null, revenue: null, profit: null }, skipped: 1 }; }
   }
 
-  const PRICING_FIELDS = ['cost', 'fixedFees', 'feePercent', 'marginPercent', 'discountPercent', 'minimumPrice', 'askingPrice', 'offerPrice'];
+  const PRICING_FIELDS = ['cost', 'fixedFees', 'feePercent', 'marginPercent', 'discountPercent', 'minimumPrice', 'askingPrice', 'offerPrice', 'counterPrice'];
   function cleanPricingSettings(value) {
     const out = {}; let skipped = 0;
     if (!isPlainObject(value)) return { value: out, skipped: 0, invalid: value != null };
@@ -81,6 +89,12 @@
         title: String(raw.title || 'Estimation manuelle').slice(0, 160),
         cost: num(raw.cost), recommendedPrice: num(raw.recommendedPrice), minimumPrice: num(raw.minimumPrice),
         potentialProfit: num(raw.potentialProfit), marginPercent: num(raw.marginPercent), discountPercent: num(raw.discountPercent),
+        askingPrice: num(raw.askingPrice), offerPrice: num(raw.offerPrice), counterPrice: num(raw.counterPrice),
+        scenarios: Array.isArray(raw.scenarios) ? raw.scenarios.slice(0, 8).filter((s) => isPlainObject(s)).map((s) => ({
+          label: String(s.label || '').slice(0, 40), price: num(s.price), profit: num(s.profit),
+          targetProfit: num(s.targetProfit), gapToTarget: num(s.gapToTarget),
+          margin: num(s.margin), roi: num(s.roi), belowFloor: s.belowFloor === true,
+        })) : [],
       });
     }
     return { value: out, skipped: value.length - out.length };
@@ -93,6 +107,7 @@
     theme: (v) => v === 'dark' || v === 'light',
     manage: (v) => typeof v === 'boolean',
     staleDays: (v) => Number.isInteger(v) && v >= 1 && v <= 365,
+    dashboardWidgets: (v) => isPlainObject(v) && Object.keys(v).every((k) => ['month', 'todo', 'history'].includes(k) && typeof v[k] === 'boolean'),
   };
   function cleanUi(value) {
     const out = {}; let skipped = 0;
@@ -101,6 +116,16 @@
       if (value[key] === undefined) continue;
       if (ok(value[key])) out[key] = value[key]; else skipped++;
     }
+    return { value: out, skipped };
+  }
+
+  function cleanReminderSettings(value) {
+    if (!isPlainObject(value)) return { value: { enabled: false, time: '18:00' }, skipped: 0, invalid: value != null };
+    const out = { enabled: value.enabled === true, time: '18:00' };
+    let skipped = 0;
+    if (typeof value.time === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value.time)) out.time = value.time;
+    else if (value.time !== undefined) skipped++;
+    if (value.enabled !== undefined && typeof value.enabled !== 'boolean') skipped++;
     return { value: out, skipped };
   }
 
@@ -126,19 +151,34 @@
     return { value: out, skipped: value.length - out.length };
   }
 
+  function cleanListingCategories(value) {
+    const allowed = new Set(['Vêtements', 'Chaussures', 'Accessoires', 'Jeux vidéo', 'Électronique', 'Maison', 'Autre']);
+    const out = {}; let skipped = 0;
+    if (!isPlainObject(value)) return { value: out, skipped: 0, invalid: value != null };
+    for (const [id, category] of Object.entries(value)) {
+      if (!validId(id) || typeof category !== 'string' || !allowed.has(category)) { skipped++; continue; }
+      out[id] = category;
+    }
+    return { value: out, skipped };
+  }
+
   // Ordre d'affichage de l'aperçu. Chaque section : clé de stockage, libellé, nettoyage.
   const SECTIONS = [
     { key: 'vp_purchase_costs', label: 'Prix d’achat', clean: cleanCosts },
     { key: 'vp_stock_records', label: 'Stock (SKU, quantités, emplacements)', clean: cleanStock },
+    { key: 'vp_stock_moves', label: 'Journal des mouvements de stock', clean: cleanStockMoves },
     { key: 'vp_sales', label: 'Ventes enregistrées', clean: cleanSales },
     { key: 'vp_sales_goals', label: 'Objectifs mensuels', clean: cleanGoals },
     { key: 'vp_expenses', label: 'Dépenses', clean: cleanExpenses },
     { key: 'vp_checklist', label: 'Listes de contrôle des annonces', clean: (v) => Checklist.normalizeManual(v) },
+    { key: 'vp_listing_tags', label: 'Étiquettes privées des annonces', clean: (v) => ListingTags.clean(v) },
     { key: 'vp_pricing_settings', label: 'Réglages de l’assistant de prix', clean: cleanPricingSettings },
     { key: 'vp_pricing_history', label: 'Historique des estimations de prix', clean: cleanPricingHistory },
     { key: 'vp_ui', label: 'Préférences d’affichage', clean: cleanUi },
+    { key: 'vp_reminder_settings', label: 'Rappels quotidiens', clean: cleanReminderSettings },
     { key: 'vp_seen', label: 'Dates de première observation des annonces', clean: cleanSeen },
     { key: 'vp_snaps', label: 'Historique des vues et favoris', clean: cleanSnaps },
+    { key: 'vp_listing_categories', label: 'Catégories privées des annonces', clean: cleanListingCategories },
   ];
   const KEYS = SECTIONS.map((s) => s.key);
 

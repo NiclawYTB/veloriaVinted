@@ -5,11 +5,14 @@ const B = require('../backup-lib.js');
 const stored = {
   vp_purchase_costs: { 1001: 8.5, 1002: '3,20' },
   vp_stock_records: { 1001: { sku: 'VL-1001', quantity: 2, location: 'A1' } },
-  vp_sales: [{ id: 'sale-1', itemId: '1001', soldAt: '2026-11-01', receivedAmount: 12, purchaseCost: 8.5, platformFees: 0, shippingCost: 0 }],
+  vp_stock_moves: [{ id: 'move-1', itemId: '1001', type: 'purchase', direction: 'in', quantity: 2, at: '2026-11-01T10:00:00.000Z', reason: 'Achat', quantityBefore: 0, quantityAfter: 2 }],
+  vp_sales: [{ id: 'sale-1', itemId: '1001', soldAt: '2026-11-01', receivedAmount: 12, purchaseCost: 8.5, platformFees: 0, shippingCost: 0, financialStatus: 'received', saleAmount: 13, paidAt: '2026-11-02', actualFees: 0.5, paymentMethod: 'Virement', paymentReference: 'REF-001', privateNotes: 'Note privée' }],
   vp_sales_goals: { salesCount: 4, revenue: 100, profit: null },
   vp_pricing_settings: { cost: '8,5', marginPercent: '30' },
   vp_pricing_history: [{ at: '2026-12-01T10:00:00Z', itemId: '1001', title: 'Article 1', cost: 8.5, recommendedPrice: 15, minimumPrice: 9, potentialProfit: 4, marginPercent: 30, discountPercent: 0 }],
-  vp_ui: { theme: 'dark', view: 'list', staleDays: 14, manage: true },
+  vp_ui: { theme: 'dark', view: 'list', staleDays: 14, manage: true, dashboardWidgets: { month: false, todo: true } },
+  vp_reminder_settings: { enabled: true, time: '09:30' },
+  vp_listing_tags: { 1001: 'to-photo', 1002: 'priority' },
   vp_seen: { 1001: 1700000000000 },
   vp_snaps: [{ at: 1700000000000, day: 1, views: { 1001: 3 }, favourites: { 1001: 1 }, totals: { online: 1 } }],
   vp_cache: { items: [{ id: 1001, title: 'secret de la penderie' }] },
@@ -21,11 +24,20 @@ test('aller-retour : export puis import redonne les mêmes données', () => {
   const parsed = B.parseFullBackup(text);
   assert.deepEqual(parsed.data.vp_purchase_costs, { 1001: 8.5, 1002: 3.2 });
   assert.deepEqual(parsed.data.vp_stock_records, stored.vp_stock_records);
+  assert.deepEqual(parsed.data.vp_stock_moves, stored.vp_stock_moves);
   assert.equal(parsed.data.vp_sales.length, 1);
   assert.equal(parsed.data.vp_sales[0].receivedAmount, 12);
+  assert.equal(parsed.data.vp_sales[0].financialStatus, 'received');
+  assert.equal(parsed.data.vp_sales[0].saleAmount, 13);
+  assert.equal(parsed.data.vp_sales[0].paidAt, '2026-11-02');
+  assert.equal(parsed.data.vp_sales[0].actualFees, 0.5);
+  assert.equal(parsed.data.vp_sales[0].paymentReference, 'REF-001');
+  assert.equal(parsed.data.vp_sales[0].privateNotes, 'Note privée');
   assert.deepEqual(parsed.data.vp_sales_goals, stored.vp_sales_goals);
   assert.deepEqual(parsed.data.vp_ui, stored.vp_ui);
-  assert.equal(parsed.sections.length, 9);
+  assert.deepEqual(parsed.data.vp_reminder_settings, stored.vp_reminder_settings);
+  assert.deepEqual(parsed.data.vp_listing_tags, stored.vp_listing_tags);
+  assert.equal(parsed.sections.length, 12);
   assert.equal(parsed.exportedAt, '2026-12-17T00:00:00Z');
 });
 
@@ -93,4 +105,32 @@ test('historique de prix limité à 50 et vues limitées à 60 jours', () => {
   assert.equal(parsed.data.vp_pricing_history.length, 50);
   assert.equal(parsed.data.vp_snaps.length, 60);
   assert.equal(parsed.data.vp_snaps[0].at, 30);
+});
+
+test('préférences du tableau de bord sauvegardées et valeurs invalides écartées', () => {
+  const parsed = B.parseFullBackup(B.createFullBackup({ vp_ui: { dashboardWidgets: { month: false, todo: true } } }));
+  assert.deepEqual(parsed.data.vp_ui.dashboardWidgets, { month: false, todo: true });
+  const invalid = B.parseFullBackup(JSON.stringify({ app: 'veloria-vinted', kind: 'full', schemaVersion: 1, data: { vp_ui: { dashboardWidgets: { month: 'non', unknown: true } } } }));
+  assert.equal(invalid.data.vp_ui.dashboardWidgets, undefined);
+});
+
+test('réglages des rappels sauvegardés et heures invalides normalisées', () => {
+  const parsed = B.parseFullBackup(B.createFullBackup({ vp_reminder_settings: { enabled: true, time: '07:45' } }));
+  assert.deepEqual(parsed.data.vp_reminder_settings, { enabled: true, time: '07:45' });
+  const invalid = B.parseFullBackup(JSON.stringify({
+    app: 'veloria-vinted', kind: 'full', schemaVersion: 1,
+    data: { vp_reminder_settings: { enabled: 'yes', time: '29:99' }, vp_sales: [] },
+  }));
+  assert.deepEqual(invalid.data.vp_reminder_settings, { enabled: false, time: '18:00' });
+  assert.equal(invalid.sections.find((s) => s.key === 'vp_reminder_settings').skipped, 2);
+});
+
+
+test('sauvegarde : les étiquettes inconnues et identifiants dangereux sont écartés', () => {
+  const parsed = B.parseFullBackup(JSON.stringify({
+    app: 'veloria-vinted', kind: 'full', schemaVersion: 1,
+    data: { vp_listing_tags: { 1001: 'to-check', 1002: 'unknown', 'id invalide': 'bundle' }, vp_sales: [] },
+  }));
+  assert.deepEqual(parsed.data.vp_listing_tags, { 1001: 'to-check' });
+  assert.equal(parsed.sections.find((s) => s.key === 'vp_listing_tags').skipped, 2);
 });

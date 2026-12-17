@@ -4,7 +4,7 @@
   const P = self.VPLib;
   const root = document.getElementById('dash');
   if (!root) return;
-  const KEYS = ['vp_cache', 'vp_sales', 'vp_sales_goals', 'vp_expenses', 'vp_purchase_costs', 'vp_stock_records', 'vp_checklist', 'vp_seen', 'vp_ui', 'vr_history'];
+  const KEYS = ['vp_cache', 'vp_snaps', 'vp_sales', 'vp_sales_goals', 'vp_expenses', 'vp_purchase_costs', 'vp_stock_records', 'vp_checklist', 'vp_seen', 'vp_ui', 'vr_history'];
   const money = (n) => (n == null ? '—' : new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(n));
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const thisMonth = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
@@ -23,6 +23,31 @@
     const staleIds = items.filter((it) => { const s = P.staleInfo(it, { relistAt: relistAt[it.id], seenAt: seen[it.id], now, days }); return s && s.stale; }).map((it) => it.id);
     const todo = D.todo({ items, staleIds, costs: d.vp_purchase_costs || {}, stock: d.vp_stock_records || {}, manual: (self.VPChecklist.normalizeManual(d.vp_checklist).value), sales: d.vp_sales || [] });
 
+    const ui = d.vp_ui || {};
+    const widgets = ui.dashboardWidgets || { month: true, todo: true };
+    const showMonth = widgets.month !== false;
+    const showTodo = widgets.todo !== false;
+    const showHistory = widgets.history !== false;
+    const history = D.snapshotHistory(d.vp_snaps || [], 45);
+    const historyChart = (key, label) => {
+      if (history.length < 2) return '<p class="dash-note">Il faut au moins deux lectures à des jours différents pour afficher cette courbe.</p>';
+      const values = history.map((x) => x[key]);
+      const min = Math.min(...values), max = Math.max(...values);
+      const points = values.map((v, i) => {
+        const x = 8 + (i / (values.length - 1)) * 284;
+        const y = 52 - (max === min ? 0.5 : (v - min) / (max - min)) * 42;
+        return x.toFixed(1) + ',' + y.toFixed(1);
+      }).join(' ');
+      const delta = values[values.length - 1] - values[0];
+      const deltaLabel = (delta > 0 ? '+' : '') + delta.toLocaleString('fr-FR');
+      const dots = values.map((v, i) => {
+        const x = 8 + (i / (values.length - 1)) * 284;
+        const y = 52 - (max === min ? 0.5 : (v - min) / (max - min)) * 42;
+        return '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="2.2"/>';
+      }).join('');
+      return '<div class="dash-history-series"><div class="dash-history-heading"><b>' + esc(label) + '</b><span class="dash-history-value">' + esc(values[values.length - 1].toLocaleString('fr-FR')) + '</span></div><div class="dash-history-meta"><span>' + esc(deltaLabel) + ' depuis le ' + esc(history[0].day) + '</span><span>' + history.length + ' lectures</span></div><svg viewBox="0 0 300 60" role="img" aria-label="' + esc(label) + ' : ' + esc(deltaLabel) + ' depuis le ' + esc(history[0].day) + ', valeur actuelle ' + esc(values[values.length - 1].toLocaleString('fr-FR')) + '"><polyline class="dash-history-line" points="' + points + '"/>' + dots.replace(/<circle/g, '<circle class="dash-history-dot"') + '</svg></div>';
+    };
+
     const tile = (value, label, cls = '') => '<div class="dash-tile ' + cls + '"><b>' + esc(value) + '</b><span>' + esc(label) + '</span></div>';
     const goalBars = ['salesCount', 'revenue', 'profit'].filter((k) => m.goals[k] != null).map((k) => {
       const actual = k === 'salesCount' ? m.salesCount : k === 'revenue' ? m.revenue : (m.knownProfit || 0);
@@ -34,28 +59,50 @@
     }).join('');
 
     root.innerHTML =
+      '<div class="dash-customize"><details><summary>Personnaliser l’accueil</summary>' +
+        '<p class="dash-note">Choisis les blocs à afficher. Ton choix est enregistré sur cet appareil.</p>' +
+        '<label><input type="checkbox" data-dashboard-widget="month" ' + (showMonth ? 'checked' : '') + '> Ce mois-ci</label>' +
+        '<label><input type="checkbox" data-dashboard-widget="todo" ' + (showTodo ? 'checked' : '') + '> À faire</label>' +
+        '<label><input type="checkbox" data-dashboard-widget="history" ' + (showHistory ? 'checked' : '') + '> Évolution des annonces</label>' +
+        '<button class="link" type="button" data-dashboard-reset>Réinitialiser</button>' +
+      '</details></div>' +
       '<div class="dash-grid">' +
-        '<section class="dash-card dash-month"><h2>Ce mois-ci <small>' + esc(monthName(month)) + '</small></h2>' +
-          '<div class="dash-tiles">' +
-            tile(m.salesCount, 'Ventes') +
-            tile(money(m.revenue), 'Encaissé') +
+        (showMonth ? '<section class="dash-card dash-month"><h2>Ce mois-ci <small>' + esc(monthName(month)) + '</small></h2>' +
+          '<div class="dash-tiles">' + tile(m.salesCount, 'Ventes') + tile(money(m.revenue), 'Encaissé') +
             tile(money(m.knownProfit), 'Bénéfice des ventes') +
-            tile(money(m.net), 'Résultat net (après dépenses)', m.net != null && m.net < 0 ? 'neg' : '') +
-          '</div>' +
+            tile(money(m.net), 'Résultat net (après dépenses)', m.net != null && m.net < 0 ? 'neg' : '') + '</div>' +
           (m.incompleteProfitCount ? '<p class="dash-note">' + m.incompleteProfitCount + ' vente(s) sans tous les coûts ne comptent pas dans le bénéfice.</p>' : '') +
-          (goalBars ? '<div class="dash-goals">' + goalBars + '</div>'
-            : '<button class="link dash-link" data-go=\'{"tab":"sales"}\'>Fixer des objectifs pour le mois →</button>') +
-          '<div class="dash-actions"><button class="btn" data-go=\'{"tab":"sales"}\'>+ Noter une vente</button><button class="btn" data-go=\'{"tab":"expenses"}\'>+ Noter une dépense</button></div>' +
-        '</section>' +
-        '<section class="dash-card dash-todo"><h2>À faire</h2>' +
-          (!items.length ? '<p class="dash-note">Clique sur « Actualiser » en haut à droite pour lire tes annonces Vinted.</p>'
-            : todo.length ? '<ul>' + todo.map((t) => '<li><button class="dash-todo-row" data-todo="' + t.key + '" data-go=\'' + esc(JSON.stringify(t.go)) + '\'><b>' + t.count + '</b><span>' + esc(t.label) + '</span><i aria-hidden="true">→</i></button></li>').join('') + '</ul>'
-            : '<p class="dash-ok">✓ Rien d’urgent : tout est à jour.</p>') +
-        '</section>' +
-      '</div>';
+          (goalBars ? '<div class="dash-goals">' + goalBars + '</div>' : '<button class="link dash-link" data-go=\'{"tab":"sales"}\'>Fixer des objectifs pour le mois →</button>') +
+          '<div class="dash-actions"><button class="btn" data-go=\'{"tab":"sales"}\'>+ Noter une vente</button><button class="btn" data-go=\'{"tab":"expenses"}\'>+ Noter une dépense</button></div></section>' : '') +
+        (showTodo ? '<section class="dash-card dash-todo"><h2>À faire</h2>' +
+          (!items.length ? '<p class="dash-note">Clique sur « Actualiser » en haut à droite pour lire tes annonces Vinted.</p>' :
+            todo.length ? '<ul>' + todo.map((t) => '<li><button class="dash-todo-row" data-todo="' + t.key + '" data-go=\'' + esc(JSON.stringify(t.go)) + '\'><b>' + t.count + '</b><span>' + esc(t.label) + '</span><i aria-hidden="true">→</i></button></li>').join('') + '</ul>' :
+            '<p class="dash-ok">✓ Rien d’urgent : tout est à jour.</p>') + '</section>' : '') +
+        (!showMonth && !showTodo && !showHistory ? '<p class="dash-note">Aucun bloc affiché. Réactive-en un dans « Personnaliser l’accueil ».</p>' : '') +
+      '</div>' +
+      (showHistory ? '<section class="dash-card dash-history"><h2>Évolution des annonces</h2><p class="dash-note">Historique local des 45 dernières lectures, sans estimation des données manquantes.</p>' +
+        historyChart('views', 'Vues') + historyChart('favourites', 'Favoris') +
+        (history.length ? '<small class="muted">' + esc(history[0].day) + ' → ' + esc(history[history.length - 1].day) + '</small>' : '') +
+      '</section>' : '');
   }
 
-  root.addEventListener('click', (e) => {
+  root.addEventListener('change', async (e) => {
+    const input = e.target.closest('[data-dashboard-widget]');
+    if (!input) return;
+    const stored = await chrome.storage.local.get('vp_ui');
+    const ui = stored.vp_ui && typeof stored.vp_ui === 'object' ? stored.vp_ui : {};
+    const current = ui.dashboardWidgets || { month: true, todo: true };
+    await chrome.storage.local.set({ vp_ui: { ...ui, dashboardWidgets: { ...current, [input.dataset.dashboardWidget]: input.checked } } });
+  });
+
+  root.addEventListener('click', async (e) => {
+    if (e.target.closest('[data-dashboard-reset]')) {
+      const stored = await chrome.storage.local.get('vp_ui');
+      const ui = stored.vp_ui && typeof stored.vp_ui === 'object' ? stored.vp_ui : {};
+      const next = { ...ui }; delete next.dashboardWidgets;
+      await chrome.storage.local.set({ vp_ui: next });
+      return;
+    }
     const b = e.target.closest('[data-go]');
     if (!b) return;
     let go;

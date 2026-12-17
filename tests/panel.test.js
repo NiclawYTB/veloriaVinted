@@ -83,7 +83,7 @@ function worker({ tabs = [], pageResult = { status: 200, json: { user: { id: 7 }
     },
     windows: { async update() {} },
     scripting: { async executeScript(o) { calls.scripts.push(o); return [{ result: pageResult }]; } },
-    notifications: { async create() {} },
+    notifications: { async create() {}, onClicked: { addListener() {} } },
     action: { async setBadgeText() {}, async setBadgeBackgroundColor() {}, onClicked: ev() },
   };
   const ctx = vm.createContext({ chrome, console, URL, setTimeout, clearTimeout, structuredClone, btoa, Date, Math, Promise });

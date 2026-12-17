@@ -7,13 +7,14 @@
 Extension Opera/Chrome **Manifest V3**, sans aucune dépendance ni étape de build : du JavaScript simple, chargé tel quel (`opera://extensions` → « Charger l'extension non empaquetée »). Usage **personnel** : un revendeur qui gère ses annonces Vinted.
 
 - **Republier** une annonce, seule ou par lots : chaque annonce devient un **brouillon complet** (photos, catégorie, marque, taille, état…). C'est l'utilisateur qui publie.
-- **Panel « Mes annonces »** (v1.6.0), ouvert au clic sur l'icône, organisé en **5 onglets** :
-  - 🏠 **Accueil** : tableau de bord (chiffres du mois, objectifs, liste « À faire » cliquable, chiffres des annonces) ;
-  - 📦 **Annonces** : toutes les annonces, marques, recherche, filtres, tri, mode Gestion (coûts, stock, liste de contrôle), sélection et **lot de republication** ;
-  - 💶 **Ventes** : historique des ventes réelles, bénéfice, objectifs mensuels et historique, temps avant vente, export CSV ;
+- **Panel « Mes annonces »** (v1.8.0), ouvert au clic sur l'icône, organisé en **6 onglets** :
+  - 🏠 **Accueil** : tableau de bord personnalisable (chiffres du mois, objectifs, liste « À faire » cliquable, courbes vues / favoris, chiffres des annonces) ;
+  - 📦 **Annonces** : toutes les annonces, marques, recherche, filtres, tri, mode Gestion (coûts, stock et journal des mouvements, étiquettes privées, liste de contrôle), sélection et **lot de republication** ;
+  - 📊 **Analyse** : classements, évolution et signaux des annonces à partir de l’historique local ;
+  - 💶 **Ventes** : historique des ventes réelles, versements et après-vente (retours, remboursements), bénéfice, objectifs, temps avant vente, export CSV ;
   - 🧾 **Dépenses** : registre des dépenses et résultat net ;
   - 🏷️ **Prix** : assistant de prix.
-  - Menu **Outils** (exports, sauvegarde complète), mode sombre.
+  - Menu **Outils** (exports, sauvegarde complète, rappel quotidien), mode sombre.
 - **Prochaine étape** : Leboncoin dans le même panel (lecture des annonces, puis publication croisée Vinted + Leboncoin). Voir « Feuille de route ».
 
 L'interface et les messages sont **en français**, en tutoiement, en langage simple.
@@ -30,10 +31,14 @@ L'interface et les messages sont **en français**, en tutoiement, en langage sim
 | `panel.html` / `panel.css` / `panel.js` | Panel « Mes annonces » (page de l'extension). Ne fait **aucune** requête lui-même : il passe par `panelFetch`. |
 | `panel-lib.js` | Fonctions pures du panel (`normalizeItem`, `hasNextPage`, `stats`, `filterSort`, `staleInfo`, `pushSnapshot`/`baseline`/`gains`, `lastRelist`, `brandStats`, `relistPayload`…). Exporte `VPLib`. |
 | `inventory-*.js`, `stock-*.js` | Prix d'achat (PR #1, #2) et stock (PR #3). Ils décorent les cartes `.card[data-item-id]` du panel et ajoutent leurs tuiles dans `#stats` (onglet Accueil) ; leurs champs ne s'affichent qu'en mode Gestion (`body.manage`). |
-| `sales-lib.js`, `sales-ui.js` | Onglet Ventes : historique local des ventes, rentabilité, temps avant vente, objectifs mensuels (cartes, comparaison au mois précédent, historique 12 mois), export CSV filtré (`vp_sales`, `vp_sales_goals`). |
+| `stock-movements-lib.js`, `stock-movements-ui.js` | Journal des mouvements de stock (`vp_stock_moves`) dans Annonces → Gestion. |
+| `listing-tags-lib.js` | Étiquettes privées des annonces (`vp_listing_tags`), affichées et filtrées par `panel.js`. |
+| `analytics-lib.js`, `analytics-ui.js` | Onglet Analyse : classements, évolution et signaux d'après `vp_snaps` ; catégories privées (`vp_listing_categories`). |
+| `reminders-lib.js` | Réglages du rappel quotidien (`vp_reminder_settings`) ; alarme `vr-daily-reminder` et notification dans `background.js`. |
+| `sales-lib.js`, `sales-ui.js`, `sales-lifecycle-ui.js` | Onglet Ventes (`vp_sales`, `vp_sales_goals`). **Deux axes indépendants, à ne pas mélanger** : le **versement** (`financialStatus` : `concluded`, `pending`, `received`) et l'**après-vente** (`lifecycle.status` : annulation, retour, remboursement, clôture ; `lifecycle.refundedAmount`, `lifecycle.history`, `lifecycle.restock`). Le chiffre d'affaires = versement reçu − remboursements effectués ; un remboursement exige un versement reçu ; une vente annulée est exclue. Ne pas recréer de statut de remboursement côté versement. |
 | `pricing-lib.js`, `pricing-ui.js` | Assistant de prix (PR #7) : calculs purs, comparaison avec les ventes réelles, simulateur, suggestions et historique local. Aucun accès réseau ni écriture sur Vinted. |
-| `nav-ui.js` | Onglets du panel (Accueil, Annonces, Ventes, Dépenses, Prix) : `.pane[data-pane]`, `body[data-tab]`. Émet `vp:tab` ; les modules s'y abonnent pour se charger quand leur onglet s'affiche. `vp:go` (depuis l'Accueil) → `vp:filter` géré par `panel.js`. Une nouvelle rubrique = un nouvel onglet, pas un bloc empilé. |
-| `dashboard-lib.js`, `dashboard-ui.js` | Onglet Accueil : chiffres du mois, liste « À faire » cliquable. Lecture seule. |
+| `nav-ui.js` | Onglets du panel (Accueil, Annonces, Analyse, Ventes, Dépenses, Prix) : `.pane[data-pane]`, `body[data-tab]`. Émet `vp:tab` ; les modules s'y abonnent pour se charger quand leur onglet s'affiche. `vp:go` (depuis l'Accueil) → `vp:filter` géré par `panel.js`. Une nouvelle rubrique = un nouvel onglet, pas un bloc empilé. |
+| `dashboard-lib.js`, `dashboard-ui.js` | Onglet Accueil : chiffres du mois, ventes en attente de versement et liste « À faire » cliquable. Lecture seule. |
 | `checklist-lib.js`, `checklist-ui.js` | Liste de contrôle de préparation sur les cartes (mode Gestion) ; cases manuelles dans `vp_checklist`. |
 | `expenses-lib.js`, `expenses-ui.js` | Onglet Dépenses : registre des dépenses (`vp_expenses`), export CSV selon les filtres affichés. Les achats d'articles à revendre (catégorie `stock`) sont exclus du résultat net : leur coût est déjà dans le bénéfice de chaque vente. |
 | `backup-lib.js`, `backup-ui.js` | Sauvegarde complète de toutes les clés `vp_` saisies par l'utilisateur (pas `vp_cache`, pas `vr_`), aperçu avant import, point de restauration `vp_restore_point`. Toute nouvelle clé de données locale doit être ajoutée à `SECTIONS` dans `backup-lib.js`. |
@@ -119,7 +124,7 @@ npm run test:e2e         # republication de bout en bout (≈ 5 min)
 
 - JavaScript simple, aucune dépendance, aucun bundler. Les fichiers `*-lib.js` sont purs (pas de DOM, pas de `chrome.*`) et chargés à la fois par le navigateur et par Node (motif UMD en bas de fichier).
 - Service worker : toute écriture de la file passe par `locked()`. Tout état qui doit survivre va dans `chrome.storage` (le worker s'endort).
-- Préfixes de stockage : `vr_` (republication), `vp_` (panel). Un futur module Leboncoin : `lbc_`. Clés du panel : `vp_cache` (dernière lecture), `vp_ui` (réglages d'affichage), `vp_seen` (premier jour où une annonce est vue), `vp_snaps` (une photo vues/favoris par jour, 45 j), `vp_purchase_costs`, `vp_stock_records`, `vp_sales`, `vp_pricing_settings`, `vp_pricing_history`, `vp_sales_goals`, `vp_expenses`, `vp_checklist`, `vp_restore_point`. Toute nouvelle clé s'ajoute ici **et** dans `SECTIONS` de `backup-lib.js`.
+- Préfixes de stockage : `vr_` (republication), `vp_` (panel). Un futur module Leboncoin : `lbc_`. Clés du panel : `vp_cache` (dernière lecture), `vp_ui` (réglages d'affichage), `vp_seen` (premier jour où une annonce est vue), `vp_snaps` (une photo vues/favoris par jour, 45 j), `vp_purchase_costs`, `vp_stock_records`, `vp_stock_moves`, `vp_sales`, `vp_pricing_settings`, `vp_pricing_history`, `vp_sales_goals`, `vp_expenses`, `vp_checklist`, `vp_listing_categories`, `vp_reminder_settings`, `vp_listing_tags`, `vp_restore_point`. Toute nouvelle clé s'ajoute ici **et** dans `SECTIONS` de `backup-lib.js`.
 - CSS du panel : couleurs uniquement par variables (`--card`, `--text`, `--line`, `--tint`…) pour que le mode sombre (`body.dark`) marche ; `[hidden]` est forcé en `display:none`.
 - MV3 : pas de script en ligne ni de `onclick=""` dans les pages de l'extension (CSP).
 - Toujours échapper le texte venu du site avant de l'insérer en HTML (`esc()`).
@@ -139,38 +144,44 @@ En cas de doute sur une règle, **s'arrêter et demander** plutôt que deviner.
 
 Cette section est la **mémoire produit du projet**. Les agents doivent conserver ces idées même lorsqu'elles ne sont pas traitées dans la PR en cours. Ne pas les supprimer ni les remplacer par une roadmap plus courte sans accord explicite du propriétaire. Avant chaque nouvelle PR, vérifier si une idée ci-dessous existe déjà partiellement dans le code ou dans une PR ouverte afin d'éviter les doublons.
 
-### État actuel du dépôt (v1.6.0, 17/12/2026) — déjà fait, ne pas refaire
+### État actuel du dépôt (v1.8.0, 17/12/2026) — déjà fait, ne pas refaire
 
 | Brique | Où | Statut |
 |---|---|---|
 | Coûts d'achat, export CSV, sauvegarde JSON des coûts | `inventory-*` | fait |
 | Stock : SKU, quantité, emplacement, export CSV | `stock-*` | fait |
+| Journal des mouvements de stock, solde avant/après, sauvegarde | `stock-movements-*`, `backup-lib.js` | fait (v1.7.0) |
 | Panel : endormies, vues gagnées, marques, lot depuis le panel, mode sombre, mode Gestion, menu Outils | `panel*`, `panel-lib.js` | fait (idée 13 faite) |
+| Analyse des performances des annonces (onglet Analyse) | `analytics-*` | fait (v1.8.0, idée 51 en partie) |
+| Courbes vues / favoris et Accueil personnalisable | `dashboard-*` | fait (v1.8.0, idées 23 et 36 en partie) |
+| Étiquettes privées et catégories privées | `listing-tags-lib.js`, `analytics-*` | fait (idée 21) |
+| Rappel quotidien des annonces endormies | `reminders-lib.js`, `background.js` | fait (idée 11 en partie) |
 | Refonte visuelle, système de design en variables | `panel.css` | fait (v1.1.0) |
 | Onglets + tableau de bord d'Accueil (« Ce mois-ci », « À faire ») | `nav-ui.js`, `dashboard-*` | fait (v1.5.0) |
-| Ventes réelles, bénéfice, marge, ROI, recherche, filtres par date, export CSV | `sales-*` | fait (idées 1 et 2, sauf filtres par statut / catégorie) |
+| Ventes réelles, bénéfice, marge, ROI, recherche, filtres par date et statut, export CSV | `sales-*` | fait (idées 1 et 2, sauf filtre catégorie) |
+| Versements et rapprochement ; après-vente : annulations, retours, remboursements, remise en stock | `sales-*` | fait (idées 18 et 34) |
 | Temps avant vente | `sales-*` | fait (idée 3) |
 | Objectifs mensuels, comparaison au mois précédent, historique 12 mois | `sales-*` | fait (idée 5) |
-| Assistant de prix, négociation, historique d'estimations | `pricing-*` | fait (idées 6 et 50) |
+| Assistant de prix, négociation, historique d'estimations et scénarios comparatifs | `pricing-*` | fait (idées 6 et 50) |
 | Sauvegarde complète avec aperçu et annulation | `backup-*` | fait (idée 42, socle) |
 | Registre des dépenses, résultat net, export CSV filtré | `expenses-*` | fait (idée 35, sans pièce jointe) |
 | Liste de contrôle de préparation d'annonce | `checklist-*` | fait (idée 37) |
 
-Toutes les PR jusqu'à #21 sont fusionnées. Avant de commencer, regarder `gh pr list` : une PR plus récente peut être en cours.
+Toutes les PR jusqu'à #31 sont fusionnées (v1.8.0). Avant de commencer, regarder `gh pr list` : une PR plus récente peut être en cours.
 
 ### Prochaines briques conseillées (dans cet ordre)
 
 Chacune est **locale** (aucune nouvelle requête Vinted), testable avec `node --test` et a sa place dans un onglet existant :
 
-1. **Journal des mouvements de stock** (idée 32) — clé `vp_stock_moves` ; entrée, vente, retour, perte, correction ; quantité recalculée ; liste dans l'onglet Annonces (mode Gestion) ou un futur onglet Stock. Ajouter la clé à `backup-lib.js`.
-2. **Rapprochement ventes / versements** (idée 34) — statut d'une vente : conclue, paiement en attente, argent reçu, remboursée ; ligne « À faire » « N ventes en attente de versement » dans `dashboard-lib.js`.
-3. **Retours et annulations** (idée 18) — une vente annulée ne compte plus dans le chiffre d'affaires ni les objectifs ; article remis en stock.
-4. **Notes et étiquettes privées** (idée 21) — tags locaux sur les cartes (à photographier, à vérifier…), filtre par tag dans l'onglet Annonces. Jamais copiés dans une description publique.
+1. ~~Journal des mouvements de stock~~ — fait (v1.8.0). Reste possible : créer automatiquement un mouvement « retour » lors d'une remise en stock depuis l'après-vente.
+2. ~~Rapprochement ventes / versements~~ — fait (v1.8.0) : statuts financiers, montants de vente et reçus distincts, frais constatés, date et référence de paiement, notes privées, détection des écarts et ligne « N ventes en attente de versement » dans l'Accueil.
+3. ~~Retours et annulations~~ — fait (v1.8.0), unifié avec les versements (voir `sales-lib.js` ci-dessus).
+4. ~~Étiquettes privées~~ — fait (v1.8.0). Reste possible : plusieurs étiquettes par annonce, notes libres.
 5. **Vente en lot** (idée 33) — répartition égale ou proportionnelle, total de contrôle identique à la transaction.
 6. **Rapport mensuel exportable** (idée 28) — récapitulatif ventes, dépenses, résultat net, objectifs, en CSV ou page imprimable ; pas d'envoi automatique.
 7. **Préparation des expéditions** (idée 40) — liste des ventes à expédier avec checklist ; aucune adresse récupérée.
-8. **Personnaliser l'Accueil** (idée 23) — choisir les tuiles et les lignes « À faire » affichées (`vp_ui`).
-9. **Filtres avancés des ventes** (fin de l'idée 2) — par catégorie et par statut.
+8. **Personnaliser l'Accueil** — blocs faits (v1.8.0) ; reste : choisir les lignes « À faire » et les tuiles.
+9. **Filtres avancés des ventes** — par versement et après-vente faits ; reste : par catégorie.
 10. **Diagnostic** (idée 30) — version, taille du stockage par clé, dernières erreurs expurgées.
 
 À ne pas lancer sans le propriétaire : tout ce qui touche Leboncoin ou une nouvelle requête Vinted (HAR obligatoire), la publication automatique, l'IA ou l'OCR via un service externe (idées 45 à 48), et toute extension de la republication en masse (voir « P0 — conformité »).

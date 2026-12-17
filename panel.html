@@ -43,6 +43,9 @@
                 <option value="21">21 jours</option><option value="30">30 jours</option>
               </select>
             </label>
+            <label class="menu-row reminder-toggle"><input id="daily-reminder" type="checkbox"> Rappel quotidien des annonces endormies</label>
+            <label class="menu-row">Heure du rappel <input id="reminder-time" type="time" value="18:00" disabled></label>
+            <p class="menu-note">Une notification apparaît uniquement si des annonces endormies sont détectées dans ta dernière lecture complète.</p>
           </div>
         </details>
         <button id="theme" class="btn icon" title="Mode sombre / clair" aria-label="Mode sombre / clair">🌙</button>
@@ -55,6 +58,7 @@
   <nav class="tabs" role="tablist" aria-label="Rubriques">
     <button class="tab on" role="tab" data-tab="home" aria-selected="true">🏠 Accueil</button>
     <button class="tab" role="tab" data-tab="listings" aria-selected="false">📦 Annonces</button>
+    <button class="tab" role="tab" data-tab="analytics" aria-selected="false">📊 Analyse</button>
     <button id="sales-toggle" class="tab" role="tab" data-tab="sales" aria-selected="false">💶 Ventes</button>
     <button class="tab" role="tab" data-tab="expenses" aria-selected="false">🧾 Dépenses</button>
     <button class="tab" role="tab" data-tab="pricing" aria-selected="false">🏷️ Prix</button>
@@ -70,6 +74,11 @@
       <section id="dash" class="dash" aria-label="Tableau de bord"></section>
       <h2 class="pane-title">Mes annonces Vinted</h2>
       <section id="stats" class="stats"></section>
+    </div>
+
+    <!-- 📊 Analyse des performances -->
+    <div class="pane" data-pane="analytics">
+      <section id="analytics-app" class="analytics-app" aria-label="Analyse des performances des annonces"></section>
     </div>
 
     <!-- 💶 Ventes -->
@@ -99,6 +108,7 @@
           <label>Prix minimum acceptable (€)<input id="pricing-floor" inputmode="decimal" placeholder="Facultatif"></label>
           <label>Prix actuellement demandé (€)<input id="pricing-asking" inputmode="decimal" placeholder="Facultatif"></label>
           <label>Offre reçue (€)<input id="pricing-offer" inputmode="decimal" placeholder="Facultatif"></label>
+          <label>Contre-proposition (€)<input id="pricing-counter" inputmode="decimal" placeholder="Facultatif"></label>
         </div>
         <div class="pricing-actions"><button id="pricing-save" class="btn primary">Enregistrer cette estimation</button><button id="pricing-reload-items" class="btn">Actualiser les articles</button></div>
         <p id="pricing-message" class="pricing-message" hidden></p>
@@ -140,11 +150,55 @@
         </div>
       </div>
       <div id="chips" class="chips"></div>
+      <div class="tag-filter"><label for="tag-filter">Étiquette privée</label><select id="tag-filter" aria-label="Filtrer par étiquette privée">
+        <option value="all">Toutes les annonces</option>
+        <option value="to-photo">À photographier</option>
+        <option value="to-check">À vérifier</option>
+        <option value="lower-price">À baisser</option>
+        <option value="bundle">À vendre en lot</option>
+        <option value="priority">Prioritaire</option>
+      </select></div>
     </section>
 
     <p id="count" class="muted count"></p>
     <main id="grid" class="grid"></main>
     <p id="empty" class="empty" hidden></p>
+    <section id="stock-movements" class="stock-movements" aria-label="Journal des mouvements de stock">
+      <details class="disclosure" open>
+        <summary>Journal des mouvements <span class="muted">· historique du stock</span></summary>
+        <div class="stock-moves-content">
+          <div class="stock-moves-head">
+            <div><strong id="stock-moves-balance">—</strong><span class="muted">Unités suivies</span></div>
+            <button id="stock-moves-add" class="btn primary" type="button">+ Ajouter un mouvement</button>
+          </div>
+          <form id="stock-moves-form" class="stock-moves-form" hidden>
+            <label>Article<select name="itemId" required></select></label>
+            <label>Type<select name="type" required>
+              <option value="purchase">Achat / entrée</option><option value="sale">Vente / sortie</option>
+              <option value="return">Retour</option><option value="lost">Perdu</option>
+              <option value="damaged">Endommagé</option><option value="correction">Correction manuelle</option>
+              <option value="exceptional">Ajout / retrait exceptionnel</option>
+            </select></label>
+            <label class="stock-moves-direction" hidden>Sens<select name="direction"><option value="in">Entrée (+)</option><option value="out">Sortie (−)</option></select></label>
+            <label>Quantité<input name="quantity" type="number" min="1" max="1000000" step="1" required></label>
+            <label>Motif / commentaire <span class="muted">(facultatif)</span><input name="reason" maxlength="300" placeholder="Ex. achat en brocante"></label>
+            <div class="stock-moves-actions"><button type="button" id="stock-moves-cancel" class="btn">Annuler</button><button type="submit" class="btn primary">Enregistrer le mouvement</button></div>
+            <p id="stock-moves-form-message" class="muted" role="status"></p>
+          </form>
+          <div class="stock-moves-filters">
+            <input id="stock-moves-search" type="search" placeholder="Rechercher un SKU…" aria-label="Rechercher par SKU">
+            <select id="stock-moves-type" aria-label="Filtrer par type"><option value="">Tous les mouvements</option>
+              <option value="purchase">Achats / entrées</option><option value="sale">Ventes / sorties</option>
+              <option value="return">Retours</option><option value="lost">Pertes</option>
+              <option value="damaged">Articles endommagés</option><option value="correction">Corrections</option>
+              <option value="exceptional">Ajouts / retraits exceptionnels</option>
+            </select>
+          </div>
+          <p class="stock-moves-note">Les quantités déjà présentes sont conservées comme solde de départ. Aucun historique antérieur n’est inventé. Les annonces Vinted ne créent jamais de mouvement automatiquement.</p>
+          <div id="stock-moves-history" class="stock-moves-history" aria-live="polite"></div>
+        </div>
+      </details>
+    </section>
     </div>
   </div>
 
@@ -193,13 +247,20 @@
 
   <script src="lib.js"></script>
   <script src="panel-lib.js"></script>
+  <script src="listing-tags-lib.js"></script>
   <script src="inventory-lib.js"></script>
+  <script src="reminders-lib.js"></script>
   <script src="panel.js"></script>
   <script src="inventory-ui.js"></script>
   <script src="stock-lib.js"></script>
   <script src="stock-ui.js"></script>
+  <script src="analytics-lib.js"></script>
+  <script src="analytics-ui.js"></script>
+  <script src="stock-movements-lib.js"></script>
+  <script src="stock-movements-ui.js"></script>
   <script src="sales-lib.js"></script>
   <script src="sales-ui.js"></script>
+  <script src="sales-lifecycle-ui.js"></script>
   <script src="pricing-lib.js"></script>
   <script src="pricing-ui.js"></script>
   <script src="checklist-lib.js"></script>
