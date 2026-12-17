@@ -45,6 +45,7 @@ function toCSV(rows){
  for(const raw of Array.isArray(rows)?rows:[]){const s=normalizeSale(raw);lines.push(columns.map(([,read,text])=>csvCell(read(s),{text})).join(';'))}
  return lines.join('\r\n');
 }
-\nconst api={amount,validDate,normalizeSale,calculate,summarize,analyzeTimeToSale,normalizeGoals,monthlyProgress,findDuplicate,normalizeCollection,toCSV};
+
+const api={amount,validDate,normalizeSale,calculate,summarize,analyzeTimeToSale,normalizeGoals,monthlyProgress,findDuplicate,normalizeCollection,toCSV};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.VPSales=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
