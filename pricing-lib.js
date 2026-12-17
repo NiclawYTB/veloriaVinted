@@ -78,6 +78,8 @@
         ...entry,
         effectivePrice: roundMoney(entry.effectivePrice),
         profit: profitAtPrice(entry.effectivePrice, result.cost, result.fixedFees, result.feePercent),
+        targetProfit: roundMoney(entry.effectivePrice * result.marginPercent / 100),
+        gapToTarget: roundMoney(profitAtPrice(entry.effectivePrice, result.cost, result.fixedFees, result.feePercent) - entry.effectivePrice * result.marginPercent / 100),
         margin: entry.effectivePrice > 0 ? roundMoney(profitAtPrice(entry.effectivePrice, result.cost, result.fixedFees, result.feePercent) / entry.effectivePrice * 100) : null,
         roi: result.cost > 0 ? roundMoney(profitAtPrice(entry.effectivePrice, result.cost, result.fixedFees, result.feePercent) / result.cost * 100) : null,
         belowFloor: entry.effectivePrice < result.minimumPrice,
@@ -130,7 +132,7 @@
       minimumPrice: result.minimumPrice, potentialProfit: result.potentialProfit,
       marginPercent: result.marginPercent, discountPercent: result.discountPercent,
       askingPrice: normalizeMoney(input.askingPrice), offerPrice: normalizeMoney(input.offerPrice), counterPrice: normalizeMoney(input.counterPrice),
-      scenarios: simulateOffers(input).proposals.map((scenario) => ({ label: scenario.label, price: scenario.price, profit: scenario.profit, margin: scenario.margin, roi: scenario.roi, belowFloor: scenario.belowFloor })),
+      scenarios: simulateOffers(input).proposals.map((scenario) => ({ label: scenario.label, price: scenario.price, profit: scenario.profit, targetProfit: scenario.targetProfit, gapToTarget: scenario.gapToTarget, margin: scenario.margin, roi: scenario.roi, belowFloor: scenario.belowFloor })),
     };
   }
   function trimHistory(history, limit = 50) {
