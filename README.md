@@ -37,7 +37,7 @@ Réglages du formulaire (mémorisés) :
 
 ![Formulaire](docs/3-formulaire.png)
 
-## Le panel en détail (v1.11.0)
+## Le panel en détail (v1.11.1)
 
 Refonte visuelle (v1.1.0) : interface type tableau de bord, système de design unifié (couleurs, espacements, rayons, ombres en variables), mode sombre sur toutes les sections, focus clavier visible et contrastes renforcés.
 
@@ -51,7 +51,7 @@ Refonte visuelle (v1.1.0) : interface type tableau de bord, système de design u
 | **Vues gagnées** | Sur chaque carte, +N vues / +N favoris depuis la lecture d'au moins 20 h avant. Tri « Plus de vues gagnées ». |
 | **Republier depuis le panel** | **Sélectionner** (ou survoler une carte) → cocher les annonces en ligne, ou **+ Endormies** → **Republier…** → mêmes réglages que le formulaire du profil (délai, limite par jour, plage horaire, ordre aléatoire, **supprimer l'ancienne dès que la nouvelle est en ligne**, coché par défaut) → **Lancer**. Le lot tourne dans l'onglet de travail habituel, avec tous les garde-fous ci-dessous. Bandeau d'avancement dans le panel avec **Pause / Reprendre / Arrêter**. 50 annonces au plus. |
 | **Par marque** | Nombre d'annonces en ligne, valeur, vues et favoris moyens par marque ; un clic filtre la liste. |
-| **Gestion** | Bouton qui affiche sur les cartes le prix d'achat, le stock (SKU, quantité, emplacement), l'étiquette privée et la liste de contrôle. Caché par défaut pour garder des cartes lisibles. |
+| **Gestion** | Bouton qui affiche sur les cartes, dans un bloc séparé et toujours dans le même ordre : prix d'achat et écart, Estimer, stock (SKU, quantité, emplacement), étiquette privée et liste de contrôle. En vue liste, ce bloc passe sur une 2e ligne. Caché par défaut pour garder des cartes lisibles. |
 | **Estimer** | En mode Gestion, sous le prix d'achat et l'écart : bouton **Estimer**. Reprend l'estimateur de l'appli Cote (marque, modèle, type, état ; prix ramenés au même état ; prix aberrants écartés) et compare l'annonce à **tes autres annonces et tes ventes** du même article. Affiche l'estimation, le prix pour vendre vite et le prix si tu peux attendre, la confiance, le nombre de comparables et l'écart avec ton prix. S'il y a moins de 3 comparables, il le dit au lieu d'inventer un prix. Le lien « Comparer sur Vinted ↗ » ouvre la recherche Vinted de l'article : c'est toi qui l'ouvres, l'extension n'envoie aucune requête. |
 | **Journal des mouvements de stock** | Dans Annonces → Gestion : achats, ventes, retours, pertes, articles endommagés, corrections et ajustements exceptionnels, avec date, motif et quantités avant / après. Le stock existant devient un solde de départ, sans historique inventé. Aucune annonce Vinted ne crée de mouvement automatiquement. |
 | **Étiquettes privées** | En mode Gestion : « À photographier », « À vérifier », « À baisser », « À vendre en lot », « Prioritaire », puis filtre par étiquette. Jamais envoyées à Vinted. |
