@@ -2752,7 +2752,7 @@ p.sales-hint {
 .goal-history .sales-hint + .goals-head {
   margin-top: var(--space-4);
 }
-\n/* Journal des mouvements de stock (visible uniquement en mode Gestion). */
+/* Journal des mouvements de stock (visible uniquement en mode Gestion). */
 .stock-movements { display: none; margin-top: var(--space-4); }
 .stock-movements.is-manage { display: block; }
 .stock-moves-content { padding: var(--space-4); }
