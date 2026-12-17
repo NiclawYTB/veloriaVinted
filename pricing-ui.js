@@ -102,7 +102,7 @@
       const row = make('div', 'pricing-offer-row');
       row.append(make('b', '', entry.label), make('span', '', money(entry.price)),
         make('strong', entry.profit < 0 ? 'down' : 'up', 'Bénéfice : ' + money(entry.profit)),
-        make('small', '', 'Marge ' + (entry.margin == null ? '—' : entry.margin.toFixed(1).replace('.', ',') + ' %') + ' · ROI ' + (entry.roi == null ? '—' : entry.roi.toFixed(1).replace('.', ',') + ' %')),
+        make('small', '', 'Marge ' + (entry.margin == null ? '—' : entry.margin.toFixed(1).replace('.', ',') + ' %') + ' · ROI ' + (entry.roi == null ? '—' : entry.roi.toFixed(1).replace('.', ',') + ' %') + ' · écart bénéfice cible ' + money(entry.gapToTarget)),
         make('em', entry.belowFloor ? 'down' : 'up', entry.belowFloor ? 'Sous le plancher' : 'Au-dessus du plancher'));
       negotiation.append(row);
       if (entry.label === 'Prix affiché' && result.discountPercent > 0) {
