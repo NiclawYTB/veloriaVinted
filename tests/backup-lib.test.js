@@ -12,6 +12,7 @@ const stored = {
   vp_pricing_history: [{ at: '2026-12-01T10:00:00Z', itemId: '1001', title: 'Article 1', cost: 8.5, recommendedPrice: 15, minimumPrice: 9, potentialProfit: 4, marginPercent: 30, discountPercent: 0 }],
   vp_ui: { theme: 'dark', view: 'list', staleDays: 14, manage: true, dashboardWidgets: { month: false, todo: true } },
   vp_reminder_settings: { enabled: true, time: '09:30' },
+  vp_listing_tags: { 1001: 'to-photo', 1002: 'priority' },
   vp_seen: { 1001: 1700000000000 },
   vp_snaps: [{ at: 1700000000000, day: 1, views: { 1001: 3 }, favourites: { 1001: 1 }, totals: { online: 1 } }],
   vp_cache: { items: [{ id: 1001, title: 'secret de la penderie' }] },
@@ -29,7 +30,8 @@ test('aller-retour : export puis import redonne les mêmes données', () => {
   assert.deepEqual(parsed.data.vp_sales_goals, stored.vp_sales_goals);
   assert.deepEqual(parsed.data.vp_ui, stored.vp_ui);
   assert.deepEqual(parsed.data.vp_reminder_settings, stored.vp_reminder_settings);
-  assert.equal(parsed.sections.length, 11);
+  assert.deepEqual(parsed.data.vp_listing_tags, stored.vp_listing_tags);
+  assert.equal(parsed.sections.length, 12);
   assert.equal(parsed.exportedAt, '2026-12-17T00:00:00Z');
 });
 
@@ -115,4 +117,14 @@ test('réglages des rappels sauvegardés et heures invalides normalisées', () =
   }));
   assert.deepEqual(invalid.data.vp_reminder_settings, { enabled: false, time: '18:00' });
   assert.equal(invalid.sections.find((s) => s.key === 'vp_reminder_settings').skipped, 2);
+});
+
+
+test('sauvegarde : les étiquettes inconnues et identifiants dangereux sont écartés', () => {
+  const parsed = B.parseFullBackup(JSON.stringify({
+    app: 'veloria-vinted', kind: 'full', schemaVersion: 1,
+    data: { vp_listing_tags: { 1001: 'to-check', 1002: 'unknown', 'id invalide': 'bundle' }, vp_sales: [] },
+  }));
+  assert.deepEqual(parsed.data.vp_listing_tags, { 1001: 'to-check' });
+  assert.equal(parsed.sections.find((s) => s.key === 'vp_listing_tags').skipped, 2);
 });
