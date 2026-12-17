@@ -2752,3 +2752,9 @@ p.sales-hint {
 .goal-history .sales-hint + .goals-head {
   margin-top: var(--space-4);
 }
+
+
+/* Réglages du rappel quotidien dans le menu Outils */
+.menu-row.reminder-toggle { justify-content: flex-start; gap: var(--space-2); }
+.menu-row.reminder-toggle input { width: auto; margin: 0; }
+.menu-note { margin: 0; color: var(--muted); font-size: var(--text-xs); line-height: 1.4; max-width: 260px; }
