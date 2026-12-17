@@ -37,7 +37,7 @@ Réglages du formulaire (mémorisés) :
 
 ![Formulaire](docs/3-formulaire.png)
 
-## Le panel en détail (v1.6.0)
+## Le panel en détail (v1.7.0)
 
 Refonte visuelle (v1.1.0) : interface type tableau de bord, système de design unifié (couleurs, espacements, rayons, ombres en variables), mode sombre sur toutes les sections, focus clavier visible et contrastes renforcés.
 
@@ -58,7 +58,7 @@ Refonte visuelle (v1.1.0) : interface type tableau de bord, système de design u
 | **Ventes** | Historique manuel des ventes conclues, prix réellement encaissé, coût d’achat figé, réduction, frais, port, bénéfice, marge et ROI si les données sont complètes. Recherche et filtres par date. Bénéfice coloré (positif, négatif, inconnu). **Exporter CSV** : les ventes affichées par les filtres, avec les montants calculés ; les données inconnues restent vides. Données locales uniquement. |
 | **Temps avant vente** | Saisie facultative de la date de mise en ligne et de la catégorie. Moyenne, médiane, durée minimale/maximale et statistiques par catégorie ; les ventes sans date connue sont exclues et signalées. Les filtres de période s'appliquent aussi à l'analyse. |
 | **Objectifs mensuels** | Définir des cibles de ventes, de chiffre d’affaires encaissé et de bénéfice connu. Cartes par objectif (valeur, cible, restant ou dépassement, « Objectif atteint »), comparaison avec le mois précédent, historique des 12 derniers mois avec ventes, meilleur mois en chiffre d’affaires et en bénéfice connu. Progression par mois choisi, sauvegardée localement. Les ventes aux données financières incomplètes comptent dans le nombre de ventes et le chiffre d’affaires, mais pas dans le bénéfice. |
-| **Assistant de prix** | Calcul local du plancher de vente après réduction, du prix affiché minimum et du prix conseillé selon coût d’achat, frais fixes / variables, marge et réduction. Fourchette mathématique, négociation, suggestions et historique des 50 dernières estimations. Le bouton d’actualisation recharge aussi les coûts, le stock et les ventes liés à l’article sélectionné. Compare aussi avec les montants réellement encaissés sur les ventes associées au même article ou SKU. Aucune cote de marché inventée et aucune modification Vinted. |
+| **Assistant de prix** | Calcul local du plancher de vente après réduction, du prix affiché minimum et du prix conseillé selon coût d’achat, frais fixes / variables, marge et réduction. Fourchette mathématique, comparaison de l’offre reçue, contre-proposition, prix idéal et prix minimum (bénéfice, marge, ROI), suggestions et historique supprimable des 50 dernières simulations liées à un article. Le bouton d’actualisation recharge aussi les coûts, le stock et les ventes liés à l’article sélectionné. Compare aussi avec les montants réellement encaissés sur les ventes associées au même article ou SKU. Aucune cote de marché inventée et aucune modification Vinted. |
 | **Mode sombre** | 🌙 / ☀️, mémorisé ; suit le réglage du système au premier lancement. |
 | **Clavier** | `/` pour chercher, `Échap` pour quitter la sélection. |
 
