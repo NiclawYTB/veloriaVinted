@@ -64,7 +64,7 @@
     catch (_) { return { value: { salesCount: null, revenue: null, profit: null }, skipped: 1 }; }
   }
 
-  const PRICING_FIELDS = ['cost', 'fixedFees', 'feePercent', 'marginPercent', 'discountPercent', 'minimumPrice', 'askingPrice', 'offerPrice'];
+  const PRICING_FIELDS = ['cost', 'fixedFees', 'feePercent', 'marginPercent', 'discountPercent', 'minimumPrice', 'askingPrice', 'offerPrice', 'counterPrice'];
   function cleanPricingSettings(value) {
     const out = {}; let skipped = 0;
     if (!isPlainObject(value)) return { value: out, skipped: 0, invalid: value != null };
@@ -88,6 +88,12 @@
         title: String(raw.title || 'Estimation manuelle').slice(0, 160),
         cost: num(raw.cost), recommendedPrice: num(raw.recommendedPrice), minimumPrice: num(raw.minimumPrice),
         potentialProfit: num(raw.potentialProfit), marginPercent: num(raw.marginPercent), discountPercent: num(raw.discountPercent),
+        askingPrice: num(raw.askingPrice), offerPrice: num(raw.offerPrice), counterPrice: num(raw.counterPrice),
+        scenarios: Array.isArray(raw.scenarios) ? raw.scenarios.slice(0, 8).filter((s) => isPlainObject(s)).map((s) => ({
+          label: String(s.label || '').slice(0, 40), price: num(s.price), profit: num(s.profit),
+          targetProfit: num(s.targetProfit), gapToTarget: num(s.gapToTarget),
+          margin: num(s.margin), roi: num(s.roi), belowFloor: s.belowFloor === true,
+        })) : [],
       });
     }
     return { value: out, skipped: value.length - out.length };

@@ -154,7 +154,7 @@ Cette section est la **mémoire produit du projet**. Les agents doivent conserve
 | Ventes réelles, bénéfice, marge, ROI, recherche, filtres par date, export CSV | `sales-*` | fait (idées 1 et 2, sauf filtres par statut / catégorie) |
 | Temps avant vente | `sales-*` | fait (idée 3) |
 | Objectifs mensuels, comparaison au mois précédent, historique 12 mois | `sales-*` | fait (idée 5) |
-| Assistant de prix, négociation, historique d'estimations | `pricing-*` | fait (idées 6 et 50) |
+| Assistant de prix, négociation, historique d'estimations et scénarios comparatifs | `pricing-*` | fait (idées 6 et 50) |
 | Sauvegarde complète avec aperçu et annulation | `backup-*` | fait (idée 42, socle) |
 | Registre des dépenses, résultat net, export CSV filtré | `expenses-*` | fait (idée 35, sans pièce jointe) |
 | Liste de contrôle de préparation d'annonce | `checklist-*` | fait (idée 37) |

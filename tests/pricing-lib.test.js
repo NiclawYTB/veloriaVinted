@@ -43,10 +43,11 @@ test('propositions bas/intermédiaire/haut sont ordonnées et expliquées', () =
 });
 test('simulation compare prix affiché, offre et plancher', () => {
   const r = P.simulateOffers({ ...base, askingPrice: 40, offerPrice: 30 });
-  assert.deepEqual(r.proposals.map((x) => x.price), [40, 30, 20]);
+  assert.deepEqual(r.proposals.map((x) => x.label), ['Prix affiché', 'Offre reçue', 'Prix idéal', 'Prix minimum']);
+  assert.deepEqual(r.proposals.map((x) => x.price), [40, 30, r.recommendedPrice ?? P.calculate(base).recommendedPrice, 20]);
   assert.equal(r.proposals[0].profit, 18.2);
   assert.equal(r.proposals[1].profit, 12.5);
-  assert.equal(r.proposals[2].belowFloor, false);
+  assert.equal(r.proposals[3].belowFloor, false);
 });
 test('un prix inférieur au coût est signalé comme une perte', () => {
   const r = P.simulateOffers({ ...base, askingPrice: 10, offerPrice: 12 });
@@ -58,6 +59,10 @@ test('historique sauvegardé localement : entrée et limite', () => {
   const entry = P.createHistoryEntry({ itemId: '42', title: 'Jeu vidéo' }, r, '2026-12-16T00:00:00Z');
   assert.equal(entry.itemId, '42');
   assert.equal(P.trimHistory([entry, null, {}, ...Array(60).fill(entry)]).length, 50);
+});
+test('historique : une estimation sans offre ni données de simulation ne plante pas', () => {
+  const entry = P.createHistoryEntry({ itemId: '42' }, P.calculate(base), '2026-12-16T00:00:00Z');
+  assert.deepEqual(entry.scenarios, []);
 });
 
 test('le prix conseillé et toute la fourchette respectent un plancher supérieur à la cible', () => {
@@ -98,4 +103,22 @@ test('la suggestion tient compte de la réduction sur le prix affiché', () => {
   const input = { ...base, askingPrice: 30, discountPercent: 20, minimumPrice: 28 };
   const result = P.calculate(input);
   assert.ok(P.suggestions(input, result).some((line) => line.includes('Après la réduction anticipée')));
+});
+
+
+test('simulation de négociation compare offre, contre-proposition, prix idéal et plancher', () => {
+  const r = P.simulateOffers({ ...base, askingPrice: 40, offerPrice: 18, counterPrice: 25 });
+  assert.deepEqual(r.proposals.map((x) => x.label), ['Prix affiché', 'Offre reçue', 'Contre-proposition', 'Prix idéal', 'Prix minimum']);
+  assert.ok(r.proposals.every((x) => Number.isFinite(x.profit) && Number.isFinite(x.margin) && Number.isFinite(x.roi) && Number.isFinite(x.gapToTarget)));
+  assert.equal(r.proposals[1].belowFloor, true);
+  assert.equal(r.proposals[3].belowFloor, false);
+});
+
+test('historique conserve les scénarios de négociation associés à l’article', () => {
+  const input = { ...base, itemId: 'item-7', title: 'Console', askingPrice: 40, offerPrice: 22, counterPrice: 25 };
+  const entry = P.createHistoryEntry(input, P.calculate(input), '2026-12-17T10:00:00Z');
+  assert.equal(entry.itemId, 'item-7');
+  assert.equal(entry.offerPrice, 22);
+  assert.equal(entry.counterPrice, 25);
+  assert.ok(entry.scenarios.some((scenario) => scenario.label === 'Contre-proposition'));
 });
