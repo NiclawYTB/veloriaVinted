@@ -38,7 +38,7 @@ function renderGoals(){
   const detail=goal==null?'Aucun objectif défini':pct.toFixed(1)+' % · objectif : '+fmt(goal)+(over>0?' · dépassé de '+fmt(over):' · restant : '+fmt(remaining));
   return '<article class="goal-card"><div class="goal-value">'+fmt(actual)+'</div><div class="goal-label">'+label+'</div><div class="goal-track"><i style="width:'+bar+'%"></i></div><div class="goal-caption">'+detail+'</div></article>';
  };
- target.innerHTML=metric('salesCount','Ventes enregistrées',p.salesCount,p.goals.salesCount,n=>String(n))+metric('revenue','Chiffre d’affaires encaissé',p.revenue,p.goals.revenue,fmtMoney)+metric('profit','Bénéfice connu',p.knownProfit,p.goals.profit,fmtMoney)+'<p class="sales-hint">Bénéfice calculé sur '+p.completeProfitCount+' vente(s) complète(s). '+p.incompleteProfitCount+' vente(s) sans toutes les données de frais/coût sont exclues du bénéfice.</p>';
+ target.innerHTML=metric('salesCount','Ventes enregistrées',p.salesCount,p.goals.salesCount,n=>String(n))+metric('revenue','Chiffre d’affaires encaissé',p.revenue,p.goals.revenue,fmtMoney)+metric('profit','Bénéfice connu',p.completeProfitCount?fmtMoney(p.knownProfit):'Inconnu',p.goals.profit,fmtMoney)+'<p class="sales-hint">Bénéfice calculé sur '+p.completeProfitCount+' vente(s) complète(s). '+p.incompleteProfitCount+' vente(s) sans toutes les données de frais/coût sont exclues du bénéfice.</p>';
  let history=$('#goal-history');
  if(!history){history=document.createElement('section');history.id='goal-history';history.className='goal-history';target.insertAdjacentElement('afterend',history)}
  const labelMonth=m=>new Date(m+'-01T12:00:00').toLocaleDateString('fr-FR',{month:'long',year:'numeric'});
