@@ -1860,6 +1860,30 @@ p.sales-hint {
   flex: 0 1 170px;
 }
 
+.sales-filters > select {
+  flex: 0 1 240px;
+  min-width: 0;
+}
+
+/* Registre des dépenses (sous la vue Ventes) */
+.expenses-app {
+  margin-top: var(--space-5);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--line);
+}
+
+.expenses-month {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.expenses-month .sales-field {
+  flex: 0 1 200px;
+}
+
 /* Historique des ventes */
 .sales-list {
   display: grid;

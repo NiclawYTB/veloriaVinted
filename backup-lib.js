@@ -5,6 +5,7 @@
   const Inv = isNode ? require('./inventory-lib.js') : root.VPInventory;
   const Stock = isNode ? require('./stock-lib.js') : root.VPStock;
   const Sales = isNode ? require('./sales-lib.js') : root.VPSales;
+  const Expenses = isNode ? require('./expenses-lib.js') : root.VPExpenses;
 
   const APP = 'veloria-vinted';
   const KIND = 'full';
@@ -41,6 +42,12 @@
   function cleanSales(value) {
     if (!Array.isArray(value)) return { value: [], skipped: 0, invalid: value != null };
     const out = Sales.normalizeCollection(value);
+    return { value: out, skipped: value.length - out.length };
+  }
+
+  function cleanExpenses(value) {
+    if (!Array.isArray(value)) return { value: [], skipped: 0, invalid: value != null };
+    const out = Expenses.normalizeCollection(value);
     return { value: out, skipped: value.length - out.length };
   }
 
@@ -124,6 +131,7 @@
     { key: 'vp_stock_records', label: 'Stock (SKU, quantités, emplacements)', clean: cleanStock },
     { key: 'vp_sales', label: 'Ventes enregistrées', clean: cleanSales },
     { key: 'vp_sales_goals', label: 'Objectifs mensuels', clean: cleanGoals },
+    { key: 'vp_expenses', label: 'Dépenses', clean: cleanExpenses },
     { key: 'vp_pricing_settings', label: 'Réglages de l’assistant de prix', clean: cleanPricingSettings },
     { key: 'vp_pricing_history', label: 'Historique des estimations de prix', clean: cleanPricingHistory },
     { key: 'vp_ui', label: 'Préférences d’affichage', clean: cleanUi },

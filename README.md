@@ -35,7 +35,7 @@ Réglages du formulaire (mémorisés) :
 
 ![Formulaire](docs/3-formulaire.png)
 
-## Le panel en détail (v1.2.0)
+## Le panel en détail (v1.3.0)
 
 Refonte visuelle (v1.1.0) : interface type tableau de bord, système de design unifié (couleurs, espacements, rayons, ombres en variables), mode sombre sur toutes les sections, focus clavier visible et contrastes renforcés.
 
@@ -48,6 +48,7 @@ Refonte visuelle (v1.1.0) : interface type tableau de bord, système de design u
 | **Par marque** | Nombre d'annonces en ligne, valeur, vues et favoris moyens par marque ; un clic filtre la liste. |
 | **Gestion** | Bouton qui affiche sur les cartes le prix d'achat et le stock (SKU, quantité, emplacement). Caché par défaut pour garder des cartes lisibles. |
 | **Outils ▾** | Exports CSV (inventaire, stock), sauvegarde / import des prix d'achat, **sauvegarde complète** et réglage « Endormie après ». |
+| **Dépenses** | Sous la vue Ventes : registre des emballages, envois, déplacements, matériel, abonnements et achats d'articles à revendre (date, catégorie, montant, moyen de paiement, référence du justificatif). Par mois : total, dépenses de fonctionnement, achats de stock et **résultat net** = bénéfice connu des ventes − dépenses de fonctionnement (les achats de stock ne sont pas retirés une deuxième fois). Filtres et export CSV. Ce n'est pas un logiciel comptable. |
 | **Sauvegarde complète** | « Tout sauvegarder » télécharge un fichier JSON avec prix d'achat, stock, ventes, objectifs, assistant de prix, préférences et historique des vues. « Restaurer une sauvegarde… » montre un aperçu (nombre actuel → nombre dans la sauvegarde) avant de remplacer quoi que ce soit, et « Annuler le dernier import » remet les données d'avant. Accepte aussi les anciennes sauvegardes de prix d'achat. Ni tes annonces ni tes identifiants Vinted ne sont dans le fichier. |
 | **Ventes** | Historique manuel des ventes conclues, prix réellement encaissé, coût d’achat figé, réduction, frais, port, bénéfice, marge et ROI si les données sont complètes. Recherche et filtres par date. Données locales uniquement. |
 | **Temps avant vente** | Saisie facultative de la date de mise en ligne et de la catégorie. Moyenne, médiane, durée minimale/maximale et statistiques par catégorie ; les ventes sans date connue sont exclues et signalées. Les filtres de période s'appliquent aussi à l'analyse. |
@@ -84,6 +85,7 @@ Idées et pistes étudiées : [docs/IDEES.md](docs/IDEES.md).
 | `panel-lib.js` | Fonctions pures du panel (normalisation d'une annonce, pagination, stats, filtres, tri), testées. |
 | `stock-lib.js` / `stock-ui.js` | Gestion locale des SKU, quantités et emplacements ; export CSV du stock. |
 | `sales-lib.js` / `sales-ui.js` | Historique local des ventes, calculs de rentabilité et analyse du temps avant vente et objectifs mensuels (`vp_sales`, `vp_sales_goals`). |
+| `expenses-lib.js` / `expenses-ui.js` | Registre local des dépenses (`vp_expenses`) : validation, synthèse par période et catégorie, résultat net, export CSV aux formules neutralisées. |
 | `backup-lib.js` / `backup-ui.js` | Sauvegarde complète versionnée (`schemaVersion` 1) : export, validation stricte section par section, aperçu, point de restauration (`vp_restore_point`) et annulation. N'exporte jamais `vp_cache` ni les clés `vr_`. |
 | `pricing-lib.js` / `pricing-ui.js` | Calculs purs du prix plancher, prix conseillé, marge, fourchette, comparaison avec les ventes réellement encaissées et négociation ; paramètres et historique des estimations locaux (`vp_pricing_settings`, `vp_pricing_history`). |
 | `inventory-lib.js` / `inventory-ui.js` | Suivi local des prix d'achat, calcul d'écarts indicatifs, synthèse du coût suivi et export CSV et sauvegarde/restauration JSON versionnée des coûts. Aucune donnée financière n'est envoyée à Vinted ni à un serveur. |
@@ -130,7 +132,7 @@ npm test
 Tests unitaires :
 - `lib.js` : lecture de la page, lignes T et JSON, brouillon, nouveaux essais, calendrier, file d'attente ;
 - service worker avec un faux `chrome.*` : onglet de travail, prise en charge unique, délais, pause et reprise, redémarrage du navigateur, rechargement de l'extension, arrêt pendant une annonce, alarme en retard hors plage, redirection vers la connexion, échecs en série ;
-- `inventory-lib.js` : validation des coûts, calcul d'écart, agrégats, neutralisation des formules CSV et validation des sauvegardes JSON ; `stock-lib.js` : SKU, quantités, synthèse et export CSV ; `pricing-lib.js` : calcul du prix minimum / conseillé, frais variables, réduction, arrondis, fourchette, négociation et comparaison avec les ventes réellement encaissées (15 tests unitaires dédiés) ; `backup-lib.js` : aller-retour export/import, exclusion du cache et des données de republication, anciennes sauvegardes, fichiers refusés, entrées invalides, aperçu et point de restauration.
+- `inventory-lib.js` : validation des coûts, calcul d'écart, agrégats, neutralisation des formules CSV et validation des sauvegardes JSON ; `stock-lib.js` : SKU, quantités, synthèse et export CSV ; `pricing-lib.js` : calcul du prix minimum / conseillé, frais variables, réduction, arrondis, fourchette, négociation et comparaison avec les ventes réellement encaissées (15 tests unitaires dédiés) ; `expenses-lib.js` : validation, synthèse, résultat net sans double comptage, filtres, CSV ; `backup-lib.js` : aller-retour export/import, exclusion du cache et des données de republication, anciennes sauvegardes, fichiers refusés, entrées invalides, aperçu et point de restauration.
 
 Chaque test du service worker a été vérifié en réintroduisant le bug qu'il couvre. Avec `VR_EDIT_HTML="…\Modifier l'annonce _ Vinted.html" npm test`, un test tourne en plus sur la vraie page enregistrée.
 
