@@ -49,7 +49,8 @@
     input.inputMode = 'decimal';
     input.className = 'inventory-cost-input';
     input.dataset.costId = String(id);
-    input.placeholder = 'Non renseigné';
+    input.placeholder = '—';
+    input.title = 'Prix d’achat de l’article (vide = non renseigné)';
     input.value = Object.prototype.hasOwnProperty.call(costs, id) ? String(costs[id]).replace('.', ',') : '';
     field.appendChild(input);
 
