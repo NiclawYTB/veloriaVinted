@@ -6,7 +6,7 @@ const stored = {
   vp_purchase_costs: { 1001: 8.5, 1002: '3,20' },
   vp_stock_records: { 1001: { sku: 'VL-1001', quantity: 2, location: 'A1' } },
   vp_stock_moves: [{ id: 'move-1', itemId: '1001', type: 'purchase', direction: 'in', quantity: 2, at: '2026-11-01T10:00:00.000Z', reason: 'Achat', quantityBefore: 0, quantityAfter: 2 }],
-  vp_sales: [{ id: 'sale-1', itemId: '1001', soldAt: '2026-11-01', receivedAmount: 12, purchaseCost: 8.5, platformFees: 0, shippingCost: 0 }],
+  vp_sales: [{ id: 'sale-1', itemId: '1001', soldAt: '2026-11-01', receivedAmount: 12, purchaseCost: 8.5, platformFees: 0, shippingCost: 0, financialStatus: 'received', saleAmount: 13, paidAt: '2026-11-02', actualFees: 0.5, paymentMethod: 'Virement', paymentReference: 'REF-001', privateNotes: 'Note privée' }],
   vp_sales_goals: { salesCount: 4, revenue: 100, profit: null },
   vp_pricing_settings: { cost: '8,5', marginPercent: '30' },
   vp_pricing_history: [{ at: '2026-12-01T10:00:00Z', itemId: '1001', title: 'Article 1', cost: 8.5, recommendedPrice: 15, minimumPrice: 9, potentialProfit: 4, marginPercent: 30, discountPercent: 0 }],
@@ -27,6 +27,12 @@ test('aller-retour : export puis import redonne les mêmes données', () => {
   assert.deepEqual(parsed.data.vp_stock_moves, stored.vp_stock_moves);
   assert.equal(parsed.data.vp_sales.length, 1);
   assert.equal(parsed.data.vp_sales[0].receivedAmount, 12);
+  assert.equal(parsed.data.vp_sales[0].financialStatus, 'received');
+  assert.equal(parsed.data.vp_sales[0].saleAmount, 13);
+  assert.equal(parsed.data.vp_sales[0].paidAt, '2026-11-02');
+  assert.equal(parsed.data.vp_sales[0].actualFees, 0.5);
+  assert.equal(parsed.data.vp_sales[0].paymentReference, 'REF-001');
+  assert.equal(parsed.data.vp_sales[0].privateNotes, 'Note privée');
   assert.deepEqual(parsed.data.vp_sales_goals, stored.vp_sales_goals);
   assert.deepEqual(parsed.data.vp_ui, stored.vp_ui);
   assert.deepEqual(parsed.data.vp_reminder_settings, stored.vp_reminder_settings);

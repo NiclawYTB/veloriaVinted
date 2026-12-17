@@ -31,10 +31,10 @@ L'interface et les messages sont **en français**, en tutoiement, en langage sim
 | `panel.html` / `panel.css` / `panel.js` | Panel « Mes annonces » (page de l'extension). Ne fait **aucune** requête lui-même : il passe par `panelFetch`. |
 | `panel-lib.js` | Fonctions pures du panel (`normalizeItem`, `hasNextPage`, `stats`, `filterSort`, `staleInfo`, `pushSnapshot`/`baseline`/`gains`, `lastRelist`, `brandStats`, `relistPayload`…). Exporte `VPLib`. |
 | `inventory-*.js`, `stock-*.js` | Prix d'achat (PR #1, #2) et stock (PR #3). Ils décorent les cartes `.card[data-item-id]` du panel et ajoutent leurs tuiles dans `#stats` (onglet Accueil) ; leurs champs ne s'affichent qu'en mode Gestion (`body.manage`). |
-| `sales-lib.js`, `sales-ui.js` | Onglet Ventes : historique local des ventes, rentabilité, temps avant vente, objectifs mensuels (cartes, comparaison au mois précédent, historique 12 mois), export CSV filtré (`vp_sales`, `vp_sales_goals`). |
+| `sales-lib.js`, `sales-ui.js` | Onglet Ventes : historique local des ventes, statuts financiers, rapprochement des versements, rentabilité, temps avant vente, objectifs mensuels, export CSV filtré (`vp_sales`, `vp_sales_goals`). |
 | `pricing-lib.js`, `pricing-ui.js` | Assistant de prix (PR #7) : calculs purs, comparaison avec les ventes réelles, simulateur, suggestions et historique local. Aucun accès réseau ni écriture sur Vinted. |
 | `nav-ui.js` | Onglets du panel (Accueil, Annonces, Ventes, Dépenses, Prix) : `.pane[data-pane]`, `body[data-tab]`. Émet `vp:tab` ; les modules s'y abonnent pour se charger quand leur onglet s'affiche. `vp:go` (depuis l'Accueil) → `vp:filter` géré par `panel.js`. Une nouvelle rubrique = un nouvel onglet, pas un bloc empilé. |
-| `dashboard-lib.js`, `dashboard-ui.js` | Onglet Accueil : chiffres du mois, liste « À faire » cliquable. Lecture seule. |
+| `dashboard-lib.js`, `dashboard-ui.js` | Onglet Accueil : chiffres du mois, ventes en attente de versement et liste « À faire » cliquable. Lecture seule. |
 | `checklist-lib.js`, `checklist-ui.js` | Liste de contrôle de préparation sur les cartes (mode Gestion) ; cases manuelles dans `vp_checklist`. |
 | `expenses-lib.js`, `expenses-ui.js` | Onglet Dépenses : registre des dépenses (`vp_expenses`), export CSV selon les filtres affichés. Les achats d'articles à revendre (catégorie `stock`) sont exclus du résultat net : leur coût est déjà dans le bénéfice de chaque vente. |
 | `backup-lib.js`, `backup-ui.js` | Sauvegarde complète de toutes les clés `vp_` saisies par l'utilisateur (pas `vp_cache`, pas `vr_`), aperçu avant import, point de restauration `vp_restore_point`. Toute nouvelle clé de données locale doit être ajoutée à `SECTIONS` dans `backup-lib.js`. |
@@ -151,7 +151,8 @@ Cette section est la **mémoire produit du projet**. Les agents doivent conserve
 | Analyse des performances des annonces | `analytics-*` | PR dédiée : classements, évolution et signaux basés sur les snapshots locaux |
 | Refonte visuelle, système de design en variables | `panel.css` | fait (v1.1.0) |
 | Onglets + tableau de bord d'Accueil (« Ce mois-ci », « À faire ») | `nav-ui.js`, `dashboard-*` | fait (v1.5.0) |
-| Ventes réelles, bénéfice, marge, ROI, recherche, filtres par date, export CSV | `sales-*` | fait (idées 1 et 2, sauf filtres par statut / catégorie) |
+| Ventes réelles, bénéfice, marge, ROI, recherche, filtres par date et statut, export CSV | `sales-*` | fait (idées 1 et 2, sauf filtre catégorie) |
+| Suivi financier des ventes, versements reçus, écarts et remboursements | `sales-*` | fait (idée 34) |
 | Temps avant vente | `sales-*` | fait (idée 3) |
 | Objectifs mensuels, comparaison au mois précédent, historique 12 mois | `sales-*` | fait (idée 5) |
 | Assistant de prix, négociation, historique d'estimations et scénarios comparatifs | `pricing-*` | fait (idées 6 et 50) |
@@ -166,7 +167,7 @@ Toutes les PR jusqu'à #21 sont fusionnées. Avant de commencer, regarder `gh pr
 Chacune est **locale** (aucune nouvelle requête Vinted), testable avec `node --test` et a sa place dans un onglet existant :
 
 1. **Journal des mouvements de stock** (idée 32) — clé `vp_stock_moves` ; entrée, vente, retour, perte, correction ; quantité recalculée ; liste dans l'onglet Annonces (mode Gestion) ou un futur onglet Stock. Ajouter la clé à `backup-lib.js`.
-2. **Rapprochement ventes / versements** (idée 34) — statut d'une vente : conclue, paiement en attente, argent reçu, remboursée ; ligne « À faire » « N ventes en attente de versement » dans `dashboard-lib.js`.
+2. **Rapprochement ventes / versements** (idée 34) — fait en v1.7.0 : statuts financiers, montants de vente et reçus distincts, frais constatés, date et référence de paiement, notes privées, détection des écarts et ligne « N ventes en attente de versement » dans l'Accueil.
 3. **Retours et annulations** (idée 18) — une vente annulée ne compte plus dans le chiffre d'affaires ni les objectifs ; article remis en stock.
 4. **Notes et étiquettes privées** (idée 21) — tags locaux sur les cartes (à photographier, à vérifier…), filtre par tag dans l'onglet Annonces. Jamais copiés dans une description publique.
 5. **Vente en lot** (idée 33) — répartition égale ou proportionnelle, total de contrôle identique à la transaction.

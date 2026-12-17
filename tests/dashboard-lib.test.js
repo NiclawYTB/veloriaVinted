@@ -101,3 +101,4 @@ test('historique des lectures : limite maximale de 45 points', () => {
   assert.equal(result[0].at, 16);
   assert.equal(result.at(-1).at, 60);
 });
+test('À faire : ventes conclues et paiements en attente comptés comme versements à recevoir',()=>{const rows=D.todo({sales:[{id:'a',soldAt:'2026-12-01',financialStatus:'concluded'},{id:'b',soldAt:'2026-12-02',financialStatus:'pending'},{id:'c',soldAt:'2026-12-03',financialStatus:'received',receivedAmount:4}]});const row=rows.find(x=>x.key==='pendingPayments');assert.equal(row.count,2);assert.equal(row.label,'ventes en attente de versement');assert.deepEqual(row.go,{tab:'sales'})});
