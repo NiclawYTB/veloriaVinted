@@ -33,7 +33,7 @@
         const y = 52 - (max === min ? 0.5 : (v - min) / (max - min)) * 42;
         return x.toFixed(1) + ',' + y.toFixed(1);
       }).join(' ');
-      return '<div class="dash-history-series"><div><b>' + esc(label) + '</b><span>' + esc(values[values.length - 1].toLocaleString('fr-FR')) + '</span></div><svg viewBox="0 0 300 60" role="img" aria-label="' + esc(label) + ' sur les ' + history.length + ' dernières lectures"><polyline points="' + points + '"/></svg></div>';
+      return '<div class="dash-history-series"><div><b>' + esc(label) + '</b><span>' + esc(values[values.length - 1].toLocaleString('fr-FR')) + '</span></div><svg viewBox="0 0 300 60" role="img" aria-label="' + esc(label) + ' sur les ' + history.length + ' dernières lectures"><polyline style="fill:none;stroke:var(--accent-text);stroke-width:2;stroke-linecap:round;stroke-linejoin:round" points="' + points + '"/></svg></div>';
     };
 
     const tile = (value, label, cls = '') => '<div class="dash-tile ' + cls + '"><b>' + esc(value) + '</b><span>' + esc(label) + '</span></div>';
@@ -65,7 +65,11 @@
             : todo.length ? '<ul>' + todo.map((t) => '<li><button class="dash-todo-row" data-todo="' + t.key + '" data-go=\'' + esc(JSON.stringify(t.go)) + '\'><b>' + t.count + '</b><span>' + esc(t.label) + '</span><i aria-hidden="true">→</i></button></li>').join('') + '</ul>'
             : '<p class="dash-ok">✓ Rien d’urgent : tout est à jour.</p>') +
         '</section>' +
-      '</div>';
+      '</div>' +
+      '<section class="dash-card dash-history"><h2>Évolution des annonces</h2><p class="dash-note">Historique local des 45 dernières lectures, sans estimation des données manquantes.</p>' +
+        historyChart('views', 'Vues') + historyChart('favourites', 'Favoris') +
+        (history.length ? '<small class="muted">' + esc(history[0].day) + ' → ' + esc(history[history.length - 1].day) + '</small>' : '') +
+      '</section>';
   }
 
   root.addEventListener('click', (e) => {
