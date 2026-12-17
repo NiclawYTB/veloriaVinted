@@ -9,7 +9,7 @@ test('valeurs négatives et dates impossibles sont refusées',()=>{assert.throws
 test('division par zéro ne produit pas de marge ou ROI infini',()=>{const c=S.calculate({...base,receivedAmount:0,purchaseCost:0,platformFees:0,shippingCost:0});assert.equal(c.profit,0);assert.equal(c.marginPercent,null);assert.equal(c.roiPercent,null)});
 test('doublon probable détecté sans bloquer une vente distincte',()=>{assert.ok(S.findDuplicate([S.normalizeSale(base)],{...base,id:'s2'}));assert.equal(S.findDuplicate([S.normalizeSale(base)],{...base,id:'s3',receivedAmount:24}),null)});
 test('persistance/restauration JSON valide et déduplique les identifiants',()=>{const restored=S.normalizeCollection(JSON.parse(JSON.stringify([base,base,{...base,id:'bad',soldAt:'bad'}])));assert.equal(restored.length,1)});
-test('synthèse distingue recettes et bénéfices connus',()=>assert.deepEqual(S.summarize([base,{...base,id:'s2',itemId:null,purchaseCost:''}]),{salesCount:2,revenue:50,knownProfit:11.5,completeCount:1,incompleteCount:1}));
+test('synthèse distingue recettes et bénéfices connus',()=>assert.deepEqual(S.summarize([base,{...base,id:'s2',itemId:null,purchaseCost:''}]),{salesCount:2,revenue:50,receivedCount:2,unknownReceiptCount:0,knownProfit:11.5,completeCount:1,incompleteCount:1}));
 
 const timed={...base,id:'timed-1',listedAt:'2026-12-01',soldAt:'2026-12-11',category:'Jeux vidéo'};
 test('durée avant vente calculée en jours calendaires',()=>assert.equal(S.analyzeTimeToSale([timed]).averageDays,10));

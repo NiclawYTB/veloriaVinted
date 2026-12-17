@@ -273,6 +273,29 @@ try {
   check('mode sombre', await panel.evaluate(() => document.body.classList.contains('dark')));
   await panel.reload(); await panel.waitForSelector('.card', { state: 'attached' }); await panel.click('[data-tab="listings"]');
   check('mode sombre mémorisé', await panel.evaluate(() => document.body.classList.contains('dark')));
+  // ---- Rapprochement financier : attente puis versement réellement reçu
+  await panel.click('[data-tab="sales"]');
+  await panel.waitForSelector('#sale-form');
+  await panel.locator('#sale-form [name="title"]').fill('Vente à rapprocher');
+  const financialDate = new Date().toISOString().slice(0, 10);
+  await panel.locator('#sale-form [name="soldAt"]').fill(financialDate);
+  await panel.locator('#sale-form [name="saleAmount"]').fill('20');
+  await panel.selectOption('#sale-form [name="financialStatus"]', 'pending');
+  await panel.locator('#sale-form button[type="submit"]').click();
+  await panel.waitForFunction(() => /Vente à rapprocher/.test(document.querySelector('#sales-list').textContent));
+  check('versements : vente en attente sans montant reçu inventé', /Paiement en attente/.test(await panel.textContent('#sales-list')));
+  const paymentRow = panel.locator('.sale-row[data-sale-id]').first();
+  await paymentRow.locator('[data-financial-field="financialStatus"]').selectOption('received');
+  await paymentRow.locator('[data-financial-field="receivedAmount"]').fill('18');
+  await paymentRow.locator('[data-financial-field="paidAt"]').fill(financialDate);
+  await paymentRow.locator('[data-financial-field="actualFees"]').fill('2');
+  await paymentRow.locator('[data-financial-field="paymentReference"]').fill('TEST-REF');
+  await paymentRow.locator('[data-financial-field="privateNotes"]').fill('Contrôle e2e');
+  await paymentRow.locator('[data-financial-save]').click();
+  await panel.waitForFunction(() => /Versement reçu/.test(document.querySelector('#sales-list').textContent));
+  const storedFinancial = await sw.evaluate(() => chrome.storage.local.get('vp_sales').then((x) => x.vp_sales.find((s) => s.title === 'Vente à rapprocher')));
+  check('versements : réception, frais et référence enregistrés', /18,00/.test(await panel.textContent('#sales-list')) && storedFinancial && storedFinancial.paymentReference === 'TEST-REF' && storedFinancial.privateNotes === 'Contrôle e2e');
+  check('versements : écart entre 20 € attendus et 18 € reçus détecté', /écart\(s\)/.test(await panel.textContent('#payment-reconciliation')));
   await panel.screenshot({ path: path.join(extDir, 'docs', '5-panel-sombre.png') });
   await panel.click('#theme');
 
