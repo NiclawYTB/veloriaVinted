@@ -43,7 +43,7 @@ function monthlyComparison(rows,month){
  const previousMonth=shiftMonth(month,-1),all=(Array.isArray(rows)?rows:[]).map(normalizeSale);
  const summarizeMonth=m=>summarize(all.filter(s=>s.soldAt.slice(0,7)===m));
  const current=summarizeMonth(month),previous=summarizeMonth(previousMonth);
- const delta={salesCount:current.salesCount-previous.salesCount,revenue:round(current.revenue-previous.revenue),knownProfit:round(current.knownProfit-previous.knownProfit)};
+ const profitComparable=(current.salesCount===0||current.incompleteCount===0)&&(previous.salesCount===0||previous.incompleteCount===0); const delta={salesCount:current.salesCount-previous.salesCount,revenue:round(current.revenue-previous.revenue),knownProfit:profitComparable?round(current.knownProfit-previous.knownProfit):null};
  return {month,previousMonth,current,previous,delta};
 }
 function monthlyHistory(rows,goals={},limit=12){
