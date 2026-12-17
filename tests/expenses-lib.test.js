@@ -71,3 +71,18 @@ test('la sauvegarde complète inclut les dépenses', () => {
   assert.equal(parsed.data.vp_expenses.length, 1);
   assert.equal(parsed.sections[0].label, 'Dépenses');
 });
+
+test('export CSV filtré : mois, catégorie et recherche respectés', () => {
+  const rows = E.filter(month, { from: '2026-12-01', to: '2026-12-31', category: 'travel', q: 'brocante' });
+  const csv = E.toCsv(rows);
+  assert.equal(rows.length, 1);
+  assert.ok(csv.includes('"Essence brocante"'));
+  assert.ok(!csv.includes('"Enveloppes bulles"'));
+  assert.ok(!csv.includes('"Lot de jeux en brocante"'));
+});
+
+test('export CSV filtré : aucun résultat ne génère que les en-têtes', () => {
+  const rows = E.filter(month, { from: '2026-12-01', to: '2026-12-31', category: 'equipment' });
+  assert.equal(rows.length, 0);
+  assert.equal(E.toCsv(rows).split('\r\n').length, 1);
+});

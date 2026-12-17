@@ -114,8 +114,9 @@
   }
 
   function exportCsv() {
-    if (!expenses.length) { $('expense-message').textContent = 'Aucune dépense à exporter.'; return; }
-    const url = URL.createObjectURL(new Blob([E.toCsv(expenses)], { type: 'text/csv;charset=utf-8' }));
+    const rows = E.filter(expenses, { ...period(), category: $('expense-category').value, q: $('expense-search').value });
+    if (!rows.length) { $('expense-message').textContent = 'Aucune dépense à exporter pour ce mois et ces filtres.'; return; }
+    const url = URL.createObjectURL(new Blob([E.toCsv(rows)], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a');
     link.href = url;
     link.download = 'veloria-depenses-' + today() + '.csv';

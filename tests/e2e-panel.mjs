@@ -169,6 +169,10 @@ try {
   await panel.locator('[name="salesCount"]').fill('2');
   await panel.locator('#goals-form button[type="submit"]').click();
   check('objectifs mensuels : progression recalculée après modification', /50\.0 %/.test(await panel.textContent('#goal-progress')));
+  check('objectifs mensuels : comparaison au mois précédent et historique', /Comparaison avec le mois précédent/.test(await panel.textContent('#goal-history')) && await panel.locator('#goal-history .goal-history-row').count() >= 1);
+  const [salesDl] = await Promise.all([panel.waitForEvent('download'), panel.click('#sales-export-csv')]);
+  const salesCsv = await (await import('node:fs/promises')).readFile(await salesDl.path(), 'utf8');
+  check('ventes : export CSV des ventes affichées', /Bénéfice \(€\)/.test(salesCsv) && /Console test/.test(salesCsv));
   await panel.click('[data-tab="home"]');
   await panel.click('#sales-toggle');
   check('objectifs mensuels : valeurs conservées après fermeture et réouverture', await panel.locator('[name="salesCount"]').inputValue() === '2' && /50\.0 %/.test(await panel.textContent('#goal-progress')));
