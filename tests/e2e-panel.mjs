@@ -296,6 +296,7 @@ try {
   const storedFinancial = await sw.evaluate(() => chrome.storage.local.get('vp_sales').then((x) => x.vp_sales.find((s) => s.title === 'Vente à rapprocher')));
   check('versements : réception, frais et référence enregistrés', /18,00/.test(await panel.textContent('#sales-list')) && storedFinancial && storedFinancial.paymentReference === 'TEST-REF' && storedFinancial.privateNotes === 'Contrôle e2e');
   check('versements : écart entre 20 € attendus et 18 € reçus détecté', /écart\(s\)/.test(await panel.textContent('#payment-reconciliation')));
+  await panel.click('[data-tab="listings"]');
   await panel.screenshot({ path: path.join(extDir, 'docs', '5-panel-sombre.png') });
   await panel.click('#theme');
 
