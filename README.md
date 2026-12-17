@@ -37,14 +37,14 @@ Réglages du formulaire (mémorisés) :
 
 ![Formulaire](docs/3-formulaire.png)
 
-## Le panel en détail (v1.6.0)
+## Le panel en détail (v1.7.0)
 
 Refonte visuelle (v1.1.0) : interface type tableau de bord, système de design unifié (couleurs, espacements, rayons, ombres en variables), mode sombre sur toutes les sections, focus clavier visible et contrastes renforcés.
 
 | Fonction | Ce qu'elle fait |
 |---|---|
 | **Onglets** | Une rubrique à la fois : 🏠 **Accueil** · 📦 **Annonces** · 💶 **Ventes** · 🧾 **Dépenses** · 🏷️ **Prix**. Flèches ← → pour passer d'un onglet à l'autre. Le panel s'ouvre sur l'Accueil. |
-| **🏠 Accueil** | Tableau de bord : **Ce mois-ci** (ventes, encaissé, bénéfice des ventes, résultat net après dépenses, barres d'objectifs, raccourcis « + Noter une vente / dépense ») ; **À faire** (réservées à expédier, endormies, brouillons, fiches à compléter, annonces sans prix d'achat, stock à 0, ventes au bénéfice inconnu) : un clic ouvre le bon onglet avec le bon filtre ; puis les chiffres des annonces Vinted. |
+| **🏠 Accueil** | Tableau de bord : **Ce mois-ci** (ventes, encaissé, bénéfice des ventes, résultat net après dépenses, barres d'objectifs, raccourcis « + Noter une vente / dépense ») ; **À faire** (réservées à expédier, endormies, brouillons, fiches à compléter, annonces sans prix d'achat, stock à 0, ventes en attente de versement, ventes au bénéfice inconnu) : un clic ouvre le bon onglet avec le bon filtre ; puis les chiffres des annonces Vinted. |
 | **Chiffres** | En ligne, valeur, vues et favoris avec l'**écart depuis la veille** (+60) et une mini-courbe des vues sur les dernières lectures (une photo par jour, 45 jours, gardée dans le navigateur). |
 | **💤 Endormies** | Annonces en ligne depuis au moins 14 jours (réglable : 7 à 30 j, menu **Outils**) avec 2 favoris ou moins. L'âge part de la dernière republication faite par l'extension, sinon du premier jour où le panel a vu l'annonce (Vinted ne donne pas la date de mise en ligne). Pastille orange sur la carte, filtre dédié, tri « En ligne depuis le plus longtemps ». |
 | **Vues gagnées** | Sur chaque carte, +N vues / +N favoris depuis la lecture d'au moins 20 h avant. Tri « Plus de vues gagnées ». |
@@ -55,7 +55,7 @@ Refonte visuelle (v1.1.0) : interface type tableau de bord, système de design u
 | **Liste de contrôle** | En mode Gestion, sur chaque annonce en ligne ou brouillon : « Préparation 5/9 ». Points vérifiés automatiquement (au moins 3 photos, prix, marque, état d'après l'annonce ; prix d'achat et emplacement d'après tes données) et points à cocher toi-même (description relue, défauts vérifiés, mesures indiquées). Tuile « Fiches à compléter ». Rien n'est complété ni modifié sur Vinted. |
 | **Dépenses** | Sous la vue Ventes : registre des emballages, envois, déplacements, matériel, abonnements et achats d'articles à revendre (date, catégorie, montant, moyen de paiement, référence du justificatif). Par mois : total, dépenses de fonctionnement, achats de stock et **résultat net** = bénéfice connu des ventes − dépenses de fonctionnement (les achats de stock ne sont pas retirés une deuxième fois). Filtres et export CSV (le mois, la catégorie et la recherche affichés). Ce n'est pas un logiciel comptable. |
 | **Sauvegarde complète** | « Tout sauvegarder » télécharge un fichier JSON avec prix d'achat, stock, ventes, objectifs, assistant de prix, préférences et historique des vues. « Restaurer une sauvegarde… » montre un aperçu (nombre actuel → nombre dans la sauvegarde) avant de remplacer quoi que ce soit, et « Annuler le dernier import » remet les données d'avant. Accepte aussi les anciennes sauvegardes de prix d'achat. Ni tes annonces ni tes identifiants Vinted ne sont dans le fichier. |
-| **Ventes** | Historique manuel des ventes conclues, prix réellement encaissé, coût d’achat figé, réduction, frais, port, bénéfice, marge et ROI si les données sont complètes. Recherche et filtres par date. Bénéfice coloré (positif, négatif, inconnu). **Exporter CSV** : les ventes affichées par les filtres, avec les montants calculés ; les données inconnues restent vides. Données locales uniquement. |
+| **Ventes** | Historique manuel des ventes, coût d’achat figé, réduction, frais, bénéfice, marge et ROI si les données sont complètes. Chaque vente possède un statut financier (conclue, paiement en attente, versement reçu, remboursement en attente ou remboursée), un montant de vente distinct du montant réellement versé, les frais constatés, la date et la référence facultative du paiement et des notes privées. Le rapprochement affiche les versements en attente, les écarts vente / reçu, les encaissements sur la période et les fiches incomplètes. Filtre par statut et date. **Exporter CSV** inclut les informations financières ; les données inconnues restent vides. Données locales uniquement. |
 | **Temps avant vente** | Saisie facultative de la date de mise en ligne et de la catégorie. Moyenne, médiane, durée minimale/maximale et statistiques par catégorie ; les ventes sans date connue sont exclues et signalées. Les filtres de période s'appliquent aussi à l'analyse. |
 | **Objectifs mensuels** | Définir des cibles de ventes, de chiffre d’affaires encaissé et de bénéfice connu. Cartes par objectif (valeur, cible, restant ou dépassement, « Objectif atteint »), comparaison avec le mois précédent, historique des 12 derniers mois avec ventes, meilleur mois en chiffre d’affaires et en bénéfice connu. Progression par mois choisi, sauvegardée localement. Les ventes aux données financières incomplètes comptent dans le nombre de ventes et le chiffre d’affaires, mais pas dans le bénéfice. |
 | **Assistant de prix** | Calcul local du plancher de vente après réduction, du prix affiché minimum et du prix conseillé selon coût d’achat, frais fixes / variables, marge et réduction. Fourchette mathématique, négociation, suggestions et historique des 50 dernières estimations. Le bouton d’actualisation recharge aussi les coûts, le stock et les ventes liés à l’article sélectionné. Compare aussi avec les montants réellement encaissés sur les ventes associées au même article ou SKU. Aucune cote de marché inventée et aucune modification Vinted. |
@@ -89,7 +89,7 @@ Idées et pistes étudiées : [docs/IDEES.md](docs/IDEES.md).
 | `panel.html` / `panel.css` / `panel.js` | Panel « Mes annonces » (page de l'extension). Demande les données au service worker (message `panelFetch`), les garde dans `vp_cache`. N'écrit jamais rien sur Vinted. |
 | `panel-lib.js` | Fonctions pures du panel (normalisation d'une annonce, pagination, stats, filtres, tri), testées. |
 | `stock-lib.js` / `stock-ui.js` | Gestion locale des SKU, quantités et emplacements ; export CSV du stock. |
-| `sales-lib.js` / `sales-ui.js` | Historique local des ventes, calculs de rentabilité et analyse du temps avant vente et objectifs mensuels (`vp_sales`, `vp_sales_goals`). |
+| `sales-lib.js` / `sales-ui.js` | Historique local des ventes, statuts financiers, rapprochement des versements, écarts, calculs de rentabilité et analyse du temps avant vente et objectifs mensuels (`vp_sales`, `vp_sales_goals`). |
 | `dashboard-lib.js` / `dashboard-ui.js` | Onglet Accueil : chiffres du mois et liste « À faire » (fonctions pures testées). |
 | `nav-ui.js` | Onglets : une rubrique visible à la fois, événements `vp:tab` (rubrique affichée) et `vp:go` (aller à un onglet avec un filtre). |
 | `checklist-lib.js` / `checklist-ui.js` | Liste de contrôle de préparation d'annonce : points automatiques et manuels, synthèse, cases cochées stockées dans `vp_checklist`. |
@@ -127,9 +127,10 @@ Les estimations sont calculées uniquement à partir des paramètres saisis et, 
 
 ## Ventes et calculs financiers
 
-- Le chiffre d'affaires correspond uniquement au montant réellement encaissé saisi pour la vente. Le prix initial et la réduction sont conservés séparément.
+- Le chiffre d'affaires des ventes conclues et le montant réellement encaissé sont distincts : seul un versement marqué « reçu » et doté d'un montant alimente l'encaissement. Le montant de vente et la réduction sont conservés séparément.
 - Le bénéfice, la marge et le ROI ne sont calculés que si le coût d'achat, les frais de plateforme et les frais de port sont connus. Une case vide signifie « inconnu », jamais zéro.
 - Le coût d'achat et le SKU sont copiés dans la vente au moment de son enregistrement ; les changements ultérieurs du stock ne modifient pas l'historique.
+- Statut financier et informations de rapprochement conservés dans `vp_sales` ; les anciennes ventes avec montant encaissé sont migrées implicitement en « versement reçu ». Aucun nouveau champ n'est rempli par supposition.
 - Clé locale : `vp_sales`. Aucun nouvel endpoint, aucune permission et aucun envoi réseau.
 
 ## Tests

@@ -1,5 +1,6 @@
 (function(root){
 const RESERVED=new Set(['__proto__','constructor','prototype']);
+const FINANCIAL_STATUSES=new Set(['concluded','pending','received','refund_pending','refunded']);
 const round=n=>Math.round((n+Number.EPSILON)*100)/100;
 function amount(v){if(v==null||String(v).trim()==='')return null;const n=Number(String(v).trim().replace(',','.'));if(!Number.isFinite(n)||n<0||n>1000000000)return null;return round(n)}
 function validDate(v){if(typeof v!=='string'||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(v))return false;const d=new Date(v+'T00:00:00.000Z');return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===v}
@@ -8,14 +9,21 @@ function normalizeSale(raw){
  const id=String(raw.id||'').trim(),soldAt=String(raw.soldAt||'');
  if(!id||id.length>128||RESERVED.has(id))throw Error('Identifiant de vente invalide.');
  if(!validDate(soldAt))throw Error('Date de vente invalide.');
- const receivedAmount=amount(raw.receivedAmount);if(receivedAmount==null)throw Error('Le montant réellement encaissé est obligatoire et doit être positif ou nul.');
+ const receivedAmount=amount(raw.receivedAmount);if(raw.receivedAmount!=null&&String(raw.receivedAmount).trim()!==''&&receivedAmount==null)throw Error('Le montant réellement versé doit être un montant positif ou nul.');
+ const saleAmount=amount(raw.saleAmount);if(raw.saleAmount!=null&&String(raw.saleAmount).trim()!==''&&saleAmount==null)throw Error('Le montant de vente doit être un montant positif ou nul.');
+ const financialStatus=raw.financialStatus==null?(receivedAmount!=null?'received':'concluded'):String(raw.financialStatus);
+ if(!FINANCIAL_STATUSES.has(financialStatus))throw Error('Statut financier invalide.');
+ if(financialStatus==='received'&&receivedAmount==null)throw Error('Renseigne le montant réellement versé avant de confirmer la réception.');
+ const actualFees=amount(raw.actualFees);if(raw.actualFees!=null&&String(raw.actualFees).trim()!==''&&actualFees==null)throw Error('Les frais réellement constatés doivent être un montant positif ou nul.');
+ const paidAt=raw.paidAt==null||String(raw.paidAt).trim()===''?null:String(raw.paidAt);
+ if(paidAt!=null&&(!validDate(paidAt)||paidAt<soldAt))throw Error('La date de versement doit être valide et postérieure ou égale à la date de vente.');
  const optional={};for(const k of ['listedPrice','purchaseCost','discount','platformFees','shippingCost']){const v=raw[k],n=amount(v);if(v!=null&&String(v).trim()!==''&&n==null)throw Error('Montant invalide : '+k+'.');optional[k]=n}
  const listedAt=raw.listedAt==null||String(raw.listedAt).trim()===''?null:String(raw.listedAt);
  if(listedAt!=null&&(!validDate(listedAt)||listedAt>soldAt))throw Error('La date de mise en ligne doit être valide et antérieure ou égale à la date de vente.');
- return {id,itemId:raw.itemId==null||String(raw.itemId).trim()==''?null:String(raw.itemId).trim().slice(0,128),sku:String(raw.sku||'').trim().slice(0,64),title:String(raw.title||'').trim().slice(0,240),category:String(raw.category||'').trim().slice(0,80),listedAt,soldAt,receivedAmount,...optional,notes:String(raw.notes||'').trim().slice(0,2000),createdAt:raw.createdAt||new Date().toISOString()};
+ return {id,itemId:raw.itemId==null||String(raw.itemId).trim()==''?null:String(raw.itemId).trim().slice(0,128),sku:String(raw.sku||'').trim().slice(0,64),title:String(raw.title||'').trim().slice(0,240),category:String(raw.category||'').trim().slice(0,80),listedAt,soldAt,saleAmount,financialStatus,receivedAmount,actualFees,paidAt,paymentMethod:String(raw.paymentMethod||'').trim().slice(0,80),paymentReference:String(raw.paymentReference||'').trim().slice(0,160),privateNotes:String(raw.privateNotes||'').trim().slice(0,2000),...optional,notes:String(raw.notes||'').trim().slice(0,2000),createdAt:raw.createdAt||new Date().toISOString()};
 }
-function calculate(raw){const s=normalizeSale(raw),feesKnown=s.platformFees!=null&&s.shippingCost!=null,feesTotal=feesKnown?round(s.platformFees+s.shippingCost):null,profit=s.purchaseCost!=null&&feesKnown?round(s.receivedAmount-s.purchaseCost-feesTotal):null;return {revenue:s.receivedAmount,itemCost:s.purchaseCost,feesTotal,profit,marginPercent:profit!=null&&s.receivedAmount>0?round(profit/s.receivedAmount*100):null,roiPercent:profit!=null&&s.purchaseCost>0?round(profit/s.purchaseCost*100):null,complete:profit!=null}}
-function summarize(rows){const list=(Array.isArray(rows)?rows:[]).map(s=>({calc:calculate(s)})),known=list.filter(x=>x.calc.profit!=null);return {salesCount:list.length,revenue:round(list.reduce((a,x)=>a+x.calc.revenue,0)),knownProfit:round(known.reduce((a,x)=>a+x.calc.profit,0)),completeCount:known.length,incompleteCount:list.length-known.length}}
+function calculate(raw){const s=normalizeSale(raw),revenue=s.financialStatus==='received'?s.receivedAmount:null,feesKnown=s.actualFees!=null||(s.platformFees!=null&&s.shippingCost!=null),feesTotal=s.actualFees!=null?s.actualFees:feesKnown?round(s.platformFees+s.shippingCost):null,profit=revenue!=null&&s.purchaseCost!=null&&feesKnown?round(revenue-s.purchaseCost-feesTotal):null;return {revenue,itemCost:s.purchaseCost,feesTotal,profit,marginPercent:profit!=null&&revenue>0?round(profit/revenue*100):null,roiPercent:profit!=null&&s.purchaseCost>0?round(profit/s.purchaseCost*100):null,complete:profit!=null}}
+function summarize(rows){const list=(Array.isArray(rows)?rows:[]).map(s=>({calc:calculate(s)})),known=list.filter(x=>x.calc.profit!=null),received=list.filter(x=>x.calc.revenue!=null);return {salesCount:list.length,revenue:round(received.reduce((a,x)=>a+x.calc.revenue,0)),receivedCount:received.length,unknownReceiptCount:list.length-received.length,knownProfit:round(known.reduce((a,x)=>a+x.calc.profit,0)),completeCount:known.length,incompleteCount:list.length-known.length}}
 function median(values){if(!values.length)return null;const a=values.slice().sort((x,y)=>x-y),m=Math.floor(a.length/2);return a.length%2?a[m]:round((a[m-1]+a[m])/2)}
 function analyzeTimeToSale(rows,filters={}){
  const all=(Array.isArray(rows)?rows:[]).map(normalizeSale).filter(s=>(!filters.from||s.soldAt>=filters.from)&&(!filters.to||s.soldAt<=filters.to));
@@ -30,15 +38,15 @@ function normalizeGoals(raw={}){if(!raw||typeof raw!=='object'||Array.isArray(ra
 function monthlyProgress(rows,goals,month){
  if(typeof month!=='string'||!/^[0-9]{4}-(0[1-9]|1[0-2])$/.test(month))throw Error('Mois invalide.');
  const targets=normalizeGoals(goals),list=(Array.isArray(rows)?rows:[]).map(normalizeSale).filter(s=>s.soldAt.slice(0,7)===month),summary=summarize(list);
- const progress={salesCount:targets.salesCount==null?null:round(summary.salesCount/targets.salesCount*100),revenue:targets.revenue==null?null:round(summary.revenue/targets.revenue*100),profit:targets.profit==null||summary.completeCount===0?null:round(summary.knownProfit/targets.profit*100)};
+ const progress={salesCount:targets.salesCount==null?null:round(summary.salesCount/targets.salesCount*100),revenue:targets.revenue==null||summary.unknownReceiptCount>0?null:round(summary.revenue/targets.revenue*100),profit:targets.profit==null||summary.completeCount===0?null:round(summary.knownProfit/targets.profit*100)};
  return {month,salesCount:summary.salesCount,revenue:summary.revenue,knownProfit:summary.knownProfit,completeProfitCount:summary.completeCount,incompleteProfitCount:summary.incompleteCount,goals:targets,progress};
 }
 
 function csvCell(value,{text=false}={}){if(value==null)return '';let s=String(value);if(text&&/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'}
 function toCSV(rows){
  const columns=[
-  ['Date',s=>s.soldAt,true],['Article',s=>s.title,true],['Identifiant annonce',s=>s.itemId,true],['SKU',s=>s.sku,true],['Catégorie',s=>s.category,true],
-  ['Encaissé (€)',s=>s.receivedAmount,false],['Coût achat (€)',s=>s.purchaseCost,false],['Frais plateforme (€)',s=>s.platformFees,false],['Port (€)',s=>s.shippingCost,false],
+  ['Date vente',s=>s.soldAt,true],['Article',s=>s.title,true],['Identifiant annonce',s=>s.itemId,true],['SKU',s=>s.sku,true],['Catégorie',s=>s.category,true],
+  ['Statut financier',s=>s.financialStatus,true],['Montant vente (€)',s=>s.saleAmount,false],['Montant versé (€)',s=>s.financialStatus==='received'?s.receivedAmount:null,false],['Date versement',s=>s.paidAt,true],['Moyen de paiement',s=>s.paymentMethod,true],['Référence paiement',s=>s.paymentReference,true],['Frais constatés (€)',s=>s.actualFees,false],['Notes privées',s=>s.privateNotes,true],['Encaissé (€)',s=>s.financialStatus==='received'?s.receivedAmount:null,false],['Coût achat (€)',s=>s.purchaseCost,false],['Frais plateforme (€)',s=>s.platformFees,false],['Port (€)',s=>s.shippingCost,false],
   ['Total frais (€)',s=>calculate(s).feesTotal,false],['Bénéfice (€)',s=>calculate(s).profit,false],['Marge (%)',s=>calculate(s).marginPercent,false],['ROI (%)',s=>calculate(s).roiPercent,false],['Notes',s=>s.notes,true]
  ];
  const lines=[columns.map(([label])=>csvCell(label,{text:true})).join(';')];
@@ -68,6 +76,7 @@ function monthlyHistory(rows,goals={},limit=12){
  return {months:history,bestProfitMonth,bestRevenueMonth};
 }
 
-const api={amount,validDate,normalizeSale,calculate,summarize,analyzeTimeToSale,normalizeGoals,monthlyProgress,shiftMonth,monthlyComparison,monthlyHistory,findDuplicate,normalizeCollection,toCSV};
+function financialSummary(rows,filters={}){const all=normalizeCollection(rows).filter(s=>(!filters.from||s.soldAt>=filters.from)&&(!filters.to||s.soldAt<=filters.to)),pending=all.filter(s=>s.financialStatus==='concluded'||s.financialStatus==='pending'),received=all.filter(s=>s.financialStatus==='received'&&s.receivedAmount!=null),expectedRows=all.filter(s=>s.saleAmount!=null&&s.financialStatus!=='refunded'),expected=expectedRows.reduce((n,s)=>n+s.saleAmount,0),collected=received.reduce((n,s)=>n+s.receivedAmount,0);return {salesCount:all.length,pendingCount:pending.length,receivedCount:received.length,refundPendingCount:all.filter(s=>s.financialStatus==='refund_pending').length,refundedCount:all.filter(s=>s.financialStatus==='refunded').length,expectedAmount:expectedRows.length?round(expected):null,collectedAmount:received.length?round(collected):null,discrepancies:received.filter(s=>s.saleAmount!=null&&round(s.saleAmount-s.receivedAmount)!==0).map(s=>({id:s.id,expected:s.saleAmount,received:s.receivedAmount,difference:round(s.receivedAmount-s.saleAmount)})),incompleteCount:all.filter(s=>s.saleAmount==null||(s.financialStatus==='received'&&!s.paidAt)).length};}
+const api={amount,validDate,FINANCIAL_STATUSES,normalizeSale,calculate,summarize,financialSummary,analyzeTimeToSale,normalizeGoals,monthlyProgress,shiftMonth,monthlyComparison,monthlyHistory,findDuplicate,normalizeCollection,toCSV};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.VPSales=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
