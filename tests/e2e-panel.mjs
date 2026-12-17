@@ -362,7 +362,19 @@ try {
   const storedFinancial = await sw.evaluate(() => chrome.storage.local.get('vp_sales').then((x) => x.vp_sales.find((s) => s.title === 'Vente à rapprocher')));
   check('versements : réception, frais et référence enregistrés', /18,00/.test(await panel.textContent('#sales-list')) && storedFinancial && storedFinancial.paymentReference === 'TEST-REF' && storedFinancial.privateNotes === 'Contrôle e2e');
   check('versements : écart entre 20 € attendus et 18 € reçus détecté', /écart\(s\)/.test(await panel.textContent('#payment-reconciliation')));
-  await panel.click('[data-tab="listings"]');
+  // ---- Après-vente : remboursement effectué sur le versement reçu
+  const lifeRow = panel.locator('.sale-row[data-sale-id]').filter({ hasText: 'Vente à rapprocher' });
+  await lifeRow.locator('.sale-lifecycle summary').click();
+  await lifeRow.locator('.sale-lifecycle-form [name="status"]').selectOption('remboursement_effectue');
+  await lifeRow.locator('.sale-lifecycle-form [name="refundedAmount"]').fill('18');
+  const lifeDialogs = [];
+  const onLifeDialog = (d) => { lifeDialogs.push(d.message()); d.accept(); };
+  panel.on('dialog', onLifeDialog);
+  await lifeRow.locator('.sale-lifecycle-form button[type="submit"]').click();
+  for (let i = 0; i < 50; i++) { const r = await sw.evaluate(() => chrome.storage.local.get('vp_sales').then((x) => x.vp_sales.find((s) => s.title === 'Vente à rapprocher')?.lifecycle?.refundedAmount)); if (r === 18) break; await panel.waitForTimeout(100); }
+  panel.off('dialog', onLifeDialog);
+  const refundedSale = await sw.evaluate(() => chrome.storage.local.get('vp_sales').then((x) => x.vp_sales.find((s) => s.title === 'Vente à rapprocher')));
+  check('après-vente : remboursement enregistré sur le versement reçu, historique conservé', refundedSale.financialStatus === 'received' && refundedSale.lifecycle.status === 'remboursement_effectue' && refundedSale.lifecycle.history.length >= 2, lifeDialogs.join(' | '));  await panel.click('[data-tab="listings"]');
   await panel.screenshot({ path: path.join(extDir, 'docs', '5-panel-sombre.png') });
   await panel.click('#theme');
 
