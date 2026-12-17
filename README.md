@@ -37,7 +37,7 @@ Réglages du formulaire (mémorisés) :
 
 ![Formulaire](docs/3-formulaire.png)
 
-## Le panel en détail (v1.8.0)
+## Le panel en détail (v1.9.0)
 
 Refonte visuelle (v1.1.0) : interface type tableau de bord, système de design unifié (couleurs, espacements, rayons, ombres en variables), mode sombre sur toutes les sections, focus clavier visible et contrastes renforcés.
 
@@ -52,6 +52,7 @@ Refonte visuelle (v1.1.0) : interface type tableau de bord, système de design u
 | **Republier depuis le panel** | **Sélectionner** (ou survoler une carte) → cocher les annonces en ligne, ou **+ Endormies** → **Republier…** → mêmes réglages que le formulaire du profil (délai, limite par jour, plage horaire, ordre aléatoire) → **Lancer**. Le lot tourne dans l'onglet de travail habituel, avec tous les garde-fous ci-dessous. Bandeau d'avancement dans le panel avec **Pause / Reprendre / Arrêter**. 50 annonces au plus. |
 | **Par marque** | Nombre d'annonces en ligne, valeur, vues et favoris moyens par marque ; un clic filtre la liste. |
 | **Gestion** | Bouton qui affiche sur les cartes le prix d'achat, le stock (SKU, quantité, emplacement), l'étiquette privée et la liste de contrôle. Caché par défaut pour garder des cartes lisibles. |
+| **Estimer** | En mode Gestion, sous le prix d'achat et l'écart : bouton **Estimer**. Reprend l'estimateur de l'appli Cote (marque, modèle, type, état ; prix ramenés au même état ; prix aberrants écartés) et compare l'annonce à **tes autres annonces et tes ventes** du même article. Affiche l'estimation, le prix pour vendre vite et le prix si tu peux attendre, la confiance, le nombre de comparables et l'écart avec ton prix. S'il y a moins de 3 comparables, il le dit au lieu d'inventer un prix. Le lien « Comparer sur Vinted ↗ » ouvre la recherche Vinted de l'article : c'est toi qui l'ouvres, l'extension n'envoie aucune requête. |
 | **Journal des mouvements de stock** | Dans Annonces → Gestion : achats, ventes, retours, pertes, articles endommagés, corrections et ajustements exceptionnels, avec date, motif et quantités avant / après. Le stock existant devient un solde de départ, sans historique inventé. Aucune annonce Vinted ne crée de mouvement automatiquement. |
 | **Étiquettes privées** | En mode Gestion : « À photographier », « À vérifier », « À baisser », « À vendre en lot », « Prioritaire », puis filtre par étiquette. Jamais envoyées à Vinted. |
 | **Liste de contrôle** | En mode Gestion, sur chaque annonce en ligne ou brouillon : « Préparation 5/9 ». Points vérifiés automatiquement (au moins 3 photos, prix, marque, état ; prix d'achat et emplacement) et points à cocher toi-même (description relue, défauts vérifiés, mesures indiquées). Rien n'est modifié sur Vinted. |
@@ -101,6 +102,7 @@ Idées et pistes étudiées : [docs/IDEES.md](docs/IDEES.md).
 | `nav-ui.js` | Onglets : une rubrique visible à la fois, événements `vp:tab` (rubrique affichée) et `vp:go` (aller à un onglet avec un filtre). |
 | `checklist-lib.js` / `checklist-ui.js` | Liste de contrôle de préparation d'annonce : points automatiques et manuels, synthèse, cases cochées stockées dans `vp_checklist`. |
 | `expenses-lib.js` / `expenses-ui.js` | Registre local des dépenses (`vp_expenses`) : validation, synthèse par période et catégorie, résultat net, export CSV aux formules neutralisées. |
+| `estimate-lib.js` / `estimate-ui.js` / `cote/` | Bouton « Estimer » des cartes. `cote/estim.js` et `cote/brands.js` viennent de l'appli Cote (sans modification), `cote/stats.js` leur fournit les fonctions de texte et de statistiques. Comparables : `vp_cache` et `vp_sales` ; aucune requête, rien n'est stocké. |
 | `reminders-lib.js` | Réglages du rappel quotidien (`vp_reminder_settings`) et calcul de la prochaine heure locale ; l'alarme et la notification sont dans `background.js`. |
 | `backup-lib.js` / `backup-ui.js` | Sauvegarde complète versionnée (`schemaVersion` 1) : export, validation stricte section par section, aperçu, point de restauration (`vp_restore_point`) et annulation. N'exporte jamais `vp_cache` ni les clés `vr_`. |
 | `pricing-lib.js` / `pricing-ui.js` | Calculs purs du prix plancher, prix conseillé, marge, fourchette, comparaison avec les ventes réellement encaissées et négociation ; paramètres et historique des estimations locaux (`vp_pricing_settings`, `vp_pricing_history`). |

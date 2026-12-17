@@ -230,6 +230,7 @@ body:not([data-tab="listings"]) #selbar {
    Les tuiles de l'Accueil (coût suivi, stock, fiches à compléter) restent toujours visibles. */
 body:not(.manage) .inventory-cost,
 body:not(.manage) .inventory-delta,
+body:not(.manage) .estimate,
 body:not(.manage) .stock-fields,
 body:not(.manage) .checklist {
   display: none;
@@ -2966,3 +2967,25 @@ body.manage .private-tag-control {
 .sale-history{display:grid;gap:var(--space-2);margin:var(--space-3) 0;padding-left:22px}
 .sale-history li{padding:var(--space-2) var(--space-3);background:var(--surface-2);border-radius:var(--radius)}
 .sale-history li span{margin-left:var(--space-2);color:var(--muted);font-size:var(--text-xs)}
+
+/* Estimation du prix (mode Gestion) */
+.estimate {
+  margin: var(--space-1) 0 var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+.estimate-btn {
+  padding: 2px var(--space-2);
+  font-size: var(--text-xs);
+}
+.estimate-result:not(:empty) {
+  margin-top: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+.estimate-main strong { color: var(--text); }
+.estimate[data-gap="high"] .estimate-meta { color: var(--orange); }
+.estimate[data-gap="low"] .estimate-meta { color: var(--teal-d); }
+.estimate-link { color: var(--accent-text); }

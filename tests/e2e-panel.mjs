@@ -154,7 +154,15 @@ try {
   check('mode Gestion : prix d’achat et stock visibles', await panel.locator('.inventory-cost-input').first().isVisible() && await panel.locator('.stock-fields').first().isVisible());
   await panel.waitForFunction(() => document.querySelector('#stock-movements')?.classList.contains('is-manage'));
   check('journal des mouvements visible en mode Gestion', await panel.locator('#stock-movements').isVisible());
-  check('migration prudente : quantité existante conservée sans historique inventé', await panel.locator('#stock-moves-history').textContent().then((t) => /Aucun mouvement/.test(t)) && await panel.locator('#stock-moves-balance').textContent() === '1');
+
+  // ---- Estimation (mode Gestion) : calcul local, lien de comparaison Vinted ouvert seulement par l'utilisateur
+  const est = panel.locator('.card[data-item-id="1001"] .estimate');
+  check('estimation : bouton « Estimer » visible en mode Gestion', await est.locator('[data-estimate]').isVisible());
+  const hitsBeforeEstimate = hits.length;
+  await est.locator('[data-estimate]').click();
+  await est.locator('.estimate-link').waitFor();
+  check('estimation : résultat ou raison affiché, avec un lien de recherche Vinted', /comparables|Estimation/.test(await est.textContent()) && /^https:\/\/www\.vinted\.fr\/catalog\?search_text=/.test(await est.locator('.estimate-link').getAttribute('href')), await est.textContent());
+  check('estimation : aucune requête vers Vinted', hits.length === hitsBeforeEstimate);  check('migration prudente : quantité existante conservée sans historique inventé', await panel.locator('#stock-moves-history').textContent().then((t) => /Aucun mouvement/.test(t)) && await panel.locator('#stock-moves-balance').textContent() === '1');
   await panel.click('#stock-moves-add');
   await panel.selectOption('#stock-moves-form [name="itemId"]', '1001');
   await panel.selectOption('#stock-moves-form [name="type"]', 'purchase');
@@ -177,6 +185,7 @@ try {
   check('liste de contrôle : points automatiques non modifiables', await cl.locator('li input[disabled]').count() === 6);
   await panel.click('#manage');
   check('liste de contrôle : cachée hors mode Gestion', !(await cl.isVisible()));
+  check('estimation : cachée hors mode Gestion', !(await est.isVisible()));
 
   // ---- Étiquettes privées : locales, filtrables et persistantes
   await panel.click('#manage');
