@@ -93,6 +93,16 @@ try {
   check('À faire : endormies, brouillons et réservées comptés', /3\s*annonces endormies/.test(todoText) && /1\s*brouillon à publier/.test(todoText) && /1\s*annonce réservée/.test(todoText), todoText);
   check('À faire : annonces sans prix d’achat', /\d+\s*annonces en ligne sans prix d’achat/.test(todoText));
   check('Accueil : chiffres du mois', /Ce mois-ci/.test(await panel.textContent('#dash')) && /Résultat net/.test(await panel.textContent('#dash')));
+  await panel.locator('.dash-customize summary').click();
+  await panel.locator('[data-dashboard-widget="month"]').uncheck();
+  await panel.waitForFunction(() => !document.querySelector('#dash .dash-month'));
+  const dashPrefs = await sw.evaluate(() => chrome.storage.local.get('vp_ui').then((x) => x.vp_ui.dashboardWidgets));
+  check('personnalisation : bloc Ce mois-ci masqué et préférence mémorisée', dashPrefs && dashPrefs.month === false);
+  await panel.locator('[data-dashboard-widget="month"]').check();
+  await panel.waitForSelector('#dash .dash-month');
+  await panel.locator('[data-dashboard-reset]').click();
+  await panel.waitForFunction(() => !document.querySelector('#dash [data-dashboard-widget]'));
+  check('personnalisation : réinitialisation des blocs', await sw.evaluate(() => chrome.storage.local.get('vp_ui').then((x) => !x.vp_ui.dashboardWidgets)));
   await panel.click('[data-todo="stale"]');
   check('clic sur « endormies » : onglet Annonces filtré', await panel.evaluate(() => document.body.dataset.tab === 'listings') && await panel.locator('.card').count() === 3 && /\bon\b/.test(await panel.getAttribute('[data-status="stale"]', 'class')));
   await panel.click('[data-status="all"]');
