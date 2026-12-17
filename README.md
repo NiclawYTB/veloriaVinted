@@ -37,7 +37,7 @@ Réglages du formulaire (mémorisés) :
 
 ![Formulaire](docs/3-formulaire.png)
 
-## Le panel en détail (v1.6.0)
+## Le panel en détail (v1.7.0)
 
 Refonte visuelle (v1.1.0) : interface type tableau de bord, système de design unifié (couleurs, espacements, rayons, ombres en variables), mode sombre sur toutes les sections, focus clavier visible et contrastes renforcés.
 
@@ -51,7 +51,7 @@ Refonte visuelle (v1.1.0) : interface type tableau de bord, système de design u
 | **Republier depuis le panel** | **Sélectionner** (ou survoler une carte) → cocher les annonces en ligne, ou **+ Endormies** → **Republier…** → mêmes réglages que le formulaire du profil (délai, limite par jour, plage horaire, ordre aléatoire) → **Lancer**. Le lot tourne dans l'onglet de travail habituel, avec tous les garde-fous ci-dessous. Bandeau d'avancement dans le panel avec **Pause / Reprendre / Arrêter**. 50 annonces au plus. |
 | **Par marque** | Nombre d'annonces en ligne, valeur, vues et favoris moyens par marque ; un clic filtre la liste. |
 | **Gestion** | Bouton qui affiche sur les cartes le prix d'achat et le stock (SKU, quantité, emplacement). Caché par défaut pour garder des cartes lisibles. |
-| **Outils ▾** | Exports CSV (inventaire, stock), sauvegarde / import des prix d'achat, **sauvegarde complète** et réglage « Endormie après ». |
+| **Outils ▾** | Exports CSV (inventaire, stock), sauvegarde / import des prix d'achat, **sauvegarde complète**, réglage « Endormie après » et **rappel quotidien configurable** des annonces endormies. |
 | **Liste de contrôle** | En mode Gestion, sur chaque annonce en ligne ou brouillon : « Préparation 5/9 ». Points vérifiés automatiquement (au moins 3 photos, prix, marque, état d'après l'annonce ; prix d'achat et emplacement d'après tes données) et points à cocher toi-même (description relue, défauts vérifiés, mesures indiquées). Tuile « Fiches à compléter ». Rien n'est complété ni modifié sur Vinted. |
 | **Dépenses** | Sous la vue Ventes : registre des emballages, envois, déplacements, matériel, abonnements et achats d'articles à revendre (date, catégorie, montant, moyen de paiement, référence du justificatif). Par mois : total, dépenses de fonctionnement, achats de stock et **résultat net** = bénéfice connu des ventes − dépenses de fonctionnement (les achats de stock ne sont pas retirés une deuxième fois). Filtres et export CSV (le mois, la catégorie et la recherche affichés). Ce n'est pas un logiciel comptable. |
 | **Sauvegarde complète** | « Tout sauvegarder » télécharge un fichier JSON avec prix d'achat, stock, ventes, objectifs, assistant de prix, préférences et historique des vues. « Restaurer une sauvegarde… » montre un aperçu (nombre actuel → nombre dans la sauvegarde) avant de remplacer quoi que ce soit, et « Annuler le dernier import » remet les données d'avant. Accepte aussi les anciennes sauvegardes de prix d'achat. Ni tes annonces ni tes identifiants Vinted ne sont dans le fichier. |
@@ -59,6 +59,7 @@ Refonte visuelle (v1.1.0) : interface type tableau de bord, système de design u
 | **Temps avant vente** | Saisie facultative de la date de mise en ligne et de la catégorie. Moyenne, médiane, durée minimale/maximale et statistiques par catégorie ; les ventes sans date connue sont exclues et signalées. Les filtres de période s'appliquent aussi à l'analyse. |
 | **Objectifs mensuels** | Définir des cibles de ventes, de chiffre d’affaires encaissé et de bénéfice connu. Cartes par objectif (valeur, cible, restant ou dépassement, « Objectif atteint »), comparaison avec le mois précédent, historique des 12 derniers mois avec ventes, meilleur mois en chiffre d’affaires et en bénéfice connu. Progression par mois choisi, sauvegardée localement. Les ventes aux données financières incomplètes comptent dans le nombre de ventes et le chiffre d’affaires, mais pas dans le bénéfice. |
 | **Assistant de prix** | Calcul local du plancher de vente après réduction, du prix affiché minimum et du prix conseillé selon coût d’achat, frais fixes / variables, marge et réduction. Fourchette mathématique, négociation, suggestions et historique des 50 dernières estimations. Le bouton d’actualisation recharge aussi les coûts, le stock et les ventes liés à l’article sélectionné. Compare aussi avec les montants réellement encaissés sur les ventes associées au même article ou SKU. Aucune cote de marché inventée et aucune modification Vinted. |
+| **Rappels quotidiens** | Activation/désactivation et heure locale dans Outils. Une notification apparaît au plus une fois par jour si des annonces endormies sont présentes dans le dernier cache complet. Aucun lancement de republication. |
 | **Mode sombre** | 🌙 / ☀️, mémorisé ; suit le réglage du système au premier lancement. |
 | **Clavier** | `/` pour chercher, `Échap` pour quitter la sélection. |
 
@@ -94,6 +95,7 @@ Idées et pistes étudiées : [docs/IDEES.md](docs/IDEES.md).
 | `nav-ui.js` | Onglets : une rubrique visible à la fois, événements `vp:tab` (rubrique affichée) et `vp:go` (aller à un onglet avec un filtre). |
 | `checklist-lib.js` / `checklist-ui.js` | Liste de contrôle de préparation d'annonce : points automatiques et manuels, synthèse, cases cochées stockées dans `vp_checklist`. |
 | `expenses-lib.js` / `expenses-ui.js` | Registre local des dépenses (`vp_expenses`) : validation, synthèse par période et catégorie, résultat net, export CSV aux formules neutralisées. |
+| `reminders-lib.js` | Normalisation des réglages de rappel et calcul de la prochaine heure locale, fonctions pures testées. |
 | `backup-lib.js` / `backup-ui.js` | Sauvegarde complète versionnée (`schemaVersion` 1) : export, validation stricte section par section, aperçu, point de restauration (`vp_restore_point`) et annulation. N'exporte jamais `vp_cache` ni les clés `vr_`. |
 | `pricing-lib.js` / `pricing-ui.js` | Calculs purs du prix plancher, prix conseillé, marge, fourchette, comparaison avec les ventes réellement encaissées et négociation ; paramètres et historique des estimations locaux (`vp_pricing_settings`, `vp_pricing_history`). |
 | `inventory-lib.js` / `inventory-ui.js` | Suivi local des prix d'achat, calcul d'écarts indicatifs, synthèse du coût suivi et export CSV et sauvegarde/restauration JSON versionnée des coûts. Aucune donnée financière n'est envoyée à Vinted ni à un serveur. |
@@ -170,3 +172,8 @@ La version précédente est conservée dans `backup-0.2.0/`.
 - **Publication automatique** : désactivée. Il faut d'abord relever dans une capture HAR la publication d'un brouillon (bouton de publication sur `/items/{id}/edit`).
 - **Session d'envoi** : le brouillon réutilise l'`uploadSessionId` fourni par la page Modifier de l'ancienne annonce. C'est cohérent avec le site, mais à confirmer au premier essai réel. En cas de refus, le panneau affiche le code et le message de Vinted.
 - **Grille du profil** : la carte est détectée de façon générique (plus grand bloc autour du lien qui ne contient qu'une annonce). Si Vinted change sa page au point de casser la sélection, il faudra le DOM d'une carte.
+
+
+### Rappels quotidiens
+
+Les rappels sont désactivés par défaut. Active-les dans **Outils → Réglages**, puis choisis l'heure locale. Veloria vérifie uniquement le cache local de la dernière lecture complète et affiche une notification si des annonces sont endormies selon le seuil choisi. Un clic ouvre le panel ; aucune annonce n'est modifiée, publiée ou republiée automatiquement. Les réglages sont inclus dans la sauvegarde complète.
