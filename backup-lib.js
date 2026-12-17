@@ -7,6 +7,7 @@
   const Sales = isNode ? require('./sales-lib.js') : root.VPSales;
   const Expenses = isNode ? require('./expenses-lib.js') : root.VPExpenses;
   const Checklist = isNode ? require('./checklist-lib.js') : root.VPChecklist;
+  const ListingTags = isNode ? require('./listing-tags-lib.js') : root.VPListingTags;
 
   const APP = 'veloria-vinted';
   const KIND = 'full';
@@ -144,6 +145,7 @@
     { key: 'vp_sales_goals', label: 'Objectifs mensuels', clean: cleanGoals },
     { key: 'vp_expenses', label: 'Dépenses', clean: cleanExpenses },
     { key: 'vp_checklist', label: 'Listes de contrôle des annonces', clean: (v) => Checklist.normalizeManual(v) },
+    { key: 'vp_listing_tags', label: 'Étiquettes privées des annonces', clean: (v) => ListingTags.clean(v) },
     { key: 'vp_pricing_settings', label: 'Réglages de l’assistant de prix', clean: cleanPricingSettings },
     { key: 'vp_pricing_history', label: 'Historique des estimations de prix', clean: cleanPricingHistory },
     { key: 'vp_ui', label: 'Préférences d’affichage', clean: cleanUi },
