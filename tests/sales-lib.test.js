@@ -29,7 +29,7 @@ test('objectifs négatifs, nuls ou ventes non entières refusés',()=>{assert.th
 test('mois invalide refusé',()=>assert.throws(()=>S.monthlyProgress([base],goals,'2026-13')));
 
 test('export CSV : en-têtes et montants calculés',()=>{const csv=S.toCSV([base]);assert.match(csv,/Date/);assert.match(csv,/Encaissé \(€\)/);assert.match(csv,/"25"/);assert.match(csv,/"11\.5"/)});
-test('export CSV : champs textuels échappés et protégés contre les formules',()=>{const csv=S.toCSV([{...base,title:'=HYPERLINK("https://example.com")',notes:'ligne; suivante'}]);assert.match(csv,/"'=HYPERLINK\(""https://example.com"")"/);assert.match(csv,/"ligne; suivante"/)});
+test('export CSV : champs textuels échappés et protégés contre les formules',()=>{const csv=S.toCSV([{...base,title:'=HYPERLINK("https://example.com")',notes:'ligne; suivante'}]);assert.ok(csv.includes('"\'=HYPERLINK(""https://example.com"")"'));assert.match(csv,/"ligne; suivante"/)});
 test('export CSV : les données financières inconnues restent vides',()=>{const csv=S.toCSV([{...base,purchaseCost:'',platformFees:''}]);const cells=csv.split('\r\n')[1].split(';');assert.equal(cells[5],'"25"');assert.equal(cells[6],'');assert.equal(cells[7],'');assert.equal(cells[8],'"2"');assert.ok(cells.slice(9,13).every(x=>x===''));assert.equal(cells[13],'""')});
 test('export CSV : liste vide conserve uniquement les en-têtes',()=>assert.equal(S.toCSV([]).split('\r\n').length,1));
 test('mois précédent gère le changement d’année',()=>assert.equal(S.shiftMonth('2027-01',-1),'2026-12'));

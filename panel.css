@@ -2748,3 +2748,7 @@ p.sales-hint {
     text-align: left;
   }
 }
+
+.goal-history .sales-hint + .goals-head {
+  margin-top: var(--space-4);
+}
