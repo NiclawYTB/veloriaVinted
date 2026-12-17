@@ -47,8 +47,8 @@
       '<div class="analytics-kpis">' +
       card(number(result.summary.online), 'Annonces en ligne') + card(number(result.summary.views), 'Vues cumulées') +
       card(number(result.summary.favourites), 'Favoris cumulés') +
-      card(signed(result.summary.viewsGain), 'Vues gagnées', pct(result.summary.viewsChangePercent)) +
-      card(signed(result.summary.favouritesGain), 'Favoris gagnés', pct(result.summary.favouritesChangePercent)) + '</div>' +
+      card(signed(result.summary.viewsGain), 'Vues gagnées', pct(result.summary.viewsChangePercent) + ' · ' + result.summary.measuredViewsCount + ' annonces suivies') +
+      card(signed(result.summary.favouritesGain), 'Favoris gagnés', pct(result.summary.favouritesChangePercent) + ' · ' + result.summary.measuredFavouritesCount + ' annonces suivies') + '</div>' +
       '<section class="analytics-section"><h3>Classement des annonces</h3><div class="analytics-tabs"><button class="btn ' + (state.ranking === 'views' ? 'primary' : '') + '" data-ranking="views">Plus de vues</button><button class="btn ' + (state.ranking === 'favourites' ? 'primary' : '') + '" data-ranking="favourites">Plus de favoris</button></div>' +
       table(rankRows, state.ranking === 'views' ? 'views' : 'favourites', state.ranking === 'views' ? 'Vues' : 'Favoris') + '</section>' +
       '<section class="analytics-section"><h3>Signaux à examiner</h3>' +

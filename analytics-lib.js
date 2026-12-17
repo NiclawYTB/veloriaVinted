@@ -88,11 +88,15 @@
     });
     const measured = !!(latest && baseline);
     const onlineRows = rows.filter((r) => r.status === 'online');
-    const currentViewsGain = measured ? onlineRows.reduce((n, r) => n + (r.viewsGain || 0), 0) : null;
-    const currentFavouritesGain = measured ? onlineRows.reduce((n, r) => n + (r.favouritesGain || 0), 0) : null;
+    const sumKnown = (list, key) => {
+      const known = list.map((r) => r[key]).filter((v) => v != null);
+      return { count: known.length, value: known.length ? known.reduce((n, v) => n + v, 0) : null };
+    };
+    const currentViews = sumKnown(onlineRows, 'viewsGain');
+    const currentFavourites = sumKnown(onlineRows, 'favouritesGain');
     const previousMeasured = !!(baseline && previous);
-    const previousViews = previousMeasured ? onlineRows.reduce((n, r) => n + (r.previousViewsGain || 0), 0) : null;
-    const previousFavourites = previousMeasured ? onlineRows.reduce((n, r) => n + (r.previousFavouritesGain || 0), 0) : null;
+    const previousViews = previousMeasured ? sumKnown(onlineRows, 'previousViewsGain') : { count: 0, value: null };
+    const previousFavourites = previousMeasured ? sumKnown(onlineRows, 'previousFavouritesGain') : { count: 0, value: null };
     const compare = (current, old) => current == null || old == null || old === 0 ? null : round(((current - old) / Math.abs(old)) * 100);
     const online = rows.filter((r) => r.status === 'online');
     const ranked = (key) => rows.slice().sort((a, b) => b[key] - a[key] || a.title.localeCompare(b.title, 'fr'));
@@ -102,10 +106,11 @@
       summary: {
         online: online.length, views: online.reduce((n, r) => n + r.views, 0),
         favourites: online.reduce((n, r) => n + r.favourites, 0),
-        viewsGain: currentViewsGain, favouritesGain: currentFavouritesGain,
-        previousViewsGain: previousViews, previousFavouritesGain: previousFavourites,
-        viewsChangePercent: compare(currentViewsGain, previousViews),
-        favouritesChangePercent: compare(currentFavouritesGain, previousFavourites),
+        viewsGain: currentViews.value, favouritesGain: currentFavourites.value,
+        measuredViewsCount: currentViews.count, measuredFavouritesCount: currentFavourites.count,
+        previousViewsGain: previousViews.value, previousFavouritesGain: previousFavourites.value,
+        viewsChangePercent: compare(currentViews.value, previousViews.value),
+        favouritesChangePercent: compare(currentFavourites.value, previousFavourites.value),
       },
       rows, byViews: ranked('views'), byFavourites: ranked('favourites'),
       lowGrowth: measured ? online.filter((r) => r.viewsGain != null && r.viewsGain <= 0) : [],

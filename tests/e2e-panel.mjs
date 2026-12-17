@@ -101,8 +101,10 @@ try {
   check('onglet Analyse : classements et alertes', /Classement des annonces/.test(await panel.textContent('#analytics-app')) && /Signaux à examiner/.test(await panel.textContent('#analytics-app')));
   check('analyse : évolution issue des snapshots réels', await panel.locator('.analytics-period-note').count() === 1 && /Vues gagnées/.test(await panel.textContent('#analytics-app')));
   await panel.selectOption('[data-category-id="1001"]', 'Jeux vidéo');
+  await panel.waitForFunction(async () => (await chrome.storage.local.get('vp_listing_categories')).vp_listing_categories?.['1001'] === 'Jeux vidéo');
   check('catégorie privée conservée localement', await sw.evaluate(() => chrome.storage.local.get('vp_listing_categories').then((x) => x.vp_listing_categories['1001'])) === 'Jeux vidéo');
   await panel.selectOption('#analytics-category', 'Jeux vidéo');
+  await panel.waitForFunction(() => document.querySelectorAll('[data-category-id]').length === 1);
   check('filtre de catégorie privée', await panel.locator('[data-category-id="1001"]').count() === 1);
   await panel.click('[data-tab="home"]');
   await panel.click('[data-todo="stale"]');
