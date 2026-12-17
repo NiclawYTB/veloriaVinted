@@ -109,7 +109,7 @@
       form.reset();
       updateDirection();
       render();
-      document.querySelectorAll('#stats .stock-stats').forEach((node) => node.remove());
+      document.dispatchEvent(new CustomEvent('vp:stock-updated'));
       show('Mouvement enregistré : le stock est à jour.');
     } catch (error) {
       $('#stock-moves-form-message').textContent = error.message || 'Impossible d’enregistrer ce mouvement.';
