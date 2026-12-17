@@ -100,6 +100,16 @@
     showMessage('Stock enregistré localement.');
   });
 
+  document.addEventListener('vp:stock-updated', async () => {
+    document.querySelectorAll('#stats .stock-stats').forEach((node) => node.remove());
+    await load();
+    document.querySelectorAll('#grid [data-stock-key="quantity"]').forEach((input) => {
+      const id = input.dataset.stockId;
+      const record = S.normalizeRecord(records[id], id);
+      if (record) input.value = String(record.quantity);
+    });
+  });
+
   $('#export-stock-csv')?.addEventListener('click', async () => {
     const stored = await chrome.storage.local.get('vp_cache');
     const items = stored.vp_cache && Array.isArray(stored.vp_cache.items) ? stored.vp_cache.items : [];
