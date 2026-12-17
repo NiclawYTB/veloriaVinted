@@ -145,6 +145,10 @@ try {
   await panel.waitForFunction(() => document.querySelector('.card[data-item-id="1001"] [data-private-tag]')?.value === 'to-photo');
   const savedTags = await sw.evaluate(() => chrome.storage.local.get('vp_listing_tags').then((x) => x.vp_listing_tags));
   check('étiquette privée enregistrée localement', savedTags && savedTags['1001'] === 'to-photo');
+  await panel.reload();
+  await panel.waitForSelector('.card[data-item-id="1001"]', { state: 'attached' });
+  await panel.click('[data-tab="listings"]');
+  check('étiquette conservée après réouverture du panel', await panel.locator('.card[data-item-id="1001"] [data-private-tag]').inputValue() === 'to-photo');
   await panel.selectOption('#tag-filter', 'to-photo');
   check('filtre par étiquette privée', await panel.locator('.card').count() === 1 && await panel.locator('.card').first().getAttribute('data-item-id') === '1001');
   await panel.selectOption('#tag-filter', 'all');
