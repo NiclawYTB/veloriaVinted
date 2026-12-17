@@ -3036,6 +3036,7 @@ body.manage .private-tag-control {
 .card .body > .stock-fields { order: 13; }
 .card .body > .private-tag-control { order: 14; }
 .card .body > .checklist { order: 15; }
+.card .body > .ai-sugg { order: 4; }
 .card .body > .acts { order: 20; }
 
 /* Bloc Gestion : séparé du résumé de l'annonce par un filet. */
@@ -3089,3 +3090,24 @@ body.manage .grid.list .card .body > .checklist { flex: 1 1 200px; margin: 0; }
 }
 .tools-filters .tag-filter { margin-top: 0; }
 .tools-filters .tag-filter select { min-width: 160px; }
+/* Suggestions de l'IA (cartes) et dialogues d'échange */
+.ai-sugg {
+  margin-top: var(--space-2);
+  border: 1px solid var(--teal-line);
+  border-radius: var(--radius);
+  background: var(--tint);
+  font-size: var(--text-xs);
+}
+.ai-sugg > summary { padding: var(--space-1) var(--space-2); color: var(--accent-text); font-weight: var(--weight-semibold); cursor: pointer; }
+.ai-sugg[open] > summary { border-bottom: 1px solid var(--teal-line); }
+.ai-sugg .ai-advice { margin: var(--space-2); color: var(--text); }
+.ai-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-1) var(--space-2); align-items: baseline; padding: 2px var(--space-2); }
+.ai-row b { color: var(--muted); font-weight: var(--weight-medium); }
+.ai-row span { color: var(--text); overflow-wrap: anywhere; }
+.ai-desc span { white-space: pre-wrap; max-height: 9em; overflow: auto; }
+.ai-foot { margin: var(--space-2); color: var(--muted); }
+.grid.list .card .body > .ai-sugg { flex: 1 1 100%; order: 16; }
+.ai-steps { margin: 0 0 var(--space-3); padding-left: var(--space-5); line-height: 1.6; }
+.ai-opt { display: flex; gap: var(--space-2); align-items: center; }
+#ai-import-dialog textarea { width: 100%; min-height: 180px; font: inherit; font-size: var(--text-sm); }
+#ai-import-result.err { color: var(--red); }

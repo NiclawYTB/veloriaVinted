@@ -300,6 +300,7 @@ const HANDLERS = {
       price: typeof it.price === 'string' ? it.price.slice(0, 20) : null,
       fullSize: it.fullSize && typeof it.fullSize === 'object' ? it.fullSize : {},
       stats: it.stats && typeof it.stats === 'object' ? { views: Number(it.stats.views) || 0, favourites: Number(it.stats.favourites) || 0 } : null,
+      edits: VR.cleanEdits(it.edits),
     }));
     if (!items.length) return { ok: false, error: 'aucune annonce valide' };
     const mode = msg.mode === 'tab' ? 'tab' : 'worker';
@@ -332,7 +333,7 @@ const HANDLERS = {
     const item = q.items.find((i) => i.id === c.itemId) || {};
     return {
       job: {
-        runId: q.runId, itemId: c.itemId, title: item.title, fullSize: item.fullSize || {}, reloaded: c.reloaded,
+        runId: q.runId, itemId: c.itemId, title: item.title, fullSize: item.fullSize || {}, edits: item.edits || null, reloaded: c.reloaded,
         mode: q.mode, index: q.items.findIndex((i) => i.id === c.itemId) + 1, total: q.items.length,
       },
     };

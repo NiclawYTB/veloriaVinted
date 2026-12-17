@@ -153,6 +153,24 @@
     };
   }
 
+  // Modifications demandées pour le nouveau brouillon (suggestions de l'IA acceptées) : titre, description, prix.
+  // Tout le reste vient de l'annonce. Une valeur invalide est ignorée, jamais tronquée.
+  function cleanEdits(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const e = {};
+    const t = typeof raw.title === 'string' ? raw.title.replace(/\s+/g, ' ').trim() : '';
+    if (t && t.length <= 100) e.title = t;
+    const d = typeof raw.description === 'string' ? raw.description.replace(/\r\n?/g, '\n').trim() : '';
+    if (d && d.length <= 2000) e.description = d;
+    const p = Number(raw.price);
+    if (raw.price != null && Number.isFinite(p) && p >= 1 && p <= 100000) e.price = Math.round(p * 100) / 100;
+    return Object.keys(e).length ? e : null;
+  }
+  function applyEdits(model, raw) {
+    const e = cleanEdits(raw);
+    return e ? { ...model, ...e } : model;
+  }
+
   // ======================================================================= brouillon
   const nz = (v) => (v === undefined ? null : v);
 
@@ -391,7 +409,7 @@
   const api = {
     flightFromScripts, jsonAfter, parseRows, clean, readEditPage, buildDraft, pickPhotoUrl,
     isFatalStatus, isTransientStatus, retry, apiHeaders, countToday, guardInfo,
-    normalizeSettings, autoDeleteCandidates, withinWindow, nextRunAt, startAt, resumeAt, createQueue, nextPending, startItem, applyResult,
+    normalizeSettings, autoDeleteCandidates, cleanEdits, applyEdits, withinWindow, nextRunAt, startAt, resumeAt, createQueue, nextPending, startItem, applyResult,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.VRLib = api;

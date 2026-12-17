@@ -387,20 +387,41 @@ try {
   await panel.screenshot({ path: path.join(extDir, 'docs', '5-panel-sombre.png') });
   await panel.click('#theme');
 
-  await panel.click('#select');
-  check('sélection : seules les annonces en ligne ont une case', await panel.locator('[data-pick]').count() === N - 3);
+  // ---- Échange avec une IA : export avec consignes, import de la réponse, suggestion sur la carte
+  await panel.click('#tools-menu > summary');
+  await panel.click('#ai-export');
+  check('IA : fenêtre d’export avec les étapes', await panel.locator('#ai-export-dialog').isVisible() && /annonce\(s\) dans le fichier/.test(await panel.textContent('#ai-export-info')));
+  const [aiDl] = await Promise.all([panel.waitForEvent('download'), panel.click('#ai-download')]);
+  const aiText = readFileSync(await aiDl.path(), 'utf8');
+  check('IA : fichier .md avec consignes et toutes les annonces en JSON', /^veloria-annonces-ia-\d{4}-\d{2}-\d{2}\.md$/.test(aiDl.suggestedFilename()) && aiText.startsWith(`# Mes annonces Vinted — ${N} articles`) && aiText.includes('"id": "1001"') && aiText.includes('"prix_achat"'), aiText.slice(0, 120) + ' … ' + aiText.slice(aiText.indexOf('"id": "1001"') - 5, aiText.indexOf('"id": "1001"') + 400));
+  await panel.locator('#ai-export-dialog button[value="cancel"]').click();
+  await panel.click('#tools-menu > summary');
+  await panel.click('#ai-import');
+  await panel.fill('#ai-reply', 'Bilan : tes prix sont bas.\n```json\n{"version":1,"articles":[{"id":"1001","titre":"Article 1 en très bon état, taille M","prix":15,"conseil":"Peu de favoris : titre plus précis."},{"id":"424242","titre":"inconnu"}]}\n```');
+  await panel.click('#ai-import-go');
+  await panel.waitForFunction(() => /importée/.test(document.querySelector('#ai-import-result').textContent));
+  check('IA : réponse importée, identifiant inconnu ignoré', /1 suggestion\(s\) importée\(s\), 1 ignorée/.test(await panel.textContent('#ai-import-result')), await panel.textContent('#ai-import-result'));
+  await panel.locator('#ai-import-dialog button[value="cancel"]').click();
+  const aiBox = panel.locator('.card[data-item-id="1001"] .ai-sugg');
+  await aiBox.waitFor();
+  await aiBox.locator('summary').click();
+  check('IA : suggestion sur la carte (conseil, titre, prix actuel → proposé)', /Peu de favoris/.test(await aiBox.textContent()) && /Article 1 en très bon état, taille M/.test(await aiBox.textContent()) && /€ → 15,00\s€/.test(await aiBox.textContent()), await aiBox.textContent());
+
+  await panel.click('#select');  check('sélection : seules les annonces en ligne ont une case', await panel.locator('[data-pick]').count() === N - 3);
   await panel.locator('.card[data-item-id="1010"] [data-pick]').check();
   await panel.click('#sel-stale');
   check('« + Endormies » ajoute les 3 endormies', (await panel.textContent('#selcount')).startsWith('4 annonces'));
   await panel.click('#sel-go');
   check('fenêtre de lot avec la liste', await panel.locator('#relist').isVisible() && await panel.locator('#relist-list li').count() === 4);
   await panel.screenshot({ path: path.join(extDir, 'docs', '6-panel-lot.png') });
+  check('fenêtre de lot : option « suggestions de l’IA » proposée et cochée (1 annonce)', await panel.locator('#relist-ai-row').isVisible() && await panel.locator('#relist-form [name="applyAi"]').isChecked() && /\(1 annonce\)/.test(await panel.textContent('#relist-ai-label')));
   check('fenêtre de lot : « supprimer l’ancienne dès que la nouvelle est en ligne » cochée par défaut', await panel.locator('#relist-form [name="autoDelete"]').isChecked());
   await panel.click('#relist-go');
   await panel.waitForSelector('#queue:not([hidden])', { timeout: 10000 });
   const q = await sw.evaluate(() => chrome.storage.local.get('vr_queue').then((x) => x.vr_queue));
   check('lot créé : onglet de travail, site vinted.fr, 4 annonces', q && q.mode === 'worker' && q.origin === 'https://www.vinted.fr' && q.items.length === 4, q && q.mode);
   check('lot créé avec la suppression automatique demandée', q && q.settings && q.settings.autoDelete === true);
+  check('lot créé : suggestion de l’IA transmise pour l’annonce 1001 seulement', q.items.find((i) => i.id === '1001')?.edits?.title === 'Article 1 en très bon état, taille M' && q.items.find((i) => i.id === '1001')?.edits?.price === 15 && q.items.filter((i) => i.edits).length === 1, JSON.stringify(q.items.map((i) => [i.id, i.edits])));
   check('bandeau du lot dans le panel', /0\/4/.test(await panel.textContent('#queue')));
   await panel.click('#queue [data-q="stop"]');
   await panel.waitForFunction(() => !/En cours|En pause/.test(document.querySelector('#queue').textContent) || document.querySelector('#queue').hidden, null, { timeout: 10000 });

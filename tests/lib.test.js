@@ -384,3 +384,14 @@ test('suppression automatique : seulement si demandée, nouvelle VUE en ligne, j
   assert.deepEqual(pick([d({ at: now - 8 * 864e5 })]), [], 'trop ancienne');
   assert.equal(VR.normalizeSettings({ autoDelete: 1 }).autoDelete, true);
 });
+test('suggestions de l’IA acceptées : titre, description et prix remplacés dans le brouillon, le reste intact', () => {
+  const model = { title: 'Ancien', description: 'Ancienne', price: 21, brandId: 7, catalogId: 3, colorIds: [1] };
+  const m = VR.applyEdits(model, { title: '  Pull  Zara laine ', description: 'Nouvelle\r\ndescription', price: '18.5' });
+  assert.deepEqual(m, { title: 'Pull Zara laine', description: 'Nouvelle\ndescription', price: 18.5, brandId: 7, catalogId: 3, colorIds: [1] });
+  const d = VR.buildDraft(m, [1], 'sess').draft;
+  assert.equal(d.title, 'Pull Zara laine');
+  assert.equal(d.price, 18.5);
+  assert.equal(d.brand_id, 7);
+  assert.equal(VR.applyEdits(model, null), model, 'sans suggestion : brouillon identique à l’annonce');
+  assert.deepEqual(VR.applyEdits(model, { title: 'x'.repeat(101), price: 0, description: '   ' }), model, 'valeurs invalides ignorées, jamais tronquées');
+});

@@ -108,6 +108,8 @@
     });
   }
 
+  self.VPPanel = { enriched: () => enriched() };
+
   // ------------------------------------------------------------------ affichage
   function render() {
     document.body.classList.toggle('dark', ui.theme === 'dark');
@@ -231,6 +233,11 @@
     $('#relist-today').textContent = `· déjà ${today} aujourd’hui`;
     $('#relist-list').innerHTML = items.map((it) => `<li>${it.thumb ? `<img src="${esc(it.thumb)}" alt="" referrerpolicy="no-referrer">` : '<span class="ph"></span>'}
       <span class="t">${esc(it.title)}</span><span class="muted">${esc(P.money(it.price))}${it.age != null ? ` · ${it.age} j` : ''}</span></li>`).join('');
+    const ai = (await chrome.storage.local.get('vp_ai_suggestions')).vp_ai_suggestions || {};
+    const withAi = items.filter((it) => VPAi.editsFor(ai[String(it.id)])).length;
+    $('#relist-ai-row').hidden = !withAi;
+    f.elements.applyAi.checked = !!withAi;
+    $('#relist-ai-label').textContent = `Mettre les suggestions de l’IA dans les nouveaux brouillons (${withAi} annonce${withAi > 1 ? 's' : ''})`;
     $('#relist-err').hidden = true;
     $('#relist').showModal();
   }
@@ -244,7 +251,8 @@
     raw.autoDelete = f.elements.autoDelete.checked;
     const settings = VR.normalizeSettings(raw);
     await chrome.storage.local.set({ [SETTINGS_KEY]: settings });
-    const items = data.items.filter((it) => selected.has(it.id)).map(P.relistPayload);
+    const ai = f.elements.applyAi.checked ? (await chrome.storage.local.get('vp_ai_suggestions')).vp_ai_suggestions || {} : {};
+    const items = data.items.filter((it) => selected.has(it.id)).map((it) => ({ ...P.relistPayload(it), edits: VPAi.editsFor(ai[String(it.id)]) }));
     const r = await send({ type: 'startQueue', mode: 'worker', items, settings, origin: data.origin });
     if (!r || !r.ok) {
       const e = $('#relist-err');

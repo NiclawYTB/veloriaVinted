@@ -340,3 +340,17 @@ test('lot avec « supprimer l’ancienne dès que la nouvelle est en ligne » : 
   assert.equal(b.state.local.vr_drafts[0].deleteError, 'Suppression refusée (403)');
   assert.equal(b.state.local.vr_drafts[0].deleted, false);
 });
+test('lot avec suggestions de l’IA : modifications validées gardées dans la file et transmises à la page', async () => {
+  const b = browser();
+  await sleep(20);
+  b.state.tabs.set(PROFILE, { url: `${ORIGIN}/member/42` });
+  const r = await b.send({ type: 'startQueue', mode: 'worker', settings: { minDelayMin: 1, maxDelayMin: 1, shuffle: false },
+    items: [{ id: '1', title: 'Annonce 1', edits: { title: 'Pull Zara laine', price: 18.5, description: 'x'.repeat(5000) } }, { id: '2', title: 'Annonce 2', edits: { foo: 1 } }] }, PROFILE);
+  assert.equal(r.ok, true, r.error);
+  await sleep(120);
+  assert.deepEqual(b.queue().items[0].edits, { title: 'Pull Zara laine', price: 18.5 });
+  assert.equal(b.queue().items[1].edits, null);
+  const tab = b.queue().current.tabId;
+  const job = (await b.send({ type: 'getJob', itemId: '1' }, tab)).job;
+  assert.deepEqual(job.edits, { title: 'Pull Zara laine', price: 18.5 });
+});
