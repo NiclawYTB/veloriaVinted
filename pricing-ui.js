@@ -6,7 +6,7 @@
   const COSTS_KEY = 'vp_purchase_costs';
   const STOCK_KEY = 'vp_stock_records';
   const $ = (id) => document.getElementById(id);
-  const fields = ['cost', 'fixedFees', 'feePercent', 'marginPercent', 'discountPercent', 'minimumPrice', 'askingPrice', 'offerPrice'];
+  const fields = ['cost', 'fixedFees', 'feePercent', 'marginPercent', 'discountPercent', 'minimumPrice', 'askingPrice', 'offerPrice', 'counterPrice'];
   let items = [], costs = {}, stock = {}, sales = [], history = [], currentResult = null;
 
   const money = (value) => value == null || !Number.isFinite(Number(value)) ? '—' :
@@ -30,7 +30,7 @@
       cost: value('pricing-cost'), fixedFees: value('pricing-fixed-fees'),
       feePercent: value('pricing-fee-percent'), marginPercent: value('pricing-margin'),
       discountPercent: value('pricing-discount'), minimumPrice: value('pricing-floor'),
-      askingPrice: value('pricing-asking'), offerPrice: value('pricing-offer'),
+      askingPrice: value('pricing-asking'), offerPrice: value('pricing-offer'), counterPrice: value('pricing-counter'),
       itemId: $('pricing-item').value || null,
       title: items.find((x) => String(x.id) === $('pricing-item').value)?.title || 'Estimation manuelle',
     };
@@ -102,6 +102,7 @@
       const row = make('div', 'pricing-offer-row');
       row.append(make('b', '', entry.label), make('span', '', money(entry.price)),
         make('strong', entry.profit < 0 ? 'down' : 'up', 'Bénéfice : ' + money(entry.profit)),
+        make('small', '', 'Marge ' + (entry.margin == null ? '—' : entry.margin.toFixed(1).replace('.', ',') + ' %') + ' · ROI ' + (entry.roi == null ? '—' : entry.roi.toFixed(1).replace('.', ',') + ' %')),
         make('em', entry.belowFloor ? 'down' : 'up', entry.belowFloor ? 'Sous le plancher' : 'Au-dessus du plancher'));
       negotiation.append(row);
       if (entry.label === 'Prix affiché' && result.discountPercent > 0) {
@@ -143,6 +144,15 @@
       row.append(make('span', '', entry.title + ' · ' + date),
         make('strong', '', money(entry.recommendedPrice)),
         make('small', '', 'Plancher ' + money(entry.minimumPrice) + ' · bénéfice ' + money(entry.potentialProfit)));
+      const remove = make('button', 'btn', 'Supprimer');
+      remove.type = 'button';
+      remove.addEventListener('click', async () => {
+        history = history.filter((candidate) => candidate !== entry);
+        await chrome.storage.local.set({ [HISTORY_KEY]: history });
+        renderHistory();
+        showMessage('Simulation supprimée de l’historique.');
+      });
+      row.append(remove);
       root.append(row);
     });
   }
@@ -155,7 +165,7 @@
     history = P.trimHistory(stored[HISTORY_KEY]);
     sales = Array.isArray(stored.vp_sales) ? stored.vp_sales : [];
     populateItems();
-    const ids = { cost: 'cost', fixedFees: 'fixed-fees', feePercent: 'fee-percent', marginPercent: 'margin', discountPercent: 'discount', minimumPrice: 'floor', askingPrice: 'asking', offerPrice: 'offer' };
+    const ids = { cost: 'cost', fixedFees: 'fixed-fees', feePercent: 'fee-percent', marginPercent: 'margin', discountPercent: 'discount', minimumPrice: 'floor', askingPrice: 'asking', offerPrice: 'offer', counterPrice: 'counter' };
     for (const [key, id] of Object.entries(ids)) if (prefs[key] != null) setValue('pricing-' + id, prefs[key]);
     renderHistory();
     render();
@@ -182,12 +192,14 @@
     saveSettings();
   });
   fields.forEach((key) => {
-    const id = { cost: 'cost', fixedFees: 'fixed-fees', feePercent: 'fee-percent', marginPercent: 'margin', discountPercent: 'discount', minimumPrice: 'floor', askingPrice: 'asking', offerPrice: 'offer' }[key];
+    const id = { cost: 'cost', fixedFees: 'fixed-fees', feePercent: 'fee-percent', marginPercent: 'margin', discountPercent: 'discount', minimumPrice: 'floor', askingPrice: 'asking', offerPrice: 'offer', counterPrice: 'counter' }[key];
     $('pricing-' + id).addEventListener('input', () => { render(); saveSettings(); });
   });
   $('pricing-save').addEventListener('click', async () => {
     if (!currentResult || !currentResult.valid) return showMessage('Corrige les paramètres avant d’enregistrer.', true);
-    const entry = P.createHistoryEntry(inputData(), currentResult);
+    const savedInput = inputData();
+    const entry = P.createHistoryEntry(savedInput, currentResult);
+    entry.scenarios = P.simulateOffers(savedInput).proposals;
     history = P.trimHistory([entry, ...history]);
     await chrome.storage.local.set({ [HISTORY_KEY]: history });
     renderHistory();
