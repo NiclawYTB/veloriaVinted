@@ -43,7 +43,7 @@ Refonte visuelle (v1.1.0) : interface type tableau de bord, système de design u
 
 | Fonction | Ce qu'elle fait |
 |---|---|
-| **Onglets** | Une rubrique à la fois : 🏠 **Accueil** · 📦 **Annonces** · 💶 **Ventes** · 🧾 **Dépenses** · 🏷️ **Prix**. Flèches ← → pour passer d'un onglet à l'autre. Le panel s'ouvre sur l'Accueil. |
+| **Onglets** | Une rubrique à la fois : 🏠 **Accueil** · 📦 **Annonces** · 📊 **Analyse** · 💶 **Ventes** · 🧾 **Dépenses** · 🏷️ **Prix**. Flèches ← → pour passer d'un onglet à l'autre. Le panel s'ouvre sur l'Accueil. |
 | **📊 Analyse** | Classements des annonces par vues et favoris, évolution sur 7 / 14 / 30 jours à partir des snapshots réels, signaux de faible progression, vues sans nouveaux favoris et favoris sans vente enregistrée. Analyse par marque et catégorie privée définie manuellement. Aucun chiffre n’est estimé ; les données restent locales. |
 | **🏠 Accueil** | Tableau de bord : **Ce mois-ci** (ventes, encaissé, bénéfice des ventes, résultat net après dépenses, barres d'objectifs, raccourcis « + Noter une vente / dépense ») ; **À faire** (réservées à expédier, endormies, brouillons, fiches à compléter, annonces sans prix d'achat, stock à 0, ventes au bénéfice inconnu) : un clic ouvre le bon onglet avec le bon filtre ; puis les chiffres des annonces Vinted. |
 | **Chiffres** | En ligne, valeur, vues et favoris avec l'**écart depuis la veille** (+60) et une mini-courbe des vues sur les dernières lectures (une photo par jour, 45 jours, gardée dans le navigateur). |

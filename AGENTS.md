@@ -7,9 +7,10 @@
 Extension Opera/Chrome **Manifest V3**, sans aucune dépendance ni étape de build : du JavaScript simple, chargé tel quel (`opera://extensions` → « Charger l'extension non empaquetée »). Usage **personnel** : un revendeur qui gère ses annonces Vinted.
 
 - **Republier** une annonce, seule ou par lots : chaque annonce devient un **brouillon complet** (photos, catégorie, marque, taille, état…). C'est l'utilisateur qui publie.
-- **Panel « Mes annonces »** (v1.6.0), ouvert au clic sur l'icône, organisé en **5 onglets** :
+- **Panel « Mes annonces »** (v1.6.0), ouvert au clic sur l'icône, organisé en **6 onglets** :
   - 🏠 **Accueil** : tableau de bord (chiffres du mois, objectifs, liste « À faire » cliquable, chiffres des annonces) ;
   - 📦 **Annonces** : toutes les annonces, marques, recherche, filtres, tri, mode Gestion (coûts, stock, liste de contrôle), sélection et **lot de republication** ;
+  - 📊 **Analyse** : classements, évolution et signaux des annonces à partir de l’historique local ;
   - 💶 **Ventes** : historique des ventes réelles, bénéfice, objectifs mensuels et historique, temps avant vente, export CSV ;
   - 🧾 **Dépenses** : registre des dépenses et résultat net ;
   - 🏷️ **Prix** : assistant de prix.
@@ -139,7 +140,7 @@ En cas de doute sur une règle, **s'arrêter et demander** plutôt que deviner.
 
 Cette section est la **mémoire produit du projet**. Les agents doivent conserver ces idées même lorsqu'elles ne sont pas traitées dans la PR en cours. Ne pas les supprimer ni les remplacer par une roadmap plus courte sans accord explicite du propriétaire. Avant chaque nouvelle PR, vérifier si une idée ci-dessous existe déjà partiellement dans le code ou dans une PR ouverte afin d'éviter les doublons.
 
-### État actuel du dépôt (v1.6.0, 17/12/2026) — déjà fait, ne pas refaire
+### État actuel du dépôt (v1.7.0, 17/12/2026) — déjà fait, ne pas refaire
 
 | Brique | Où | Statut |
 |---|---|---|

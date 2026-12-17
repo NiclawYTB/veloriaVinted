@@ -9,7 +9,7 @@
     const out = {};
     if (!value || typeof value !== 'object' || Array.isArray(value)) return out;
     for (const [id, category] of Object.entries(value)) {
-      if (!/^[A-Za-z0-9_-]{1,128}$/.test(id) || typeof category !== 'string') continue;
+      if (!/^[A-Za-z0-9_-]{1,128}$/.test(id) || ['__proto__', 'constructor', 'prototype'].includes(id) || typeof category !== 'string') continue;
       const clean = category.trim().slice(0, 40);
       if (CATEGORIES.includes(clean)) out[id] = clean;
     }

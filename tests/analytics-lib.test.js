@@ -59,3 +59,8 @@ test('les annonces vendues et les statuts hors ligne ne sont pas incluses dans l
   const r = A.analyze({ items, snaps, days: 7 });
   assert.equal(r.lowGrowth.length, 0);
 });
+
+test('ignore les clés de prototype dans les catégories privées', () => {
+  const r = A.normalizeCategories({ '__proto__': 'Autre', constructor: 'Maison', prototype: 'Autre', '9': 'Maison' });
+  assert.deepEqual(r, { '9': 'Maison' });
+});
