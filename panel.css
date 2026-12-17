@@ -280,3 +280,14 @@ body.sales-mode #queue,body.sales-mode #stats,body.sales-mode #brands,body.sales
 .goal-track { height: 7px; overflow: hidden; margin: 9px 0 6px; border-radius: 10px; background: var(--line); }
 .goal-track i { display: block; height: 100%; border-radius: inherit; background: var(--teal); }
 @media (max-width: 600px) { .sales-goals { margin: 14px 12px; } }
+
+
+/* Historique et comparaison des objectifs mensuels */
+.goal-history { margin-top: 16px; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+.goal-comparison { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 10px 0 14px; }
+.goal-comparison-item { display: flex; justify-content: space-between; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; }
+.goal-comparison-item span, .goal-history-row span { color: var(--muted); font-size: 12px; }
+.goal-history-row { display: flex; justify-content: space-between; gap: 14px; padding: 10px 0; border-top: 1px solid var(--line); }
+.goal-history-row > div { display: flex; flex-direction: column; gap: 3px; }
+.goal-history-row > div:last-child { text-align: right; }
+@media (max-width: 520px) { .goal-history-row { flex-direction: column; gap: 6px; } .goal-history-row > div:last-child { text-align: left; } }

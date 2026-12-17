@@ -27,3 +27,9 @@ test('objectifs mensuels : bénéfice incomplet exclu mais vente comptée',()=>{
 test('objectifs vides désactivent la progression',()=>{const p=S.monthlyProgress([base],{},'2026-12');assert.equal(p.progress.salesCount,null);assert.equal(p.progress.revenue,null)});
 test('objectifs négatifs, nuls ou ventes non entières refusés',()=>{assert.throws(()=>S.normalizeGoals({revenue:-1}));assert.throws(()=>S.normalizeGoals({profit:0}));assert.throws(()=>S.normalizeGoals({salesCount:1.5}))});
 test('mois invalide refusé',()=>assert.throws(()=>S.monthlyProgress([base],goals,'2026-13')));
+
+test('mois précédent gère le changement d’année',()=>assert.equal(S.shiftMonth('2027-01',-1),'2026-12'));
+test('comparaison mensuelle calcule les écarts sur les données encaissées et bénéfices connus',()=>{const older={...base,id:'older',soldAt:'2026-11-15',receivedAmount:20,purchaseCost:8,platformFees:1,shippingCost:1};const c=S.monthlyComparison([base,older],'2026-12');assert.equal(c.previousMonth,'2026-11');assert.deepEqual(c.delta,{salesCount:0,revenue:5,knownProfit:3.5})});
+test('historique mensuel classe les mois et identifie le meilleur bénéfice calculable',()=>{const older={...base,id:'older',soldAt:'2026-11-15',receivedAmount:20,purchaseCost:8,platformFees:1,shippingCost:1};const h=S.monthlyHistory([base,older],{},12);assert.deepEqual(h.months.map(x=>x.month),['2026-12','2026-11']);assert.equal(h.bestProfitMonth.month,'2026-12');assert.equal(h.bestRevenueMonth.month,'2026-12')});
+test('historique ignore les ventes dont le bénéfice est incomplet pour le meilleur mois bénéficiaire',()=>{const unknown={...base,id:'unknown',soldAt:'2026-12-20',purchaseCost:''};const h=S.monthlyHistory([unknown],{},12);assert.equal(h.bestProfitMonth,null)});
+test('historique vide sans vente retourne des meilleurs mois nuls',()=>{const h=S.monthlyHistory([],{},12);assert.deepEqual(h,{months:[],bestProfitMonth:null,bestRevenueMonth:null})});

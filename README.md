@@ -156,3 +156,8 @@ La version précédente est conservée dans `backup-0.2.0/`.
 - **Publication automatique** : désactivée. Il faut d'abord relever dans une capture HAR la publication d'un brouillon (bouton de publication sur `/items/{id}/edit`).
 - **Session d'envoi** : le brouillon réutilise l'`uploadSessionId` fourni par la page Modifier de l'ancienne annonce. C'est cohérent avec le site, mais à confirmer au premier essai réel. En cas de refus, le panneau affiche le code et le message de Vinted.
 - **Grille du profil** : la carte est détectée de façon générique (plus grand bloc autour du lien qui ne contient qu'une annonce). Si Vinted change sa page au point de casser la sélection, il faudra le DOM d'une carte.
+
+
+## Objectifs mensuels — amélioration 1.0.5
+
+Le suivi compare maintenant les résultats du mois sélectionné au mois précédent (ventes, chiffre d'affaires réellement encaissé et bénéfice connu), affiche le restant ou le dépassement de chaque objectif et conserve un historique des 12 derniers mois avec ventes. Le meilleur mois en bénéfice n'est déterminé qu'à partir des ventes dont le coût et les frais sont connus ; les données incomplètes restent visibles comme telles.
