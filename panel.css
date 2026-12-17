@@ -216,26 +216,22 @@ h4 {
   color: var(--red);
 }
 
-/* Règle logique : en vue Ventes, la grille et ses outils sont masqués. */
-body.sales-mode #queue,
-body.sales-mode #stats,
-body.sales-mode #brands,
-body.sales-mode .tools,
-body.sales-mode .count,
-body.sales-mode #grid,
-body.sales-mode #empty,
-body.sales-mode #selbar {
+/* Règle logique : une seule rubrique (onglet) visible à la fois, gérée par nav-ui.js. */
+.pane:not(.on) {
   display: none !important;
 }
 
-/* Règle logique : les champs de gestion ne s'affichent qu'en mode Gestion (body.manage). */
+/* La barre de sélection n'a de sens que dans l'onglet Annonces. */
+body:not([data-tab="listings"]) #selbar {
+  display: none !important;
+}
+
+/* Règle logique : les champs de gestion des cartes ne s'affichent qu'en mode Gestion (body.manage).
+   Les tuiles de l'Accueil (coût suivi, stock, fiches à compléter) restent toujours visibles. */
 body:not(.manage) .inventory-cost,
 body:not(.manage) .inventory-delta,
 body:not(.manage) .stock-fields,
-body:not(.manage) .inventory-stats,
-body:not(.manage) .stock-stats,
-body:not(.manage) .checklist,
-body:not(.manage) .checklist-stats {
+body:not(.manage) .checklist {
   display: none;
 }
 
@@ -361,6 +357,232 @@ body:not(.manage) .checklist-stats {
 
 body.selecting .page {
   padding-bottom: 96px;
+}
+
+/* Onglets des rubriques, sous l'en-tête */
+.tabs {
+  display: flex;
+  gap: var(--space-1);
+  padding: 0 var(--gutter);
+  overflow-x: auto;
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+  scrollbar-width: none;
+}
+
+.tab {
+  flex: none;
+  min-height: 46px;
+  padding: 0 var(--space-4);
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tab:hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
+
+.tab.on {
+  color: var(--accent-text);
+  border-bottom-color: var(--teal);
+  font-weight: var(--weight-semibold);
+}
+
+.tab:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: -4px;
+}
+
+/* Rubrique affichée */
+.pane.on {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.pane-title {
+  margin: var(--space-2) 0 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  letter-spacing: .02em;
+  text-transform: uppercase;
+}
+
+/* Accueil : tableau de bord */
+.dash-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--space-4);
+}
+
+.dash-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+}
+
+.dash-card h2 {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+.dash-card h2 small {
+  margin-left: var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.dash-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--space-3);
+}
+
+.dash-tile {
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  background: var(--surface-2);
+  border-radius: var(--radius);
+}
+
+.dash-tile b {
+  display: block;
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-bold);
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dash-tile span {
+  display: block;
+  margin-top: var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.dash-tile.neg b {
+  color: var(--red);
+}
+
+.dash-goals {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.dash-goal-head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.dash-goal-head span:last-child {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-goal .goal-track {
+  margin: var(--space-1) 0 0;
+}
+
+.dash-note,
+.dash-ok {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.dash-ok {
+  padding: var(--space-4);
+  border-radius: var(--radius);
+  background: var(--green-soft);
+  color: var(--green);
+  font-weight: var(--weight-semibold);
+}
+
+.dash-link {
+  align-self: flex-start;
+}
+
+.dash-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: auto;
+}
+
+.dash-todo ul {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dash-todo-row {
+  display: grid;
+  grid-template-columns: 44px 1fr auto;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.dash-todo-row:hover {
+  border-color: var(--teal);
+  background: var(--tint);
+}
+
+.dash-todo-row:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+
+.dash-todo-row b {
+  display: grid;
+  place-items: center;
+  height: 32px;
+  border-radius: var(--radius-pill);
+  background: var(--orange-soft);
+  color: var(--orange);
+  font-size: var(--text-lg);
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-todo-row i {
+  color: var(--muted);
+  font-style: normal;
+}
+
+@media (max-width: 900px) {
+  .dash-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 
@@ -1921,11 +2143,6 @@ p.sales-hint {
 }
 
 /* Registre des dépenses (sous la vue Ventes) */
-.expenses-app {
-  margin-top: var(--space-5);
-  padding-top: var(--space-5);
-  border-top: 1px solid var(--line);
-}
 
 .expenses-month {
   display: flex;

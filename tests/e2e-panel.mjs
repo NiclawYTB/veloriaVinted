@@ -86,6 +86,17 @@ try {
   const stat = await panel.locator('.stat b').first().textContent();
   check('compteur « En ligne » juste', stat === String(N - 3), stat);
 
+  // ---- Onglets et tableau de bord (Accueil)
+  check('onglet Accueil affiché à l’ouverture', await panel.evaluate(() => document.body.dataset.tab === 'home') && await panel.locator('#dash').isVisible() && !(await panel.locator('#grid').isVisible()));
+  await panel.waitForSelector('#dash .dash-todo');
+  const todoText = await panel.textContent('#dash .dash-todo');
+  check('À faire : endormies, brouillons et réservées comptés', /3\s*annonces endormies/.test(todoText) && /1\s*brouillon à publier/.test(todoText) && /1\s*annonce réservée/.test(todoText), todoText);
+  check('À faire : annonces sans prix d’achat', /\d+\s*annonces en ligne sans prix d’achat/.test(todoText));
+  check('Accueil : chiffres du mois', /Ce mois-ci/.test(await panel.textContent('#dash')) && /Résultat net/.test(await panel.textContent('#dash')));
+  await panel.click('[data-todo="stale"]');
+  check('clic sur « endormies » : onglet Annonces filtré', await panel.evaluate(() => document.body.dataset.tab === 'listings') && await panel.locator('.card').count() === 3 && /\bon\b/.test(await panel.getAttribute('[data-status="stale"]', 'class')));
+  await panel.click('[data-status="all"]');
+
   await panel.fill('#q', 'noel');
   check('recherche sans accent', await panel.locator('.card').count() === 1 && /Pull Noël/.test(await panel.locator('.card .title').first().textContent()));
   await panel.fill('#q', '');
@@ -158,12 +169,13 @@ try {
   await panel.locator('[name="salesCount"]').fill('2');
   await panel.locator('#goals-form button[type="submit"]').click();
   check('objectifs mensuels : progression recalculée après modification', /50\.0 %/.test(await panel.textContent('#goal-progress')));
-  await panel.click('#sales-toggle');
+  await panel.click('[data-tab="home"]');
   await panel.click('#sales-toggle');
   check('objectifs mensuels : valeurs conservées après fermeture et réouverture', await panel.locator('[name="salesCount"]').inputValue() === '2' && /50\.0 %/.test(await panel.textContent('#goal-progress')));
 
   // ---- Registre des dépenses (sous la vue Ventes)
-  check('dépenses : registre affiché avec la vue Ventes', await panel.locator('#expenses-app').isVisible() && /Aucune dépense/.test(await panel.textContent('#expense-list')));
+  await panel.click('[data-tab="expenses"]');
+  check('dépenses : registre affiché dans l’onglet Dépenses', await panel.locator('#expenses-app').isVisible() && /Aucune dépense/.test(await panel.textContent('#expense-list')));
   const addExpense = async (category, amount, label) => {
     await panel.locator('#expense-form [name="date"]').fill(soldAt);
     await panel.selectOption('#expense-form [name="category"]', category);
@@ -185,11 +197,17 @@ try {
   const storedExp = await sw.evaluate(() => chrome.storage.local.get('vp_expenses').then((x) => x.vp_expenses));
   check('dépenses : enregistrées localement', Array.isArray(storedExp) && storedExp.length === 2);
   await panel.click('#sales-toggle');
-  check('dépenses : masquées en dehors de la vue Ventes', !(await panel.locator('#expenses-app').isVisible()));
-  await panel.click('#sales-toggle');
-  await panel.click('#sales-toggle');
+  check('dépenses : masquées en dehors de l’onglet Dépenses', !(await panel.locator('#expenses-app').isVisible()));
+  await panel.click('[data-tab="home"]');
+  await panel.waitForFunction(() => /5,50/.test(document.querySelector('#dash .dash-month').textContent));
+  const monthText = await panel.textContent('#dash .dash-month');
+  check('Accueil : vente du mois, encaissé et résultat net après dépenses (10 − 4,50)', /20,00/.test(monthText) && /5,50/.test(monthText) && /Ventes/.test(monthText), monthText);
+  check('Accueil : barres d’objectifs du mois', await panel.locator('#dash .dash-goal').count() === 3);
+  await panel.click('#dash [data-go*="expenses"]');
+  check('Accueil : « + Noter une dépense » ouvre l’onglet Dépenses', await panel.locator('#expense-form').isVisible());
 
-  await panel.click('#pricing-assistant summary');
+  await panel.click('[data-tab="pricing"]');
+  check('onglet Prix : assistant ouvert directement', await panel.locator('#pricing-item').isVisible());
   await panel.selectOption('#pricing-item', '1001');
   check('assistant de prix : coût d’achat et SKU repris du stock', await panel.inputValue('#pricing-cost') === '8,5' && /VL-1001/.test(await panel.textContent('#pricing-sku')));
   check('assistant de prix : prix affiché repris de l’annonce', await panel.inputValue('#pricing-asking') === '11');
@@ -216,6 +234,7 @@ try {
   await panel.click('#pricing-save');
   check('assistant de prix : estimation conservée dans l’historique', /Article 1/.test(await panel.textContent('#pricing-history')));
 
+  await panel.click('[data-tab="listings"]');
   await panel.click('#tools-menu summary');
   check('menu Outils : exports et sauvegarde', await panel.locator('#export-csv').isVisible() && await panel.locator('#import-backup').isVisible());
   check('menu Outils : sauvegarde complète', await panel.locator('#export-full-backup').isVisible() && await panel.locator('#import-full-backup').isVisible() && !(await panel.locator('#undo-import').isVisible()));
@@ -229,26 +248,26 @@ try {
   const backupJson = JSON.parse(backupText);
   check('sauvegarde complète : ventes, stock et coûts présents, sans le cache Vinted', backupJson.kind === 'full' && backupJson.data.vp_sales.length >= 2 && backupJson.data.vp_stock_records['1001'] && backupJson.data.vp_purchase_costs['1001'] === 9 && !('vp_cache' in backupJson.data) && !/vr_/.test(backupText));
   await sw.evaluate(() => chrome.storage.local.set({ vp_sales: [], vp_purchase_costs: {} }));
-  await panel.reload(); await panel.waitForSelector('.card');
+  await panel.reload(); await panel.waitForSelector('.card', { state: 'attached' }); await panel.click('[data-tab="listings"]');
   await panel.setInputFiles('#full-backup-file', { name: 'sauvegarde.json', mimeType: 'application/json', buffer: Buffer.from(backupText) });
   await panel.waitForSelector('#backup-dialog[open]');
   check('restauration : aperçu avant écriture', /Ventes enregistrées : 0 → \d/.test(await panel.textContent('#backup-preview')) && (await sw.evaluate(() => chrome.storage.local.get('vp_sales').then((x) => x.vp_sales.length))) === 0);
   await Promise.all([panel.waitForEvent('load'), panel.click('#backup-confirm')]);
-  await panel.waitForSelector('.card');
+  await panel.waitForSelector('.card', { state: 'attached' }); await panel.click('[data-tab="listings"]');
   const restored = await sw.evaluate(() => chrome.storage.local.get(['vp_sales', 'vp_purchase_costs', 'vp_restore_point']));
   check('restauration : données remises et point de restauration créé', restored.vp_sales.length >= 2 && restored.vp_purchase_costs['1001'] === 9 && restored.vp_restore_point && restored.vp_restore_point.data.vp_sales.length === 0);
   await panel.click('#tools-menu summary');
   check('« Annuler le dernier import » proposé après un import', await panel.locator('#undo-import').isVisible());
   panel.once('dialog', (d) => d.accept());
   await Promise.all([panel.waitForEvent('load'), panel.click('#undo-import')]);
-  await panel.waitForSelector('.card');
+  await panel.waitForSelector('.card', { state: 'attached' }); await panel.click('[data-tab="listings"]');
   const undone = await sw.evaluate(() => chrome.storage.local.get(['vp_sales', 'vp_restore_point']));
   check('annulation : retour à l’état d’avant l’import', undone.vp_sales.length === 0 && !undone.vp_restore_point);
   await sw.evaluate((data) => chrome.storage.local.set(data), { vp_sales: restored.vp_sales, vp_purchase_costs: restored.vp_purchase_costs });
-  await panel.reload(); await panel.waitForSelector('.card');
+  await panel.reload(); await panel.waitForSelector('.card', { state: 'attached' }); await panel.click('[data-tab="listings"]');
   await panel.click('#theme');
   check('mode sombre', await panel.evaluate(() => document.body.classList.contains('dark')));
-  await panel.reload(); await panel.waitForSelector('.card');
+  await panel.reload(); await panel.waitForSelector('.card', { state: 'attached' }); await panel.click('[data-tab="listings"]');
   check('mode sombre mémorisé', await panel.evaluate(() => document.body.classList.contains('dark')));
   await panel.screenshot({ path: path.join(extDir, 'docs', '5-panel-sombre.png') });
   await panel.click('#theme');
@@ -275,7 +294,7 @@ try {
   // Rouvrir : affichage immédiat depuis la dernière lecture, sans nouvelle requête.
   const before = hits.length;
   await panel.reload();
-  await panel.waitForSelector('.card');
+  await panel.waitForSelector('.card', { state: 'attached' }); await panel.click('[data-tab="listings"]');
   check('réouverture : affichage depuis le cache, aucune requête', hits.length === before && await panel.locator('.card').count() === N);
 
   // Refus de Vinted : message clair, la liste reste.
@@ -285,7 +304,10 @@ try {
   check('429 : arrêt net avec message', /Trop de requêtes/.test(await panel.textContent('#msg')));
   check('429 : une seule requête de penderie, aucun nouvel essai', hits.filter((h) => h.path.startsWith('/api/v2/wardrobe')).length === 3);
   check('429 : les annonces restent affichées', await panel.locator('.card').count() === N);
+  await panel.click('[data-tab="home"]');
   await panel.screenshot({ path: path.join(extDir, 'docs', '4-panel.png') });
+  await panel.click('[data-tab="listings"]');
+  await panel.screenshot({ path: path.join(extDir, 'docs', '7-panel-annonces.png') });
 } finally {
   await context.close();
   rmSync(userDataDir, { recursive: true, force: true });

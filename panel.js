@@ -331,6 +331,16 @@
     if (e.key === '/' && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); $('#q').focus(); }
     if (e.key === 'Escape' && selecting && !$('#relist').open) toggleSelecting(false);
   });
+  // Depuis l'Accueil : ouvrir les annonces avec un filtre (et le mode Gestion si besoin).
+  document.addEventListener('vp:filter', (e) => {
+    const f = e.detail || {};
+    if (f.status) { ui.status = f.status; ui.q = ''; $('#q').value = ''; }
+    if (f.manage != null) ui.manage = !!f.manage;
+    saveUi();
+    render();
+  });
+  // Hors de l'onglet Annonces, la sélection en cours est abandonnée (la barre flottante disparaît).
+  document.addEventListener('vp:tab', (e) => { if (e.detail.tab !== 'listings' && selecting) toggleSelecting(false); });
   document.addEventListener('click', (e) => { const m = $('#tools-menu'); if (m.open && !m.contains(e.target)) m.open = false; });
 
   // File de republication et historique : suivis en direct.

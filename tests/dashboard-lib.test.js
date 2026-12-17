@@ -1,0 +1,78 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const D = require('../dashboard-lib.js');
+
+const sale = (id, soldAt, receivedAmount, purchaseCost = 5) => ({ id, soldAt, receivedAmount, purchaseCost, platformFees: 0, shippingCost: 0 });
+
+test('bornes du mois, y compris février et mois de 30 jours', () => {
+  assert.deepEqual(D.monthBounds('2026-02'), { from: '2026-02-01', to: '2026-02-28' });
+  assert.deepEqual(D.monthBounds('2024-02'), { from: '2024-02-01', to: '2024-02-29' });
+  assert.deepEqual(D.monthBounds('2026-11'), { from: '2026-11-01', to: '2026-11-30' });
+});
+
+test('chiffres du mois : ventes, encaissé, bénéfice, dépenses et résultat net', () => {
+  const m = D.monthSummary({
+    month: '2026-12',
+    sales: [sale('a', '2026-12-02', 20), sale('b', '2026-12-10', 15), sale('c', '2026-11-30', 99)],
+    expenses: [
+      { id: 'e1', date: '2026-12-03', amount: 4, category: 'packaging', label: 'Enveloppes' },
+      { id: 'e2', date: '2026-12-04', amount: 30, category: 'stock', label: 'Lot' },
+    ],
+    goals: { salesCount: 4 },
+  });
+  assert.equal(m.salesCount, 2);
+  assert.equal(m.revenue, 35);
+  assert.equal(m.knownProfit, 25);
+  assert.equal(m.expenses, 34);
+  assert.equal(m.operatingExpenses, 4);
+  assert.equal(m.net, 21); // les achats de stock (30) ne sont pas retirés une deuxième fois
+  assert.equal(m.progress.salesCount, 50);
+});
+
+test('mois vide : bénéfice et résultat inconnus plutôt que 0', () => {
+  const m = D.monthSummary({ month: '2026-12', sales: [], expenses: [], goals: {} });
+  assert.equal(m.salesCount, 0);
+  assert.equal(m.knownProfit, null);
+  assert.equal(m.net, null);
+});
+
+test('objectifs illisibles : le tableau de bord s’affiche quand même', () => {
+  const m = D.monthSummary({ month: '2026-12', sales: [sale('a', '2026-12-02', 20)], goals: { revenue: -5 } });
+  assert.equal(m.revenue, 20);
+  assert.equal(m.goals.revenue, null);
+});
+
+const items = [
+  { id: '1', status: 'online', photoCount: 5, price: 10, brand: 'A', condition: 'Bon' },
+  { id: '2', status: 'online', photoCount: 1, price: 10, brand: 'A', condition: 'Bon' },
+  { id: '3', status: 'draft' },
+  { id: '4', status: 'reserved' },
+  { id: '5', status: 'sold' },
+];
+
+test('À faire : chaque ligne compte, explique et dit où aller', () => {
+  const rows = D.todo({ items, staleIds: ['2'], costs: { 1: 3 }, stock: { 1: { quantity: 0, location: 'A' } }, sales: [{ id: 's', soldAt: '2026-12-01', receivedAmount: 5 }] });
+  const byKey = Object.fromEntries(rows.map((r) => [r.key, r]));
+  assert.equal(byKey.reserved.count, 1);
+  assert.equal(byKey.stale.count, 1);
+  assert.deepEqual(byKey.stale.go, { tab: 'listings', status: 'stale' });
+  assert.equal(byKey.drafts.count, 1);
+  assert.equal(byKey.noCost.count, 1);
+  assert.equal(byKey.noStock.count, 1);
+  assert.equal(byKey.checklist.count, 3); // 2 en ligne + 1 brouillon, aucun complet
+  assert.equal(byKey.incompleteSales.count, 1);
+  assert.deepEqual(byKey.incompleteSales.go, { tab: 'sales' });
+});
+
+test('À faire : rien à signaler, liste vide', () => {
+  const allManual = { description: true, defects: true, measurements: true };
+  const rows = D.todo({ items: [items[0]], costs: { 1: 3 }, stock: { 1: { quantity: 1, location: 'A' } }, manual: { 1: allManual } });
+  assert.deepEqual(rows, []);
+});
+
+test('À faire : singulier pour 1, pluriel au-delà', () => {
+  const one = D.todo({ items: [{ id: '1', status: 'draft' }] }).find((r) => r.key === 'drafts');
+  const two = D.todo({ items: [{ id: '1', status: 'draft' }, { id: '2', status: 'draft' }] }).find((r) => r.key === 'drafts');
+  assert.equal(one.label, 'brouillon à publier sur Vinted');
+  assert.equal(two.label, 'brouillons à publier sur Vinted');
+});

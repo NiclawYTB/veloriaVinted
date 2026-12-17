@@ -4,7 +4,9 @@ Extension Opera/Chrome (Manifest V3) pour republier ses annonces Vinted, une ou 
 Chaque annonce devient un **brouillon complet** : toutes les photos (légèrement retraitées), catégorie,
 marque, taille, état, plateforme, couleurs, colis, prix, description. **C'est toi qui publies.**
 
-![Panel Mes annonces](docs/4-panel.png)
+![Accueil : tableau de bord](docs/4-panel.png)
+
+![Onglet Annonces](docs/7-panel-annonces.png)
 
 ![Panel en mode sombre](docs/5-panel-sombre.png)
 
@@ -35,12 +37,14 @@ Réglages du formulaire (mémorisés) :
 
 ![Formulaire](docs/3-formulaire.png)
 
-## Le panel en détail (v1.4.0)
+## Le panel en détail (v1.5.0)
 
 Refonte visuelle (v1.1.0) : interface type tableau de bord, système de design unifié (couleurs, espacements, rayons, ombres en variables), mode sombre sur toutes les sections, focus clavier visible et contrastes renforcés.
 
 | Fonction | Ce qu'elle fait |
 |---|---|
+| **Onglets** | Une rubrique à la fois : 🏠 **Accueil** · 📦 **Annonces** · 💶 **Ventes** · 🧾 **Dépenses** · 🏷️ **Prix**. Flèches ← → pour passer d'un onglet à l'autre. Le panel s'ouvre sur l'Accueil. |
+| **🏠 Accueil** | Tableau de bord : **Ce mois-ci** (ventes, encaissé, bénéfice des ventes, résultat net après dépenses, barres d'objectifs, raccourcis « + Noter une vente / dépense ») ; **À faire** (réservées à expédier, endormies, brouillons, fiches à compléter, annonces sans prix d'achat, stock à 0, ventes au bénéfice inconnu) : un clic ouvre le bon onglet avec le bon filtre ; puis les chiffres des annonces Vinted. |
 | **Chiffres** | En ligne, valeur, vues et favoris avec l'**écart depuis la veille** (+60) et une mini-courbe des vues sur les dernières lectures (une photo par jour, 45 jours, gardée dans le navigateur). |
 | **💤 Endormies** | Annonces en ligne depuis au moins 14 jours (réglable : 7 à 30 j, menu **Outils**) avec 2 favoris ou moins. L'âge part de la dernière republication faite par l'extension, sinon du premier jour où le panel a vu l'annonce (Vinted ne donne pas la date de mise en ligne). Pastille orange sur la carte, filtre dédié, tri « En ligne depuis le plus longtemps ». |
 | **Vues gagnées** | Sur chaque carte, +N vues / +N favoris depuis la lecture d'au moins 20 h avant. Tri « Plus de vues gagnées ». |
@@ -86,6 +90,8 @@ Idées et pistes étudiées : [docs/IDEES.md](docs/IDEES.md).
 | `panel-lib.js` | Fonctions pures du panel (normalisation d'une annonce, pagination, stats, filtres, tri), testées. |
 | `stock-lib.js` / `stock-ui.js` | Gestion locale des SKU, quantités et emplacements ; export CSV du stock. |
 | `sales-lib.js` / `sales-ui.js` | Historique local des ventes, calculs de rentabilité et analyse du temps avant vente et objectifs mensuels (`vp_sales`, `vp_sales_goals`). |
+| `dashboard-lib.js` / `dashboard-ui.js` | Onglet Accueil : chiffres du mois et liste « À faire » (fonctions pures testées). |
+| `nav-ui.js` | Onglets : une rubrique visible à la fois, événements `vp:tab` (rubrique affichée) et `vp:go` (aller à un onglet avec un filtre). |
 | `checklist-lib.js` / `checklist-ui.js` | Liste de contrôle de préparation d'annonce : points automatiques et manuels, synthèse, cases cochées stockées dans `vp_checklist`. |
 | `expenses-lib.js` / `expenses-ui.js` | Registre local des dépenses (`vp_expenses`) : validation, synthèse par période et catégorie, résultat net, export CSV aux formules neutralisées. |
 | `backup-lib.js` / `backup-ui.js` | Sauvegarde complète versionnée (`schemaVersion` 1) : export, validation stricte section par section, aperçu, point de restauration (`vp_restore_point`) et annulation. N'exporte jamais `vp_cache` ni les clés `vr_`. |
@@ -134,7 +140,7 @@ npm test
 Tests unitaires :
 - `lib.js` : lecture de la page, lignes T et JSON, brouillon, nouveaux essais, calendrier, file d'attente ;
 - service worker avec un faux `chrome.*` : onglet de travail, prise en charge unique, délais, pause et reprise, redémarrage du navigateur, rechargement de l'extension, arrêt pendant une annonce, alarme en retard hors plage, redirection vers la connexion, échecs en série ;
-- `inventory-lib.js` : validation des coûts, calcul d'écart, agrégats, neutralisation des formules CSV et validation des sauvegardes JSON ; `stock-lib.js` : SKU, quantités, synthèse et export CSV ; `pricing-lib.js` : calcul du prix minimum / conseillé, frais variables, réduction, arrondis, fourchette, négociation et comparaison avec les ventes réellement encaissées (15 tests unitaires dédiés) ; `checklist-lib.js` : points manquants, sources, annonces concernées, cases manuelles ; `expenses-lib.js` : validation, synthèse, résultat net sans double comptage, filtres, CSV ; `backup-lib.js` : aller-retour export/import, exclusion du cache et des données de republication, anciennes sauvegardes, fichiers refusés, entrées invalides, aperçu et point de restauration.
+- `inventory-lib.js` : validation des coûts, calcul d'écart, agrégats, neutralisation des formules CSV et validation des sauvegardes JSON ; `stock-lib.js` : SKU, quantités, synthèse et export CSV ; `pricing-lib.js` : calcul du prix minimum / conseillé, frais variables, réduction, arrondis, fourchette, négociation et comparaison avec les ventes réellement encaissées (15 tests unitaires dédiés) ; `dashboard-lib.js` : bornes de mois, chiffres du mois, résultat net, liste « À faire » et pluriels ; `checklist-lib.js` : points manquants, sources, annonces concernées, cases manuelles ; `expenses-lib.js` : validation, synthèse, résultat net sans double comptage, filtres, CSV ; `backup-lib.js` : aller-retour export/import, exclusion du cache et des données de republication, anciennes sauvegardes, fichiers refusés, entrées invalides, aperçu et point de restauration.
 
 Chaque test du service worker a été vérifié en réintroduisant le bug qu'il couvre. Avec `VR_EDIT_HTML="…\Modifier l'annonce _ Vinted.html" npm test`, un test tourne en plus sur la vraie page enregistrée.
 

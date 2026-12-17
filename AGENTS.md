@@ -26,6 +26,8 @@ L'interface et les messages sont **en français**, en tutoiement, en langage sim
 | `inventory-*.js`, `stock-*.js` | Prix d'achat (PR #1, #2) et stock (PR #3). Ils décorent les cartes `.card[data-item-id]` du panel et ajoutent leurs cases dans `#stats` ; leurs champs ne s'affichent qu'en mode Gestion (`body.manage`). |
 | `sales-*.js` | Historique local des ventes et calculs de rentabilité (`vp_sales`). |
 | `pricing-lib.js`, `pricing-ui.js` | Assistant de prix (PR #7) : calculs purs, comparaison avec les ventes réelles, simulateur, suggestions et historique local. Aucun accès réseau ni écriture sur Vinted. |
+| `nav-ui.js` | Onglets du panel (Accueil, Annonces, Ventes, Dépenses, Prix) : `.pane[data-pane]`, `body[data-tab]`. Émet `vp:tab` ; les modules s'y abonnent pour se charger quand leur onglet s'affiche. `vp:go` (depuis l'Accueil) → `vp:filter` géré par `panel.js`. Une nouvelle rubrique = un nouvel onglet, pas un bloc empilé. |
+| `dashboard-lib.js`, `dashboard-ui.js` | Onglet Accueil : chiffres du mois, liste « À faire » cliquable. Lecture seule. |
 | `checklist-lib.js`, `checklist-ui.js` | Liste de contrôle de préparation sur les cartes (mode Gestion) ; cases manuelles dans `vp_checklist`. |
 | `expenses-lib.js`, `expenses-ui.js` | Registre des dépenses (`vp_expenses`), affiché sous la vue Ventes. Les achats d'articles à revendre (catégorie `stock`) sont exclus du résultat net : leur coût est déjà dans le bénéfice de chaque vente. |
 | `backup-lib.js`, `backup-ui.js` | Sauvegarde complète de toutes les clés `vp_` saisies par l'utilisateur (pas `vp_cache`, pas `vr_`), aperçu avant import, point de restauration `vp_restore_point`. Toute nouvelle clé de données locale doit être ajoutée à `SECTIONS` dans `backup-lib.js`. |
@@ -189,7 +191,7 @@ Quand le propriétaire demande « continue », « ajoute la prochaine fonctionna
 22. **Détection de doublons et qualité des données**
     - Repérer les fiches locales potentiellement en double ou les champs incomplets (SKU identique, coût absent, quantité incohérente).
     - Proposer une vérification ; ne jamais fusionner ou supprimer automatiquement.
-23. **Tableau de bord personnalisable**
+23. **Tableau de bord personnalisable — tableau de bord d'accueil réalisé en v1.5.0 (pas encore personnalisable)**
     - Permettre de choisir les indicateurs affichés : stock, ventes, bénéfices saisis, objectifs, articles à traiter.
     - Conserver des valeurs par défaut lisibles et éviter les graphiques trompeurs quand les données sont insuffisantes.
 24. **Recherche et filtres avancés**
