@@ -96,7 +96,7 @@ try {
   check('À faire : endormies, brouillons et réservées comptés', /3\s*annonces endormies/.test(todoText) && /1\s*brouillon à publier/.test(todoText) && /1\s*annonce réservée/.test(todoText), todoText);
   check('À faire : annonces sans prix d’achat', /\d+\s*annonces en ligne sans prix d’achat/.test(todoText));
   check('Accueil : chiffres du mois', /Ce mois-ci/.test(await panel.textContent('#dash')) && /Résultat net/.test(await panel.textContent('#dash')));
-  check('Accueil : courbes historiques vues et favoris', await panel.locator('.dash-history-series svg[aria-label^="Vues"]').count() === 1 && await panel.locator('.dash-history-series svg[aria-label^="Favoris"]').count() === 1);
+  check('Accueil : courbes historiques vues et favoris', await panel.locator('.dash-history-series svg[aria-label^="Vues"]').count() === 1 && await panel.locator('.dash-history-series svg[aria-label^="Favoris"]').count() === 1);\n  check('Accueil : progression depuis le premier relevé', /\\+20 depuis le 15\\/12/.test(await panel.textContent('#dash')) && /\\+4 depuis le 15\\/12/.test(await panel.textContent('#dash')));
   await panel.click('[data-todo="stale"]');
   check('clic sur « endormies » : onglet Annonces filtré', await panel.evaluate(() => document.body.dataset.tab === 'listings') && await panel.locator('.card').count() === 3 && /\bon\b/.test(await panel.getAttribute('[data-status="stale"]', 'class')));
   await panel.click('[data-status="all"]');

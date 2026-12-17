@@ -33,7 +33,14 @@
         const y = 52 - (max === min ? 0.5 : (v - min) / (max - min)) * 42;
         return x.toFixed(1) + ',' + y.toFixed(1);
       }).join(' ');
-      return '<div class="dash-history-series"><div><b>' + esc(label) + '</b><span>' + esc(values[values.length - 1].toLocaleString('fr-FR')) + '</span></div><svg viewBox="0 0 300 60" role="img" aria-label="' + esc(label) + ' sur les ' + history.length + ' dernières lectures"><polyline style="fill:none;stroke:var(--accent-text);stroke-width:2;stroke-linecap:round;stroke-linejoin:round" points="' + points + '"/></svg></div>';
+      const delta = values[values.length - 1] - values[0];
+      const deltaLabel = (delta > 0 ? '+' : '') + delta.toLocaleString('fr-FR');
+      const dots = values.map((v, i) => {
+        const x = 8 + (i / (values.length - 1)) * 284;
+        const y = 52 - (max === min ? 0.5 : (v - min) / (max - min)) * 42;
+        return '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="2.2"/>';
+      }).join('');
+      return '<div class="dash-history-series"><div class="dash-history-heading"><b>' + esc(label) + '</b><span class="dash-history-value">' + esc(values[values.length - 1].toLocaleString('fr-FR')) + '</span></div><div class="dash-history-meta"><span>' + esc(deltaLabel) + ' depuis le ' + esc(history[0].day) + '</span><span>' + history.length + ' lectures</span></div><svg viewBox="0 0 300 60" role="img" aria-label="' + esc(label) + ' : ' + esc(deltaLabel) + ' depuis le ' + esc(history[0].day) + ', valeur actuelle ' + esc(values[values.length - 1].toLocaleString('fr-FR')) + '"><polyline class="dash-history-line" points="' + points + '"/>' + dots.replace(/<circle/g, '<circle class="dash-history-dot"') + '</svg></div>';
     };
 
     const tile = (value, label, cls = '') => '<div class="dash-tile ' + cls + '"><b>' + esc(value) + '</b><span>' + esc(label) + '</span></div>';
