@@ -29,7 +29,7 @@ L'interface et les messages sont **en français**, en tutoiement, en langage sim
 | `inject.js` | Monde MAIN : recopie les en-têtes que le site envoie à `/api/v2` et les réponses JSON d'articles. |
 | `panel.html` / `panel.css` / `panel.js` | Panel « Mes annonces » (page de l'extension). Ne fait **aucune** requête lui-même : il passe par `panelFetch`. |
 | `panel-lib.js` | Fonctions pures du panel (`normalizeItem`, `hasNextPage`, `stats`, `filterSort`, `staleInfo`, `pushSnapshot`/`baseline`/`gains`, `lastRelist`, `brandStats`, `relistPayload`…). Exporte `VPLib`. |
-| `inventory-*.js`, `stock-*.js` | Prix d'achat (PR #1, #2) et stock (PR #3). Ils décorent les cartes `.card[data-item-id]` du panel et ajoutent leurs tuiles dans `#stats` (onglet Accueil) ; leurs champs ne s'affichent qu'en mode Gestion (`body.manage`). |
+| `inventory-*.js`, `stock-*.js` | Prix d'achat (PR #1, #2), stock (PR #3) et journal des mouvements. Ils décorent les cartes `.card[data-item-id]` du panel et ajoutent leurs tuiles dans `#stats` (onglet Accueil) ; leurs champs ne s'affichent qu'en mode Gestion (`body.manage`). |\n| `stock-movements-lib.js`, `stock-movements-ui.js` | Journal local des mouvements (`vp_stock_moves`), validation pure, historique et mise à jour coordonnée du stock courant. Aucun événement Vinted n'est converti automatiquement en mouvement. |
 | `sales-lib.js`, `sales-ui.js` | Onglet Ventes : historique local des ventes, rentabilité, temps avant vente, objectifs mensuels (cartes, comparaison au mois précédent, historique 12 mois), export CSV filtré (`vp_sales`, `vp_sales_goals`). |
 | `pricing-lib.js`, `pricing-ui.js` | Assistant de prix (PR #7) : calculs purs, comparaison avec les ventes réelles, simulateur, suggestions et historique local. Aucun accès réseau ni écriture sur Vinted. |
 | `nav-ui.js` | Onglets du panel (Accueil, Annonces, Ventes, Dépenses, Prix) : `.pane[data-pane]`, `body[data-tab]`. Émet `vp:tab` ; les modules s'y abonnent pour se charger quand leur onglet s'affiche. `vp:go` (depuis l'Accueil) → `vp:filter` géré par `panel.js`. Une nouvelle rubrique = un nouvel onglet, pas un bloc empilé. |
@@ -119,7 +119,7 @@ npm run test:e2e         # republication de bout en bout (≈ 5 min)
 
 - JavaScript simple, aucune dépendance, aucun bundler. Les fichiers `*-lib.js` sont purs (pas de DOM, pas de `chrome.*`) et chargés à la fois par le navigateur et par Node (motif UMD en bas de fichier).
 - Service worker : toute écriture de la file passe par `locked()`. Tout état qui doit survivre va dans `chrome.storage` (le worker s'endort).
-- Préfixes de stockage : `vr_` (republication), `vp_` (panel). Un futur module Leboncoin : `lbc_`. Clés du panel : `vp_cache` (dernière lecture), `vp_ui` (réglages d'affichage), `vp_seen` (premier jour où une annonce est vue), `vp_snaps` (une photo vues/favoris par jour, 45 j), `vp_purchase_costs`, `vp_stock_records`, `vp_sales`, `vp_pricing_settings`, `vp_pricing_history`, `vp_sales_goals`, `vp_expenses`, `vp_checklist`, `vp_restore_point`. Toute nouvelle clé s'ajoute ici **et** dans `SECTIONS` de `backup-lib.js`.
+- Préfixes de stockage : `vr_` (republication), `vp_` (panel). Un futur module Leboncoin : `lbc_`. Clés du panel : `vp_cache` (dernière lecture), `vp_ui` (réglages d'affichage), `vp_seen` (premier jour où une annonce est vue), `vp_snaps` (une photo vues/favoris par jour, 45 j), `vp_purchase_costs`, `vp_stock_records`, `vp_stock_moves`, `vp_sales`, `vp_pricing_settings`, `vp_pricing_history`, `vp_sales_goals`, `vp_expenses`, `vp_checklist`, `vp_restore_point`. Toute nouvelle clé s'ajoute ici **et** dans `SECTIONS` de `backup-lib.js`.
 - CSS du panel : couleurs uniquement par variables (`--card`, `--text`, `--line`, `--tint`…) pour que le mode sombre (`body.dark`) marche ; `[hidden]` est forcé en `display:none`.
 - MV3 : pas de script en ligne ni de `onclick=""` dans les pages de l'extension (CSP).
 - Toujours échapper le texte venu du site avant de l'insérer en HTML (`esc()`).
@@ -144,7 +144,7 @@ Cette section est la **mémoire produit du projet**. Les agents doivent conserve
 | Brique | Où | Statut |
 |---|---|---|
 | Coûts d'achat, export CSV, sauvegarde JSON des coûts | `inventory-*` | fait |
-| Stock : SKU, quantité, emplacement, export CSV | `stock-*` | fait |
+| Stock : SKU, quantité, emplacement, export CSV | `stock-*` | fait |\n| Journal des mouvements de stock, solde avant/après, sauvegarde | `stock-movements-*`, `backup-lib.js` | fait (v1.7.0) |
 | Panel : endormies, vues gagnées, marques, lot depuis le panel, mode sombre, mode Gestion, menu Outils | `panel*`, `panel-lib.js` | fait (idée 13 faite) |
 | Refonte visuelle, système de design en variables | `panel.css` | fait (v1.1.0) |
 | Onglets + tableau de bord d'Accueil (« Ce mois-ci », « À faire ») | `nav-ui.js`, `dashboard-*` | fait (v1.5.0) |
