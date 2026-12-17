@@ -30,7 +30,7 @@ function normalizeGoals(raw={}){if(!raw||typeof raw!=='object'||Array.isArray(ra
 function monthlyProgress(rows,goals,month){
  if(typeof month!=='string'||!/^[0-9]{4}-(0[1-9]|1[0-2])$/.test(month))throw Error('Mois invalide.');
  const targets=normalizeGoals(goals),list=(Array.isArray(rows)?rows:[]).map(normalizeSale).filter(s=>s.soldAt.slice(0,7)===month),summary=summarize(list);
- const progress={salesCount:targets.salesCount==null?null:round(summary.salesCount/targets.salesCount*100),revenue:targets.revenue==null?null:round(summary.revenue/targets.revenue*100),profit:targets.profit==null?null:round(summary.knownProfit/targets.profit*100)};
+ const progress={salesCount:targets.salesCount==null?null:round(summary.salesCount/targets.salesCount*100),revenue:targets.revenue==null?null:round(summary.revenue/targets.revenue*100),profit:targets.profit==null||summary.completeCount===0?null:round(summary.knownProfit/targets.profit*100)};
  return {month,salesCount:summary.salesCount,revenue:summary.revenue,knownProfit:summary.knownProfit,completeProfitCount:summary.completeCount,incompleteProfitCount:summary.incompleteCount,goals:targets,progress};
 }
 
@@ -46,6 +46,28 @@ function toCSV(rows){
  return lines.join('\r\n');
 }
 
-const api={amount,validDate,normalizeSale,calculate,summarize,analyzeTimeToSale,normalizeGoals,monthlyProgress,findDuplicate,normalizeCollection,toCSV};
+function shiftMonth(month,offset){
+ if(typeof month!=='string'||!/^[0-9]{4}-(0[1-9]|1[0-2])$/.test(month)||!Number.isInteger(offset))throw Error('Mois invalide.');
+ const [year,number]=month.split('-').map(Number),d=new Date(Date.UTC(year,number-1+offset,1));
+ return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0');
+}
+function monthlyComparison(rows,month){
+ const previousMonth=shiftMonth(month,-1),all=(Array.isArray(rows)?rows:[]).map(normalizeSale);
+ const summarizeMonth=m=>summarize(all.filter(s=>s.soldAt.slice(0,7)===m));
+ const current=summarizeMonth(month),previous=summarizeMonth(previousMonth);
+ const profitComparable=(current.salesCount===0||current.incompleteCount===0)&&(previous.salesCount===0||previous.incompleteCount===0); const delta={salesCount:current.salesCount-previous.salesCount,revenue:round(current.revenue-previous.revenue),knownProfit:profitComparable?round(current.knownProfit-previous.knownProfit):null};
+ return {month,previousMonth,current,previous,delta};
+}
+function monthlyHistory(rows,goals={},limit=12){
+ if(!Number.isSafeInteger(limit)||limit<1||limit>120)throw Error('Limite d’historique invalide.');
+ const all=(Array.isArray(rows)?rows:[]).map(normalizeSale),months=[...new Set(all.map(s=>s.soldAt.slice(0,7)))].sort().reverse().slice(0,limit);
+ const history=months.map(month=>monthlyProgress(all,goals,month));
+ const comparable=history.filter(x=>x.completeProfitCount>0);
+ const bestProfitMonth=comparable.reduce((best,item)=>!best||item.knownProfit>best.knownProfit?item:best,null);
+ const bestRevenueMonth=history.reduce((best,item)=>!best||item.revenue>best.revenue?item:best,null);
+ return {months:history,bestProfitMonth,bestRevenueMonth};
+}
+
+const api={amount,validDate,normalizeSale,calculate,summarize,analyzeTimeToSale,normalizeGoals,monthlyProgress,shiftMonth,monthlyComparison,monthlyHistory,findDuplicate,normalizeCollection,toCSV};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.VPSales=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
