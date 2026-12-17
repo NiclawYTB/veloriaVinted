@@ -36,7 +36,12 @@
 
   function normalizeCollection(value) {
     if (!Array.isArray(value)) return [];
-    return value.map(normalizeMovement).filter(Boolean).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+    const seen = new Set();
+    return value.map(normalizeMovement).filter((move) => {
+      if (!move || seen.has(move.id)) return false;
+      seen.add(move.id);
+      return true;
+    }).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   }
 
   function createMovement(input, currentQuantity) {
