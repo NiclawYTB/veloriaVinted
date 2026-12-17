@@ -93,7 +93,7 @@
     theme: (v) => v === 'dark' || v === 'light',
     manage: (v) => typeof v === 'boolean',
     staleDays: (v) => Number.isInteger(v) && v >= 1 && v <= 365,
-    dashboardWidgets: (v) => isPlainObject(v) && Object.keys(v).every((k) => ['month', 'todo'].includes(k) && typeof v[k] === 'boolean'),
+    dashboardWidgets: (v) => isPlainObject(v) && Object.keys(v).every((k) => ['month', 'todo', 'history'].includes(k) && typeof v[k] === 'boolean'),
   };
   function cleanUi(value) {
     const out = {}; let skipped = 0;

@@ -55,7 +55,22 @@
     return rows.filter((r) => r.count > 0).map((r) => ({ ...r, label: r.label[r.count > 1 ? 1 : 0] }));
   }
 
-  const api = { monthBounds, monthSummary, todo };
+  // Historique des totaux observés : uniquement les snapshots réellement enregistrés.
+  function snapshotHistory(snaps, limit = 45) {
+    return (Array.isArray(snaps) ? snaps : [])
+      .filter((s) => s && Number.isFinite(s.at) && s.totals &&
+        Number.isFinite(s.totals.views) && Number.isFinite(s.totals.favourites))
+      .sort((a, b) => a.at - b.at)
+      .slice(-Math.max(1, Math.min(45, Number(limit) || 45)))
+      .map((s) => ({
+        at: s.at,
+        day: new Date(s.at).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' }),
+        views: s.totals.views,
+        favourites: s.totals.favourites,
+      }));
+  }
+
+  const api = { monthBounds, monthSummary, todo, snapshotHistory };
   if (isNode) module.exports = api;
   else root.VPDashboard = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

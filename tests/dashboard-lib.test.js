@@ -76,3 +76,28 @@ test('À faire : singulier pour 1, pluriel au-delà', () => {
   assert.equal(one.label, 'brouillon à publier sur Vinted');
   assert.equal(two.label, 'brouillons à publier sur Vinted');
 });
+
+
+test('historique des lectures : filtre, tri, limite et ignore les snapshots invalides', () => {
+  const snaps = [
+    { at: 3000, totals: { views: 30, favourites: 3 } },
+    { at: 1000, totals: { views: 10, favourites: 1 } },
+    { at: 2000, totals: { views: 20, favourites: 2 } },
+    { at: 4000, totals: { views: 'inconnu', favourites: 4 } },
+    null,
+  ];
+  assert.deepEqual(D.snapshotHistory(snaps, 2).map((x) => [x.at, x.views, x.favourites]), [
+    [2000, 20, 2], [3000, 30, 3],
+  ]);
+  assert.equal(D.snapshotHistory(null).length, 0);
+});
+
+test('historique des lectures : limite maximale de 45 points', () => {
+  const snaps = Array.from({ length: 60 }, (_, i) => ({
+    at: i + 1, totals: { views: i, favourites: i / 2 },
+  }));
+  const result = D.snapshotHistory(snaps, 100);
+  assert.equal(result.length, 45);
+  assert.equal(result[0].at, 16);
+  assert.equal(result.at(-1).at, 60);
+});

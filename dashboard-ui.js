@@ -4,7 +4,7 @@
   const P = self.VPLib;
   const root = document.getElementById('dash');
   if (!root) return;
-  const KEYS = ['vp_cache', 'vp_sales', 'vp_sales_goals', 'vp_expenses', 'vp_purchase_costs', 'vp_stock_records', 'vp_checklist', 'vp_seen', 'vp_ui', 'vr_history'];
+  const KEYS = ['vp_cache', 'vp_snaps', 'vp_sales', 'vp_sales_goals', 'vp_expenses', 'vp_purchase_costs', 'vp_stock_records', 'vp_checklist', 'vp_seen', 'vp_ui', 'vr_history'];
   const money = (n) => (n == null ? '—' : new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(n));
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const thisMonth = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
@@ -27,6 +27,27 @@
     const widgets = ui.dashboardWidgets || { month: true, todo: true };
     const showMonth = widgets.month !== false;
     const showTodo = widgets.todo !== false;
+    const showHistory = widgets.history !== false;
+    const history = D.snapshotHistory(d.vp_snaps || [], 45);
+    const historyChart = (key, label) => {
+      if (history.length < 2) return '<p class="dash-note">Il faut au moins deux lectures à des jours différents pour afficher cette courbe.</p>';
+      const values = history.map((x) => x[key]);
+      const min = Math.min(...values), max = Math.max(...values);
+      const points = values.map((v, i) => {
+        const x = 8 + (i / (values.length - 1)) * 284;
+        const y = 52 - (max === min ? 0.5 : (v - min) / (max - min)) * 42;
+        return x.toFixed(1) + ',' + y.toFixed(1);
+      }).join(' ');
+      const delta = values[values.length - 1] - values[0];
+      const deltaLabel = (delta > 0 ? '+' : '') + delta.toLocaleString('fr-FR');
+      const dots = values.map((v, i) => {
+        const x = 8 + (i / (values.length - 1)) * 284;
+        const y = 52 - (max === min ? 0.5 : (v - min) / (max - min)) * 42;
+        return '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="2.2"/>';
+      }).join('');
+      return '<div class="dash-history-series"><div class="dash-history-heading"><b>' + esc(label) + '</b><span class="dash-history-value">' + esc(values[values.length - 1].toLocaleString('fr-FR')) + '</span></div><div class="dash-history-meta"><span>' + esc(deltaLabel) + ' depuis le ' + esc(history[0].day) + '</span><span>' + history.length + ' lectures</span></div><svg viewBox="0 0 300 60" role="img" aria-label="' + esc(label) + ' : ' + esc(deltaLabel) + ' depuis le ' + esc(history[0].day) + ', valeur actuelle ' + esc(values[values.length - 1].toLocaleString('fr-FR')) + '"><polyline class="dash-history-line" points="' + points + '"/>' + dots.replace(/<circle/g, '<circle class="dash-history-dot"') + '</svg></div>';
+    };
+
     const tile = (value, label, cls = '') => '<div class="dash-tile ' + cls + '"><b>' + esc(value) + '</b><span>' + esc(label) + '</span></div>';
     const goalBars = ['salesCount', 'revenue', 'profit'].filter((k) => m.goals[k] != null).map((k) => {
       const actual = k === 'salesCount' ? m.salesCount : k === 'revenue' ? m.revenue : (m.knownProfit || 0);
@@ -42,6 +63,7 @@
         '<p class="dash-note">Choisis les blocs à afficher. Ton choix est enregistré sur cet appareil.</p>' +
         '<label><input type="checkbox" data-dashboard-widget="month" ' + (showMonth ? 'checked' : '') + '> Ce mois-ci</label>' +
         '<label><input type="checkbox" data-dashboard-widget="todo" ' + (showTodo ? 'checked' : '') + '> À faire</label>' +
+        '<label><input type="checkbox" data-dashboard-widget="history" ' + (showHistory ? 'checked' : '') + '> Évolution des annonces</label>' +
         '<button class="link" type="button" data-dashboard-reset>Réinitialiser</button>' +
       '</details></div>' +
       '<div class="dash-grid">' +
@@ -56,8 +78,12 @@
           (!items.length ? '<p class="dash-note">Clique sur « Actualiser » en haut à droite pour lire tes annonces Vinted.</p>' :
             todo.length ? '<ul>' + todo.map((t) => '<li><button class="dash-todo-row" data-todo="' + t.key + '" data-go=\'' + esc(JSON.stringify(t.go)) + '\'><b>' + t.count + '</b><span>' + esc(t.label) + '</span><i aria-hidden="true">→</i></button></li>').join('') + '</ul>' :
             '<p class="dash-ok">✓ Rien d’urgent : tout est à jour.</p>') + '</section>' : '') +
-        (!showMonth && !showTodo ? '<p class="dash-note">Aucun bloc affiché. Réactive-en un dans « Personnaliser l’accueil ».</p>' : '') +
-      '</div>';
+        (!showMonth && !showTodo && !showHistory ? '<p class="dash-note">Aucun bloc affiché. Réactive-en un dans « Personnaliser l’accueil ».</p>' : '') +
+      '</div>' +
+      (showHistory ? '<section class="dash-card dash-history"><h2>Évolution des annonces</h2><p class="dash-note">Historique local des 45 dernières lectures, sans estimation des données manquantes.</p>' +
+        historyChart('views', 'Vues') + historyChart('favourites', 'Favoris') +
+        (history.length ? '<small class="muted">' + esc(history[0].day) + ' → ' + esc(history[history.length - 1].day) + '</small>' : '') +
+      '</section>' : '');
   }
 
   root.addEventListener('change', async (e) => {
