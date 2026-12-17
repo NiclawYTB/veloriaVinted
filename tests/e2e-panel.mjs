@@ -139,6 +139,17 @@ try {
   await panel.click('#manage');
   check('liste de contrôle : cachée hors mode Gestion', !(await cl.isVisible()));
 
+  // ---- Étiquettes privées : locales, filtrables et persistantes
+  await panel.click('#manage');
+  await panel.locator('.card[data-item-id="1001"] [data-private-tag]').selectOption('to-photo');
+  await panel.waitForFunction(() => document.querySelector('.card[data-item-id="1001"] [data-private-tag]')?.value === 'to-photo');
+  const savedTags = await sw.evaluate(() => chrome.storage.local.get('vp_listing_tags').then((x) => x.vp_listing_tags));
+  check('étiquette privée enregistrée localement', savedTags && savedTags['1001'] === 'to-photo');
+  await panel.selectOption('#tag-filter', 'to-photo');
+  check('filtre par étiquette privée', await panel.locator('.card').count() === 1 && await panel.locator('.card').first().getAttribute('data-item-id') === '1001');
+  await panel.selectOption('#tag-filter', 'all');
+  await panel.click('#manage');
+
   await panel.click('#sales-toggle');
   await panel.waitForSelector('#sales-app:not([hidden])');
   check('vue Ventes : historique local chargé', await panel.locator('#sales-list .sale-row').count() === 1 && /12,00/.test(await panel.textContent('#sales-list')));
