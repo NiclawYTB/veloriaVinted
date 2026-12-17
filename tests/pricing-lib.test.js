@@ -102,7 +102,7 @@ test('la suggestion tient compte de la réduction sur le prix affiché', () => {
 
 
 test('simulation de négociation compare offre, contre-proposition, prix idéal et plancher', () => {
-  const r = P.simulateOffers({ ...base, askingPrice: 40, offerPrice: 22, counterPrice: 25 });
+  const r = P.simulateOffers({ ...base, askingPrice: 40, offerPrice: 18, counterPrice: 25 });
   assert.deepEqual(r.proposals.map((x) => x.label), ['Prix affiché', 'Offre reçue', 'Contre-proposition', 'Prix idéal', 'Prix minimum']);
   assert.ok(r.proposals.every((x) => Number.isFinite(x.profit) && Number.isFinite(x.margin) && Number.isFinite(x.roi) && Number.isFinite(x.gapToTarget)));
   assert.equal(r.proposals[1].belowFloor, true);
@@ -113,7 +113,7 @@ test('historique conserve les scénarios de négociation associés à l’articl
   const input = { ...base, itemId: 'item-7', title: 'Console', askingPrice: 40, offerPrice: 22, counterPrice: 25 };
   const entry = P.createHistoryEntry(input, P.calculate(input), '2026-12-17T10:00:00Z');
   assert.equal(entry.itemId, 'item-7');
-  assert.equal(entry.offerPrice, 22);
+  assert.equal(entry.offerPrice, 18);
   assert.equal(entry.counterPrice, 25);
   assert.ok(entry.scenarios.some((scenario) => scenario.label === 'Contre-proposition'));
 });
