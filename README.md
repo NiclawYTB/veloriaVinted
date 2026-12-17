@@ -35,7 +35,7 @@ Réglages du formulaire (mémorisés) :
 
 ![Formulaire](docs/3-formulaire.png)
 
-## Le panel en détail (v1.4.0)
+## Le panel en détail (v1.4.1)
 
 Refonte visuelle (v1.1.0) : interface type tableau de bord, système de design unifié (couleurs, espacements, rayons, ombres en variables), mode sombre sur toutes les sections, focus clavier visible et contrastes renforcés.
 
@@ -49,7 +49,7 @@ Refonte visuelle (v1.1.0) : interface type tableau de bord, système de design u
 | **Gestion** | Bouton qui affiche sur les cartes le prix d'achat et le stock (SKU, quantité, emplacement). Caché par défaut pour garder des cartes lisibles. |
 | **Outils ▾** | Exports CSV (inventaire, stock), sauvegarde / import des prix d'achat, **sauvegarde complète** et réglage « Endormie après ». |
 | **Liste de contrôle** | En mode Gestion, sur chaque annonce en ligne ou brouillon : « Préparation 5/9 ». Points vérifiés automatiquement (au moins 3 photos, prix, marque, état d'après l'annonce ; prix d'achat et emplacement d'après tes données) et points à cocher toi-même (description relue, défauts vérifiés, mesures indiquées). Tuile « Fiches à compléter ». Rien n'est complété ni modifié sur Vinted. |
-| **Dépenses** | Sous la vue Ventes : registre des emballages, envois, déplacements, matériel, abonnements et achats d'articles à revendre (date, catégorie, montant, moyen de paiement, référence du justificatif). Par mois : total, dépenses de fonctionnement, achats de stock et **résultat net** = bénéfice connu des ventes − dépenses de fonctionnement (les achats de stock ne sont pas retirés une deuxième fois). Filtres et export CSV. Ce n'est pas un logiciel comptable. |
+| **Dépenses** | Sous la vue Ventes : registre des emballages, envois, déplacements, matériel, abonnements et achats d'articles à revendre (date, catégorie, montant, moyen de paiement, référence du justificatif). Par mois : total, dépenses de fonctionnement, achats de stock et **résultat net** = bénéfice connu des ventes − dépenses de fonctionnement (les achats de stock ne sont pas retirés une deuxième fois). Filtres et export CSV qui reprend le mois, la catégorie et la recherche actifs. Ce n'est pas un logiciel comptable. |
 | **Sauvegarde complète** | « Tout sauvegarder » télécharge un fichier JSON avec prix d'achat, stock, ventes, objectifs, assistant de prix, préférences et historique des vues. « Restaurer une sauvegarde… » montre un aperçu (nombre actuel → nombre dans la sauvegarde) avant de remplacer quoi que ce soit, et « Annuler le dernier import » remet les données d'avant. Accepte aussi les anciennes sauvegardes de prix d'achat. Ni tes annonces ni tes identifiants Vinted ne sont dans le fichier. |
 | **Ventes** | Historique manuel des ventes conclues, prix réellement encaissé, coût d’achat figé, réduction, frais, port, bénéfice, marge et ROI si les données sont complètes. Recherche et filtres par date. Données locales uniquement. |
 | **Temps avant vente** | Saisie facultative de la date de mise en ligne et de la catégorie. Moyenne, médiane, durée minimale/maximale et statistiques par catégorie ; les ventes sans date connue sont exclues et signalées. Les filtres de période s'appliquent aussi à l'analyse. |
