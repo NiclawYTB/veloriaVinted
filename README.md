@@ -37,7 +37,7 @@ Réglages du formulaire (mémorisés) :
 
 ![Formulaire](docs/3-formulaire.png)
 
-## Le panel en détail (v1.10.0)
+## Le panel en détail (v1.11.0)
 
 Refonte visuelle (v1.1.0) : interface type tableau de bord, système de design unifié (couleurs, espacements, rayons, ombres en variables), mode sombre sur toutes les sections, focus clavier visible et contrastes renforcés.
 
@@ -49,7 +49,7 @@ Refonte visuelle (v1.1.0) : interface type tableau de bord, système de design u
 | **Chiffres** | En ligne, valeur, vues et favoris avec l'**écart depuis la veille** (+60) et une mini-courbe des vues sur les dernières lectures (une photo par jour, 45 jours, gardée dans le navigateur). |
 | **💤 Endormies** | Annonces en ligne depuis au moins 14 jours (réglable : 7 à 30 j, menu **Outils**) avec 2 favoris ou moins. L'âge part de la dernière republication faite par l'extension, sinon du premier jour où le panel a vu l'annonce (Vinted ne donne pas la date de mise en ligne). Pastille orange sur la carte, filtre dédié, tri « En ligne depuis le plus longtemps ». |
 | **Vues gagnées** | Sur chaque carte, +N vues / +N favoris depuis la lecture d'au moins 20 h avant. Tri « Plus de vues gagnées ». |
-| **Republier depuis le panel** | **Sélectionner** (ou survoler une carte) → cocher les annonces en ligne, ou **+ Endormies** → **Republier…** → mêmes réglages que le formulaire du profil (délai, limite par jour, plage horaire, ordre aléatoire) → **Lancer**. Le lot tourne dans l'onglet de travail habituel, avec tous les garde-fous ci-dessous. Bandeau d'avancement dans le panel avec **Pause / Reprendre / Arrêter**. 50 annonces au plus. |
+| **Republier depuis le panel** | **Sélectionner** (ou survoler une carte) → cocher les annonces en ligne, ou **+ Endormies** → **Republier…** → mêmes réglages que le formulaire du profil (délai, limite par jour, plage horaire, ordre aléatoire, **supprimer l'ancienne dès que la nouvelle est en ligne**, coché par défaut) → **Lancer**. Le lot tourne dans l'onglet de travail habituel, avec tous les garde-fous ci-dessous. Bandeau d'avancement dans le panel avec **Pause / Reprendre / Arrêter**. 50 annonces au plus. |
 | **Par marque** | Nombre d'annonces en ligne, valeur, vues et favoris moyens par marque ; un clic filtre la liste. |
 | **Gestion** | Bouton qui affiche sur les cartes le prix d'achat, le stock (SKU, quantité, emplacement), l'étiquette privée et la liste de contrôle. Caché par défaut pour garder des cartes lisibles. |
 | **Estimer** | En mode Gestion, sous le prix d'achat et l'écart : bouton **Estimer**. Reprend l'estimateur de l'appli Cote (marque, modèle, type, état ; prix ramenés au même état ; prix aberrants écartés) et compare l'annonce à **tes autres annonces et tes ventes** du même article. Affiche l'estimation, le prix pour vendre vite et le prix si tu peux attendre, la confiance, le nombre de comparables et l'écart avec ton prix. S'il y a moins de 3 comparables, il le dit au lieu d'inventer un prix. Le lien « Comparer sur Vinted ↗ » ouvre la recherche Vinted de l'article : c'est toi qui l'ouvres, l'extension n'envoie aucune requête. |
@@ -85,6 +85,7 @@ Idées et pistes étudiées : [docs/IDEES.md](docs/IDEES.md).
 - **Création du brouillon** : un seul essai. Si la réponse se perd, l'annonce est marquée « résultat incertain » et le lot se met en pause pour que tu vérifies. L'information est gardée : une nouvelle tentative te prévient.
 - **Navigateur ou extension relancé pendant un lot** : le lot se met en pause et ne repart jamais tout seul. Un onglet n'est réutilisé ou fermé que s'il est encore sur Vinted.
 - **Suppression de l'ancienne** : directe seulement si la nouvelle annonce est vue en ligne. Sinon une confirmation prudente est demandée, et c'est refusé si elle est encore en brouillon.
+- **Suppression automatique** (option d'un lot lancé depuis le panel) : quand tu publies le brouillon sur Vinted, l'ancienne annonce est supprimée sans clic dès que la nouvelle est **vue en ligne** (sur sa page, ou sur ton profil pour plusieurs à la fois, une toutes les 4 à 10 s). Jamais sur un doute. Un refus ou une réponse inattendue : arrêt, l'ancienne reste, c'est noté sur la ligne « suppression auto non faite » et ce n'est jamais retenté tout seul. La publication du brouillon reste faite par toi.
 - **Avertissements** : annonce déjà republiée il y a moins de 14 jours, limite du jour atteinte.
 
 ## Architecture

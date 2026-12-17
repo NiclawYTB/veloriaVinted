@@ -217,7 +217,7 @@ async function onResult(q, result) {
       const drafts = await getList(DRAFTS_KEY);
       drafts.push({
         oldId: item.id, draftId: String(result.draftId), title, at: Date.now(),
-        photos: result.photos, carried: result.carried || [], delta, deleted: false,
+        photos: result.photos, carried: result.carried || [], delta, deleted: false, autoDelete: !!(q.settings && q.settings.autoDelete),
       });
       await chrome.storage.local.set({ [DRAFTS_KEY]: drafts.slice(-200) });
       // Le prix d'achat (panel, inventory-ui.js) suit l'annonce : il est recopié sur le brouillon,
@@ -425,6 +425,14 @@ const HANDLERS = {
   markDeleted: (msg) => locked(async () => {
     const drafts = await getList(DRAFTS_KEY);
     await chrome.storage.local.set({ [DRAFTS_KEY]: drafts.map((d) => (d.oldId === String(msg.oldId) ? { ...d, deleted: true } : d)) });
+    return { ok: true };
+  }),
+
+  // Suppression automatique refusée ou incertaine : on ne la retente jamais d'elle-même.
+  markDeleteFailed: (msg) => locked(async () => {
+    const drafts = await getList(DRAFTS_KEY);
+    const error = String(msg.error || 'Suppression non confirmée').slice(0, 200);
+    await chrome.storage.local.set({ [DRAFTS_KEY]: drafts.map((d) => (d.oldId === String(msg.oldId) ? { ...d, deleteError: error } : d)) });
     return { ok: true };
   }),
 

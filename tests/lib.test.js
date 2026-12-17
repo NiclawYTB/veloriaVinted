@@ -194,7 +194,7 @@ test('guardInfo : republications du jour (heure locale) et dernière de l’anno
 // ------------------------------------------------------------ réglages et calendrier
 test('normalizeSettings : valeurs par défaut et bornes anti-abus', () => {
   assert.deepEqual(VR.normalizeSettings({}), {
-    minDelayMin: 3, maxDelayMin: 7, dailyCap: 8, windowOn: false, windowStart: '09:00', windowEnd: '22:00', shuffle: true,
+    minDelayMin: 3, maxDelayMin: 7, dailyCap: 8, windowOn: false, windowStart: '09:00', windowEnd: '22:00', shuffle: true, autoDelete: false,
   });
   const s = VR.normalizeSettings({ minDelayMin: 0, maxDelayMin: -5, dailyCap: 999, windowOn: 1, windowStart: '25:00', windowEnd: '7:30', shuffle: false });
   assert.equal(s.minDelayMin, 1, 'jamais moins d’une minute entre deux republications');
@@ -369,4 +369,18 @@ test('vraie page « Modifier » enregistrée', { skip: !real || !fs.existsSync(r
   assert.ok(!/^\$/.test(body.draft.description));
   console.log(`  → ${page.photos.length} photos, catégorie ${page.model.catalogId}, marque ${page.model.brand && page.model.brand.title},`,
     `attributs ${page.model.itemAttributes.map((a) => a.code).join('/')}, couleurs ${JSON.stringify(page.model.colorIds)}`);
+});
+
+test('suppression automatique : seulement si demandée, nouvelle VUE en ligne, jamais retentée ni sur un doute', () => {
+  const now = Date.parse('2026-12-17T12:00:00Z');
+  const d = (over) => ({ oldId: 'o', draftId: '9', autoDelete: true, deleted: false, at: now - 864e5, ...over });
+  const online = (id) => (id === '9' ? true : id === '8' ? false : null);
+  const pick = (list) => VR.autoDeleteCandidates(list, online, now, 7).map((x) => x.oldId);
+  assert.deepEqual(pick([d({ oldId: 'a' })]), ['a'], 'demandée et nouvelle en ligne');
+  assert.deepEqual(pick([d({ autoDelete: false })]), [], 'option non cochée');
+  assert.deepEqual(pick([d({ draftId: '8' })]), [], 'encore brouillon');
+  assert.deepEqual(pick([d({ draftId: '7' })]), [], 'état inconnu : rien');
+  assert.deepEqual(pick([d({ deleted: true }), d({ dismissed: true }), d({ deleteError: 'refus 403' })]), [], 'déjà faite, masquée ou déjà échouée');
+  assert.deepEqual(pick([d({ at: now - 8 * 864e5 })]), [], 'trop ancienne');
+  assert.equal(VR.normalizeSettings({ autoDelete: 1 }).autoDelete, true);
 });

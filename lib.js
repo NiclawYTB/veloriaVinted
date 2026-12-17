@@ -271,7 +271,17 @@
       windowStart: normTime(r.windowStart, '09:00'),
       windowEnd: normTime(r.windowEnd, '22:00'),
       shuffle: r.shuffle === undefined ? true : !!r.shuffle,
+      autoDelete: !!r.autoDelete,
     };
+  }
+
+  // Anciennes annonces à supprimer d'elles-mêmes : l'utilisateur l'a demandé pour ce lot (autoDelete),
+  // la nouvelle annonce est VUE en ligne (published === true, jamais sur un doute), rien n'a déjà été tenté.
+  // publishedOf(draftId) → true (en ligne), false (encore brouillon), null (inconnu).
+  function autoDeleteCandidates(drafts, publishedOf, now, keepDays) {
+    const limit = now - keepDays * 864e5;
+    return (Array.isArray(drafts) ? drafts : []).filter((d) => d && d.autoDelete && !d.deleted && !d.dismissed && !d.deleteError
+      && d.at > limit && publishedOf(String(d.draftId)) === true);
   }
 
   const toMin = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; };
@@ -381,7 +391,7 @@
   const api = {
     flightFromScripts, jsonAfter, parseRows, clean, readEditPage, buildDraft, pickPhotoUrl,
     isFatalStatus, isTransientStatus, retry, apiHeaders, countToday, guardInfo,
-    normalizeSettings, withinWindow, nextRunAt, startAt, resumeAt, createQueue, nextPending, startItem, applyResult,
+    normalizeSettings, autoDeleteCandidates, withinWindow, nextRunAt, startAt, resumeAt, createQueue, nextPending, startItem, applyResult,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.VRLib = api;

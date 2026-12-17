@@ -461,7 +461,13 @@
     const ui = panel('vr-page');
     ui.status(pub === true ? 'Nouvelle annonce en ligne ✓' : pub === false ? 'Ce brouillon n’est pas encore publié.' : 'Vérifie que la nouvelle annonce est bien en ligne.');
     ui.body(draftSummaryHtml(e));
-    if (pub !== false && navStatus() === 200) {
+    let autoDone = false;
+    if (pub === true && e.autoDelete && !e.deleted && !e.deleteError && navStatus() === 200) {
+      ui.status('Nouvelle annonce en ligne ✓ · suppression de l’ancienne…');
+      autoDone = await deleteOld(e, null, true);
+      ui.status(autoDone ? 'Nouvelle annonce en ligne ✓ · ancienne annonce supprimée ✓' : 'Nouvelle annonce en ligne ✓ · l’ancienne n’a pas pu être supprimée : vérifie-la et supprime-la à la main.', !autoDone);
+    }
+    if (!autoDone && pub !== false && navStatus() === 200) {
       ui.button('Supprimer l’ancienne', async (b) => {
         if (await deleteOld(e, b)) { ui.status('Ancienne annonce supprimée ✓'); b.remove(); }
       }, 'vr-danger');
@@ -479,22 +485,33 @@
 
   // POST /api/v2/items/{id}/delete (relevé dans le code de Vinted : deleteItem).
   const deleting = new Set(); // suppressions en cours : jamais deux fois la même
-  async function deleteOld(e, btn) {
+  // auto : suppression demandée au lancement du lot (« dès que la nouvelle est en ligne »). Sans question,
+  // mais seulement si la nouvelle est VUE en ligne ; un refus ou un doute n'est jamais retenté.
+  async function deleteOld(e, btn, auto = false) {
     if (deleting.has(e.oldId)) return false;
     deleting.add(e.oldId);
-    try { return await deleteOldOnce(e, btn); } finally { deleting.delete(e.oldId); sideTick(); }
+    try { return await deleteOldOnce(e, btn, auto); } finally { deleting.delete(e.oldId); sideTick(); }
   }
 
-  async function deleteOldOnce(e, btn) {
+  async function deleteOldOnce(e, btn, auto) {
     const published = draftPublished(e.draftId);
-    if (published === false) { alert('Publie d’abord le brouillon : l’ancienne annonce reste en ligne en attendant.'); return false; }
-    const question = published
-      ? `Supprimer DÉFINITIVEMENT l’ancienne annonce « ${e.title} » ? La nouvelle est en ligne.`
-      : `Vinted Relist ne voit pas encore la nouvelle annonce en ligne.\nSupprimer quand même DÉFINITIVEMENT l’ancienne annonce « ${e.title} » ?`;
-    if (!confirm(question)) return false;
+    if (published === false) { if (!auto) alert('Publie d’abord le brouillon : l’ancienne annonce reste en ligne en attendant.'); return false; }
+    if (auto) { if (published !== true) return false; }
+    else {
+      const question = published
+        ? `Supprimer DÉFINITIVEMENT l’ancienne annonce « ${e.title} » ? La nouvelle est en ligne.`
+        : `Vinted Relist ne voit pas encore la nouvelle annonce en ligne.\nSupprimer quand même DÉFINITIVEMENT l’ancienne annonce « ${e.title} » ?`;
+      if (!confirm(question)) return false;
+    }
+    const fail = async (message) => {
+      if (auto) await sw({ type: 'markDeleteFailed', oldId: e.oldId, error: message });
+      else alert(`Vinted Relist : ${message}`);
+      if (btn) btn.disabled = false;
+      return false;
+    };
     const headers = VR.apiHeaders(capturedHeaders, await pageCsrf(), readCookie('anon_id'));
-    if (!headers['x-csrf-token']) { alert('Vinted Relist : jeton de sécurité introuvable sur cette page. Recharge-la puis réessaie.'); return false; }
-    btn.disabled = true;
+    if (!headers['x-csrf-token']) return fail('jeton de sécurité introuvable sur cette page. Recharge-la puis réessaie.');
+    if (btn) btn.disabled = true;
     let r;
     try {
       r = await send(`/api/v2/items/${e.oldId}/delete`, headers);
@@ -505,11 +522,26 @@
       await sw({ type: 'markDeleted', oldId: e.oldId });
       return true;
     }
-    alert(r.ok
-      ? 'Vinted Relist : réponse inattendue, la suppression n’est pas confirmée. Vérifie l’ancienne annonce.'
-      : `Vinted Relist : ${httpMessage('Suppression', r)} Ouvre l’ancienne annonce pour la supprimer à la main.`);
-    btn.disabled = false;
-    return false;
+    return fail(r.ok
+      ? 'réponse inattendue, la suppression n’est pas confirmée. Vérifie l’ancienne annonce.'
+      : `${httpMessage('Suppression', r)} Ouvre l’ancienne annonce pour la supprimer à la main.`);
+  }
+
+  // Sur ton profil : supprime, une à la fois, les anciennes annonces dont la nouvelle est vue en ligne
+  // (lots lancés avec « Supprimer l’ancienne dès que la nouvelle est en ligne »). Premier échec : arrêt net.
+  let sweeping = false;
+  async function autoSweep() {
+    if (sweeping || isJobTab || busy || !(/^\/member\/\d+/.test(location.pathname) && profile.own)) return;
+    const list = VR.autoDeleteCandidates(sideState.allDrafts, draftPublished, Date.now(), DRAFT_KEEP_DAYS);
+    if (!list.length) return;
+    sweeping = true;
+    try {
+      for (let i = 0; i < list.length; i++) {
+        if (i) await sleep(4000 + Math.random() * 6000);
+        if (draftPublished(list[i].draftId) !== true) continue;
+        if (!(await deleteOld(list[i], null, true))) break;
+      }
+    } finally { sweeping = false; }
   }
 
   async function activeDrafts() {
@@ -791,6 +823,7 @@
   // Rendu du suivi : panneau sur ton profil, pastille ailleurs. Appelé chaque seconde (compte à rebours).
   function sideTick(force) {
     if (isJobTab || busy) return;
+    autoSweep();
     const q = sideState.queue;
     const onProfile = /^\/member\/\d+/.test(location.pathname) && profile.own;
     const pending = sideState.drafts.filter((d) => !q || !q.items.some((i) => i.id === d.oldId && i.status === 'done'));
@@ -902,6 +935,7 @@
       sub = `<button type="button" class="vr-link" data-vr-open="${esc(it.draftId)}">${pub ? 'Voir la nouvelle' : 'Ouvrir le brouillon'}</button>`;
       if (rec && rec.deleted) sub += '<span class="vr-ok">ancienne supprimée</span>';
       else if (rec && !rec.dismissed) {
+        if (rec.deleteError) sub += `<span class="vr-warn" title="${esc(rec.deleteError)}">suppression auto non faite</span>`;
         const off = pub === false ? 'disabled title="Publie d’abord le brouillon"' : deleting.has(rec.oldId) ? 'disabled' : '';
         sub += `<button type="button" class="vr-link" data-vr-del="${esc(it.draftId)}" ${off}>Supprimer l’ancienne</button>`;
         if (it.hide) sub += `<button type="button" class="vr-link" data-vr-hide="${esc(it.draftId)}">Masquer</button>`;

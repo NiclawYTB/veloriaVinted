@@ -226,6 +226,7 @@
     for (const k of ['minDelayMin', 'maxDelayMin', 'dailyCap', 'windowStart', 'windowEnd']) f.elements[k].value = s[k];
     f.elements.windowOn.checked = !!s.windowOn;
     f.elements.shuffle.checked = !!s.shuffle;
+    f.elements.autoDelete.checked = st[SETTINGS_KEY] && st[SETTINGS_KEY].autoDelete !== undefined ? !!s.autoDelete : true;
     $('#relist-title').textContent = `Republier ${items.length} annonce${items.length > 1 ? 's' : ''}`;
     $('#relist-today').textContent = `· déjà ${today} aujourd’hui`;
     $('#relist-list').innerHTML = items.map((it) => `<li>${it.thumb ? `<img src="${esc(it.thumb)}" alt="" referrerpolicy="no-referrer">` : '<span class="ph"></span>'}
@@ -240,6 +241,7 @@
     for (const k of ['minDelayMin', 'maxDelayMin', 'dailyCap', 'windowStart', 'windowEnd']) raw[k] = f.elements[k].value;
     raw.windowOn = f.elements.windowOn.checked;
     raw.shuffle = f.elements.shuffle.checked;
+    raw.autoDelete = f.elements.autoDelete.checked;
     const settings = VR.normalizeSettings(raw);
     await chrome.storage.local.set({ [SETTINGS_KEY]: settings });
     const items = data.items.filter((it) => selected.has(it.id)).map(P.relistPayload);

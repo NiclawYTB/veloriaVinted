@@ -395,10 +395,12 @@ try {
   await panel.click('#sel-go');
   check('fenêtre de lot avec la liste', await panel.locator('#relist').isVisible() && await panel.locator('#relist-list li').count() === 4);
   await panel.screenshot({ path: path.join(extDir, 'docs', '6-panel-lot.png') });
+  check('fenêtre de lot : « supprimer l’ancienne dès que la nouvelle est en ligne » cochée par défaut', await panel.locator('#relist-form [name="autoDelete"]').isChecked());
   await panel.click('#relist-go');
   await panel.waitForSelector('#queue:not([hidden])', { timeout: 10000 });
   const q = await sw.evaluate(() => chrome.storage.local.get('vr_queue').then((x) => x.vr_queue));
   check('lot créé : onglet de travail, site vinted.fr, 4 annonces', q && q.mode === 'worker' && q.origin === 'https://www.vinted.fr' && q.items.length === 4, q && q.mode);
+  check('lot créé avec la suppression automatique demandée', q && q.settings && q.settings.autoDelete === true);
   check('bandeau du lot dans le panel', /0\/4/.test(await panel.textContent('#queue')));
   await panel.click('#queue [data-q="stop"]');
   await panel.waitForFunction(() => !/En cours|En pause/.test(document.querySelector('#queue').textContent) || document.querySelector('#queue').hidden, null, { timeout: 10000 });
