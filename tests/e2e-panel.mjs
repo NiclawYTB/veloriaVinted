@@ -241,6 +241,17 @@ try {
   await panel.click('[data-tab="listings"]');
   await panel.click('#tools-menu summary');
   check('menu Outils : exports et sauvegarde', await panel.locator('#export-csv').isVisible() && await panel.locator('#import-backup').isVisible());
+  check('réglage du rappel visible et désactivé par défaut', await panel.locator('#daily-reminder').isVisible() && !(await panel.isChecked('#daily-reminder')) && await panel.isDisabled('#reminder-time'));
+  await panel.check('#daily-reminder');
+  await panel.fill('#reminder-time', '09:30');
+  await panel.locator('#reminder-time').dispatchEvent('change');
+  await panel.waitForTimeout(100);
+  const reminderSettings = await sw.evaluate(() => chrome.storage.local.get('vp_reminder_settings').then((x) => x.vp_reminder_settings));
+  const reminderAlarm = await sw.evaluate(() => chrome.alarms.get('vr-daily-reminder'));
+  check('rappel : activation, heure et alarme enregistrées', reminderSettings && reminderSettings.enabled && reminderSettings.time === '09:30' && !!reminderAlarm);
+  await panel.uncheck('#daily-reminder');
+  await panel.waitForTimeout(100);
+  check('rappel : désactivation', !(await sw.evaluate(() => chrome.alarms.get('vr-daily-reminder'))));
   check('menu Outils : sauvegarde complète', await panel.locator('#export-full-backup').isVisible() && await panel.locator('#import-full-backup').isVisible() && !(await panel.locator('#undo-import').isVisible()));
   await panel.click('#q');
   check('le menu se ferme au clic ailleurs', !(await panel.locator('#export-csv').isVisible()));
