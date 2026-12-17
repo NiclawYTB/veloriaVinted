@@ -34,7 +34,7 @@ L'interface et les messages sont **en français**, en tutoiement, en langage sim
 | `stock-movements-lib.js`, `stock-movements-ui.js` | Journal des mouvements de stock (`vp_stock_moves`) dans Annonces → Gestion. |
 | `listing-tags-lib.js` | Étiquettes privées des annonces (`vp_listing_tags`), affichées et filtrées par `panel.js`. |
 | `analytics-lib.js`, `analytics-ui.js` | Onglet Analyse : classements, évolution et signaux d'après `vp_snaps` ; catégories privées (`vp_listing_categories`). |
-| `estimate-lib.js`, `estimate-ui.js`, `cote/` | Bouton « Estimer » (mode Gestion). `cote/estim.js` + `cote/brands.js` = estimateur de l'appli Cote du propriétaire, **à garder tel quel** (le mettre à jour en recopiant la nouvelle version) ; `cote/stats.js` = fonctions dont il a besoin. Comparables = tes annonces (`vp_cache`) et tes ventes (`vp_sales`). Comparer aux annonces des autres vendeurs demanderait la recherche Vinted : **HAR obligatoire** avant d'y toucher. |
+| `estimate-lib.js`, `estimate-ui.js`, `cote/` | Bouton « Estimer » (mode Gestion). `cote/estim.js` + `cote/brands.js` = estimateur de l'appli Cote du propriétaire (zip d'origine retiré du dépôt, visible dans l'historique avant la v1.10.1), **à garder tel quel** ; `cote/stats.js` = fonctions dont il a besoin. Comparables = tes annonces (`vp_cache`) et tes ventes (`vp_sales`). Comparer aux annonces des autres vendeurs demanderait la recherche Vinted : **HAR obligatoire** avant d'y toucher. |
 | `report.html`, `report-lib.js`, `report-ui.js` | Rapport mensuel (page à part, ouverte depuis l'Accueil) : imprimable et export CSV. Lecture seule. |
 | `reminders-lib.js` | Réglages du rappel quotidien (`vp_reminder_settings`) ; alarme `vr-daily-reminder` et notification dans `background.js`. |
 | `sales-lib.js`, `sales-ui.js`, `sales-lifecycle-ui.js` | Onglet Ventes (`vp_sales`, `vp_sales_goals`). **Deux axes indépendants, à ne pas mélanger** : le **versement** (`financialStatus` : `concluded`, `pending`, `received`) et l'**après-vente** (`lifecycle.status` : annulation, retour, remboursement, clôture ; `lifecycle.refundedAmount`, `lifecycle.history`, `lifecycle.restock`). Le chiffre d'affaires = versement reçu − remboursements effectués ; un remboursement exige un versement reçu ; une vente annulée est exclue. Ne pas recréer de statut de remboursement côté versement. |
@@ -46,7 +46,6 @@ L'interface et les messages sont **en français**, en tutoiement, en langage sim
 | `backup-lib.js`, `backup-ui.js` | Sauvegarde complète de toutes les clés `vp_` saisies par l'utilisateur (pas `vp_cache`, pas `vr_`), aperçu avant import, point de restauration `vp_restore_point`. Toute nouvelle clé de données locale doit être ajoutée à `SECTIONS` dans `backup-lib.js`. |
 | `tests/` | `*.test.js` (Node, `node --test`) et `e2e*.mjs` (Playwright + Chromium, faux vinted.fr). `tests/e2e-panel.mjs` passe par les onglets (`[data-tab="…"]`) avant d'utiliser une rubrique. |
 | `docs/` | Captures du README (régénérées par l'e2e du panel), `IDEES.md` (étude et idées), `PRODUCT_DISCOVERY.md` (recherche produit, priorités). |
-| `backup-0.2.0/` | Ancienne version, à ne pas modifier. |
 
 ## Travailler avec Git et les pull requests (obligatoire)
 
@@ -85,7 +84,6 @@ Plusieurs agents (ChatGPT/Codex, Claude…) travaillent sur ce dépôt. Les PR o
 
 - Fusionner soi-même sans accord du propriétaire ; forcer un push (`--force`) sur `main`.
 - Committer une capture HAR, une page enregistrée, un cookie, un jeton, une adresse ou toute donnée personnelle (dépôt **public**). Données de test inventées uniquement.
-- Modifier `backup-0.2.0/`.
 ## Règles absolues (à ne jamais enfreindre)
 
 1. **Ne jamais inventer un endpoint Vinted ou Leboncoin.** Chaque requête doit venir d'une **capture HAR** de l'utilisateur ou du code JS public du site, et être listée dans le README (« Requêtes … utilisées »). Pas de HAR = pas de fonctionnalité : demande la capture (F12 → Réseau → Conserver le journal → Fetch/XHR → refaire l'action → Exporter HAR).

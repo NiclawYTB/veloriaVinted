@@ -181,7 +181,7 @@ npm run test:e2e
 - rappel « anciennes à supprimer » avec « Masquer » ;
 - pas de bouton sur l'annonce d'un autre vendeur.
 
-La version précédente est conservée dans `backup-0.2.0/`.
+Les anciennes versions sont dans l'historique Git (la 0.2.0 jusqu'à la v1.10.0).
 
 ## Limites connues
 
