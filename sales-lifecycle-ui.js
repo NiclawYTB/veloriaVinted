@@ -12,7 +12,7 @@ async function save(e){e.preventDefault();const form=e.currentTarget,d=await chr
 async function restock(button){const id=button.dataset.restock,d=await chrome.storage.local.get([KEY,STOCK]),sales=S.normalizeCollection(d[KEY]),sale=sales.find(x=>x.id===id);if(!sale)return;const qty=Number(document.querySelector('[data-restock-qty="'+CSS.escape(id)+'"]')?.value||0);if(!confirm('Confirmer le retour reçu et ajouter '+qty+' unité(s) au stock local ?'))return;try{const result=S.confirmRestock(sale,d[STOCK]||{},qty);await chrome.storage.local.set({[KEY]:sales.map(x=>x.id===id?result.sale:x),[STOCK]:result.stock});await decorate(true)}catch(err){alert(err.message)}}
 document.addEventListener('submit',e=>{if(e.target.matches('[data-sale-form]'))save(e)});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-restock]');if(b)restock(b)});
-const root=document.querySelector('#sales-list');if(root)new MutationObserver(()=>decorate()).observe(root,{childList:true,subtree:true});
+const root=document.querySelector('#sales-app');if(root)new MutationObserver(()=>decorate()).observe(root,{childList:true,subtree:true});
 document.addEventListener('vp:tab',e=>{if(e.detail.tab==='sales')decorate()});
 chrome.storage.onChanged.addListener((c,a)=>{if(a==='local'&&(c[KEY]||c[STOCK]))decorate(true)});
 })();
