@@ -2,106 +2,120 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Mes annonces — Vinted Relist</title>
   <link rel="icon" href="icons/icon32.png">
   <link rel="stylesheet" href="panel.css">
 </head>
 <body>
+  <!-- En-tête : marque, plateformes, compte et actions globales -->
   <header class="top">
-    <div class="brand"><img src="icons/icon32.png" alt=""><span>Mes annonces</span></div>
-    <nav class="sites">
+    <div class="brand"><img src="icons/icon32.png" alt="" width="24" height="24"><span>Mes annonces</span></div>
+    <nav class="sites" aria-label="Plateformes">
       <button class="site on" data-site="vinted">Vinted</button>
       <button class="site" data-site="lbc" disabled title="Prochaine étape : il faut d’abord une capture HAR de Leboncoin">Leboncoin <small>bientôt</small></button>
     </nav>
     <div class="account">
-      <span id="who"></span>
-      <span id="when" class="muted"></span>
-      <button id="sales-toggle" class="btn toggle" type="button" aria-pressed="false">Ventes</button>
-      <details class="menu" id="tools-menu">
-        <summary class="btn">Outils ▾</summary>
-        <div class="menu-pop">
-          <p class="menu-title">Exports</p>
-          <button id="export-csv" class="btn">Exporter l’inventaire (CSV)</button>
-          <button id="export-stock-csv" class="btn">Exporter le stock (CSV)</button>
-          <p class="menu-title">Prix d’achat</p>
-          <button id="export-backup" class="btn">Sauvegarder les prix</button>
-          <button id="import-backup" class="btn">Importer une sauvegarde</button>
-          <input id="backup-file" type="file" accept=".json,application/json" hidden>
-          <p class="menu-title">Réglages</p>
-          <label class="menu-row">Endormie après
-            <select id="stale-days">
-              <option value="7">7 jours</option><option value="10">10 jours</option><option value="14">14 jours</option>
-              <option value="21">21 jours</option><option value="30">30 jours</option>
-            </select>
-          </label>
-        </div>
-      </details>
-      <button id="theme" class="btn icon" title="Mode sombre / clair">🌙</button>
-      <button id="refresh" class="btn primary">Actualiser</button>
+      <div class="account-id">
+        <span id="who"></span>
+        <span id="when" class="muted"></span>
+      </div>
+      <div class="account-actions">
+        <button id="sales-toggle" class="btn toggle" type="button" aria-pressed="false">Ventes</button>
+        <details class="menu" id="tools-menu">
+          <summary class="btn">Outils ▾</summary>
+          <div class="menu-pop">
+            <p class="menu-title">Exports</p>
+            <button id="export-csv" class="btn">Exporter l’inventaire (CSV)</button>
+            <button id="export-stock-csv" class="btn">Exporter le stock (CSV)</button>
+            <p class="menu-title">Prix d’achat</p>
+            <button id="export-backup" class="btn">Sauvegarder les prix</button>
+            <button id="import-backup" class="btn">Importer une sauvegarde</button>
+            <input id="backup-file" type="file" accept=".json,application/json" hidden>
+            <p class="menu-title">Réglages</p>
+            <label class="menu-row">Endormie après
+              <select id="stale-days">
+                <option value="7">7 jours</option><option value="10">10 jours</option><option value="14">14 jours</option>
+                <option value="21">21 jours</option><option value="30">30 jours</option>
+              </select>
+            </label>
+          </div>
+        </details>
+        <button id="theme" class="btn icon" title="Mode sombre / clair" aria-label="Mode sombre / clair">🌙</button>
+        <button id="refresh" class="btn primary">Actualiser</button>
+      </div>
     </div>
   </header>
 
-  <div id="queue" class="queue" hidden></div>
-  <div id="msg" class="msg" hidden></div>
+  <!-- Contenu : bandeaux, vue Ventes, chiffres, outils, puis la grille des annonces -->
+  <div class="page">
+    <div id="queue" class="queue" hidden></div>
+    <div id="msg" class="msg" hidden></div>
 
-  <section id="sales-app" class="sales-app" hidden aria-label="Suivi des ventes"></section>
-  <section id="stats" class="stats"></section>
+    <section id="sales-app" class="sales-app" hidden aria-label="Suivi des ventes"></section>
+    <section id="stats" class="stats"></section>
 
-  <details id="pricing-assistant" class="pricing-assistant">
-    <summary>Assistant de prix <span class="muted">· calcul local, sans prix de marché inventés</span></summary>
-    <div class="pricing-content">
-      <p class="muted">Calcule un prix à partir de ton coût, de tes frais et de ta marge cible. Les montants restent sur cet appareil. Rien n’est modifié sur Vinted.</p>
-      <div class="pricing-form">
-        <label>Article du stock<select id="pricing-item"><option value="">Estimation manuelle</option></select></label>
-        <p id="pricing-item-name" class="muted">Estimation manuelle</p><p id="pricing-sku" class="muted"></p>
-        <label>Coût d’achat (€)<input id="pricing-cost" inputmode="decimal" placeholder="Ex. 15,00"></label>
-        <label>Frais fixes (€)<input id="pricing-fixed-fees" inputmode="decimal" value="0"></label>
-        <label>Frais variables (%)<input id="pricing-fee-percent" inputmode="decimal" value="0"></label>
-        <label>Marge souhaitée (%)<input id="pricing-margin" inputmode="decimal" value="30"></label>
-        <label>Réduction anticipée (%)<input id="pricing-discount" inputmode="decimal" value="0"></label>
-        <label>Prix minimum acceptable (€)<input id="pricing-floor" inputmode="decimal" placeholder="Facultatif"></label>
-        <label>Prix actuellement demandé (€)<input id="pricing-asking" inputmode="decimal" placeholder="Facultatif"></label>
-        <label>Offre reçue (€)<input id="pricing-offer" inputmode="decimal" placeholder="Facultatif"></label>
+    <details id="pricing-assistant" class="pricing-assistant disclosure">
+      <summary>Assistant de prix <span class="muted">· calcul local, sans prix de marché inventés</span></summary>
+      <div class="pricing-content">
+        <p class="muted">Calcule un prix à partir de ton coût, de tes frais et de ta marge cible. Les montants restent sur cet appareil. Rien n’est modifié sur Vinted.</p>
+        <div class="pricing-form">
+          <label>Article du stock<select id="pricing-item"><option value="">Estimation manuelle</option></select></label>
+          <p id="pricing-item-name" class="muted">Estimation manuelle</p><p id="pricing-sku" class="muted"></p>
+          <label>Coût d’achat (€)<input id="pricing-cost" inputmode="decimal" placeholder="Ex. 15,00"></label>
+          <label>Frais fixes (€)<input id="pricing-fixed-fees" inputmode="decimal" value="0"></label>
+          <label>Frais variables (%)<input id="pricing-fee-percent" inputmode="decimal" value="0"></label>
+          <label>Marge souhaitée (%)<input id="pricing-margin" inputmode="decimal" value="30"></label>
+          <label>Réduction anticipée (%)<input id="pricing-discount" inputmode="decimal" value="0"></label>
+          <label>Prix minimum acceptable (€)<input id="pricing-floor" inputmode="decimal" placeholder="Facultatif"></label>
+          <label>Prix actuellement demandé (€)<input id="pricing-asking" inputmode="decimal" placeholder="Facultatif"></label>
+          <label>Offre reçue (€)<input id="pricing-offer" inputmode="decimal" placeholder="Facultatif"></label>
+        </div>
+        <div class="pricing-actions"><button id="pricing-save" class="btn primary">Enregistrer cette estimation</button><button id="pricing-reload-items" class="btn">Actualiser les articles</button></div>
+        <p id="pricing-message" class="pricing-message" hidden></p>
+        <div id="pricing-results" aria-live="polite"></div>
+        <section class="pricing-advice"><h3>Suggestions</h3><ul id="pricing-suggestions"></ul></section>
+        <section class="pricing-advice"><h3>Simulation de négociation</h3><div id="pricing-negotiation"></div></section>
+        <section class="pricing-advice"><h3>Historique des estimations</h3><div id="pricing-history"></div></section>
       </div>
-      <div class="pricing-actions"><button id="pricing-save" class="btn primary">Enregistrer cette estimation</button><button id="pricing-reload-items" class="btn">Actualiser les articles</button></div>
-      <p id="pricing-message" class="pricing-message" hidden></p>
-      <div id="pricing-results" aria-live="polite"></div>
-      <section class="pricing-advice"><h3>Suggestions</h3><ul id="pricing-suggestions"></ul></section>
-      <section class="pricing-advice"><h3>Simulation de négociation</h3><div id="pricing-negotiation"></div></section>
-      <section class="pricing-advice"><h3>Historique des estimations</h3><div id="pricing-history"></div></section>
-    </div>
-  </details>
+    </details>
 
-  <details id="brands" class="brands">
-    <summary>Par marque <span class="muted">(annonces en ligne)</span></summary>
-    <div id="brands-body"></div>
-  </details>
+    <details id="brands" class="brands disclosure">
+      <summary>Par marque <span class="muted">(annonces en ligne)</span></summary>
+      <div id="brands-body"></div>
+    </details>
 
-  <section class="tools">
-    <input id="q" type="search" placeholder="Rechercher un titre, une marque, une taille…  ( / )" autocomplete="off">
-    <div id="chips" class="chips"></div>
-    <select id="sort">
-      <option value="vinted">Ordre Vinted</option>
-      <option value="age">En ligne depuis le plus longtemps</option>
-      <option value="gain">Plus de vues gagnées</option>
-      <option value="price-desc">Prix décroissant</option>
-      <option value="price-asc">Prix croissant</option>
-      <option value="views">Plus de vues</option>
-      <option value="favourites">Plus de favoris</option>
-      <option value="title">Titre (A → Z)</option>
-    </select>
-    <button id="manage" class="btn toggle" title="Afficher les prix d’achat et le stock sur les cartes">Gestion</button>
-    <button id="select" class="btn toggle" title="Choisir des annonces à republier">Sélectionner</button>
-    <div class="view">
-      <button data-view="grid" class="on" title="Grille">▦</button>
-      <button data-view="list" title="Liste">☰</button>
-    </div>
-  </section>
+    <section class="tools" aria-label="Recherche, filtres et affichage">
+      <div class="tools-row">
+        <input id="q" type="search" placeholder="Rechercher un titre, une marque, une taille…  ( / )" autocomplete="off" aria-label="Rechercher une annonce">
+        <div class="tools-actions">
+          <select id="sort" aria-label="Trier les annonces">
+            <option value="vinted">Ordre Vinted</option>
+            <option value="age">En ligne depuis le plus longtemps</option>
+            <option value="gain">Plus de vues gagnées</option>
+            <option value="price-desc">Prix décroissant</option>
+            <option value="price-asc">Prix croissant</option>
+            <option value="views">Plus de vues</option>
+            <option value="favourites">Plus de favoris</option>
+            <option value="title">Titre (A → Z)</option>
+          </select>
+          <button id="manage" class="btn toggle" title="Afficher les prix d’achat et le stock sur les cartes">Gestion</button>
+          <button id="select" class="btn toggle" title="Choisir des annonces à republier">Sélectionner</button>
+          <div class="view" role="group" aria-label="Affichage">
+            <button data-view="grid" class="on" title="Grille" aria-label="Grille">▦</button>
+            <button data-view="list" title="Liste" aria-label="Liste">☰</button>
+          </div>
+        </div>
+      </div>
+      <div id="chips" class="chips"></div>
+    </section>
 
-  <p id="count" class="muted count"></p>
-  <main id="grid" class="grid"></main>
-  <p id="empty" class="empty" hidden></p>
+    <p id="count" class="muted count"></p>
+    <main id="grid" class="grid"></main>
+    <p id="empty" class="empty" hidden></p>
+  </div>
 
+  <!-- Barre flottante de sélection (mode Sélectionner) -->
   <div id="selbar" class="selbar" hidden>
     <span id="selcount"></span>
     <button id="sel-stale" class="btn">+ Endormies</button>
@@ -109,15 +123,18 @@
     <button id="sel-go" class="btn primary">Republier…</button>
   </div>
 
+  <!-- Fenêtre de lancement d'un lot -->
   <dialog id="relist">
     <form method="dialog" id="relist-form">
       <h2 id="relist-title"></h2>
       <p class="muted">Chaque annonce devient un brouillon complet, l’une après l’autre, dans un onglet en arrière-plan. C’est toi qui publies.</p>
       <ul id="relist-list" class="relist-list"></ul>
-      <label>Délai entre deux annonces : de <input type="number" name="minDelayMin" min="1" max="240"> à <input type="number" name="maxDelayMin" min="1" max="240"> min</label>
-      <label>Limite par jour : <input type="number" name="dailyCap" min="1" max="50"> <span id="relist-today" class="muted"></span></label>
-      <label><input type="checkbox" name="windowOn"> Seulement de <input type="time" name="windowStart"> à <input type="time" name="windowEnd"></label>
-      <label><input type="checkbox" name="shuffle"> Ordre aléatoire</label>
+      <div class="dlg-fields">
+        <label>Délai entre deux annonces : de <input type="number" name="minDelayMin" min="1" max="240"> à <input type="number" name="maxDelayMin" min="1" max="240"> min</label>
+        <label>Limite par jour : <input type="number" name="dailyCap" min="1" max="50"> <span id="relist-today" class="muted"></span></label>
+        <label><input type="checkbox" name="windowOn"> Seulement de <input type="time" name="windowStart"> à <input type="time" name="windowEnd"></label>
+        <label><input type="checkbox" name="shuffle"> Ordre aléatoire</label>
+      </div>
       <p id="relist-err" class="err" hidden></p>
       <div class="dlg-acts">
         <button value="cancel" class="btn">Annuler</button>

@@ -35,7 +35,9 @@ Réglages du formulaire (mémorisés) :
 
 ![Formulaire](docs/3-formulaire.png)
 
-## Le panel en détail (v1.0.4)
+## Le panel en détail (v1.1.0)
+
+Refonte visuelle (v1.1.0) : interface type tableau de bord, système de design unifié (couleurs, espacements, rayons, ombres en variables), mode sombre sur toutes les sections, focus clavier visible et contrastes renforcés.
 
 | Fonction | Ce qu'elle fait |
 |---|---|
