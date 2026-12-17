@@ -143,6 +143,14 @@
         </div>
       </div>
       <div id="chips" class="chips"></div>
+      <div class="tag-filter"><label for="tag-filter">Étiquette privée</label><select id="tag-filter" aria-label="Filtrer par étiquette privée">
+        <option value="all">Toutes les annonces</option>
+        <option value="to-photo">À photographier</option>
+        <option value="to-check">À vérifier</option>
+        <option value="lower-price">À baisser</option>
+        <option value="bundle">À vendre en lot</option>
+        <option value="priority">Prioritaire</option>
+      </select></div>
     </section>
 
     <p id="count" class="muted count"></p>
@@ -196,6 +204,7 @@
 
   <script src="lib.js"></script>
   <script src="panel-lib.js"></script>
+  <script src="listing-tags-lib.js"></script>
   <script src="inventory-lib.js"></script>
   <script src="reminders-lib.js"></script>
   <script src="panel.js"></script>
