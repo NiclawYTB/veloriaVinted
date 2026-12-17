@@ -35,7 +35,7 @@ Réglages du formulaire (mémorisés) :
 
 ![Formulaire](docs/3-formulaire.png)
 
-## Le panel en détail (v1.0.4)
+## Le panel en détail (v1.0.5)
 
 | Fonction | Ce qu'elle fait |
 |---|---|
