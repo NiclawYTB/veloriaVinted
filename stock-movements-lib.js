@@ -5,6 +5,7 @@
   const REQUIRED_DIRECTION = Object.freeze({ purchase: 'in', sale: 'out', return: 'in', lost: 'out', damaged: 'out' });
   const MAX_QUANTITY = 1000000;
   const ID_RE = /^[A-Za-z0-9_-]{1,128}$/;
+  const RESERVED = new Set(['__proto__', 'constructor', 'prototype']);
 
   function quantity(value) {
     const n = Number(value);
@@ -21,7 +22,7 @@
     const before = quantity(raw.quantityBefore);
     const after = quantity(raw.quantityAfter);
     const at = typeof raw.at === 'string' ? raw.at : '';
-    if (!ID_RE.test(id) || !ID_RE.test(itemId) || !TYPES.includes(type) || !DIRECTIONS.includes(direction)) return null;
+    if (!ID_RE.test(id) || RESERVED.has(id) || !ID_RE.test(itemId) || RESERVED.has(itemId) || !TYPES.includes(type) || !DIRECTIONS.includes(direction)) return null;
     if (qty == null || qty < 1 || before == null || after == null || !Number.isFinite(Date.parse(at))) return null;
     if (REQUIRED_DIRECTION[type] && REQUIRED_DIRECTION[type] !== direction) return null;
     const expected = before + (direction === 'in' ? qty : -qty);
@@ -48,8 +49,8 @@
     const id = String(source.id || '');
     const at = String(source.at || '');
     if (before == null) throw new Error('Le stock actuel est invalide.');
-    if (!ID_RE.test(itemId)) throw new Error('Article invalide.');
-    if (!ID_RE.test(id)) throw new Error('Identifiant de mouvement invalide.');
+    if (!ID_RE.test(itemId) || RESERVED.has(itemId)) throw new Error('Article invalide.');
+    if (!ID_RE.test(id) || RESERVED.has(id)) throw new Error('Identifiant de mouvement invalide.');
     if (!TYPES.includes(type)) throw new Error('Type de mouvement invalide.');
     if (!DIRECTIONS.includes(direction)) throw new Error('Sens du mouvement invalide.');
     if (REQUIRED_DIRECTION[type] && REQUIRED_DIRECTION[type] !== direction) throw new Error('Le sens ne correspond pas à ce type de mouvement.');
