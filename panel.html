@@ -151,6 +151,42 @@
     <p id="count" class="muted count"></p>
     <main id="grid" class="grid"></main>
     <p id="empty" class="empty" hidden></p>
+    <section id="stock-movements" class="stock-movements" aria-label="Journal des mouvements de stock">
+      <details class="disclosure" open>
+        <summary>Journal des mouvements <span class="muted">· historique du stock</span></summary>
+        <div class="stock-moves-content">
+          <div class="stock-moves-head">
+            <div><strong id="stock-moves-balance">—</strong><span class="muted">Unités suivies</span></div>
+            <button id="stock-moves-add" class="btn primary" type="button">+ Ajouter un mouvement</button>
+          </div>
+          <form id="stock-moves-form" class="stock-moves-form" hidden>
+            <label>Article<select name="itemId" required></select></label>
+            <label>Type<select name="type" required>
+              <option value="purchase">Achat / entrée</option><option value="sale">Vente / sortie</option>
+              <option value="return">Retour</option><option value="lost">Perdu</option>
+              <option value="damaged">Endommagé</option><option value="correction">Correction manuelle</option>
+              <option value="exceptional">Ajout / retrait exceptionnel</option>
+            </select></label>
+            <label class="stock-moves-direction" hidden>Sens<select name="direction"><option value="in">Entrée (+)</option><option value="out">Sortie (−)</option></select></label>
+            <label>Quantité<input name="quantity" type="number" min="1" max="1000000" step="1" required></label>
+            <label>Motif / commentaire <span class="muted">(facultatif)</span><input name="reason" maxlength="300" placeholder="Ex. achat en brocante"></label>
+            <div class="stock-moves-actions"><button type="button" id="stock-moves-cancel" class="btn">Annuler</button><button type="submit" class="btn primary">Enregistrer le mouvement</button></div>
+            <p id="stock-moves-form-message" class="muted" role="status"></p>
+          </form>
+          <div class="stock-moves-filters">
+            <input id="stock-moves-search" type="search" placeholder="Rechercher un SKU…" aria-label="Rechercher par SKU">
+            <select id="stock-moves-type" aria-label="Filtrer par type"><option value="">Tous les mouvements</option>
+              <option value="purchase">Achats / entrées</option><option value="sale">Ventes / sorties</option>
+              <option value="return">Retours</option><option value="lost">Pertes</option>
+              <option value="damaged">Articles endommagés</option><option value="correction">Corrections</option>
+              <option value="exceptional">Ajouts / retraits exceptionnels</option>
+            </select>
+          </div>
+          <p class="stock-moves-note">Les quantités déjà présentes sont conservées comme solde de départ. Aucun historique antérieur n’est inventé. Les annonces Vinted ne créent jamais de mouvement automatiquement.</p>
+          <div id="stock-moves-history" class="stock-moves-history" aria-live="polite"></div>
+        </div>
+      </details>
+    </section>
     </div>
   </div>
 
@@ -206,6 +242,8 @@
   <script src="stock-ui.js"></script>
   <script src="analytics-lib.js"></script>
   <script src="analytics-ui.js"></script>
+  <script src="stock-movements-lib.js"></script>
+  <script src="stock-movements-ui.js"></script>
   <script src="sales-lib.js"></script>
   <script src="sales-ui.js"></script>
   <script src="pricing-lib.js"></script>

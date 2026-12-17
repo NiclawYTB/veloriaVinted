@@ -5,6 +5,7 @@ const B = require('../backup-lib.js');
 const stored = {
   vp_purchase_costs: { 1001: 8.5, 1002: '3,20' },
   vp_stock_records: { 1001: { sku: 'VL-1001', quantity: 2, location: 'A1' } },
+  vp_stock_moves: [{ id: 'move-1', itemId: '1001', type: 'purchase', direction: 'in', quantity: 2, at: '2026-11-01T10:00:00.000Z', reason: 'Achat', quantityBefore: 0, quantityAfter: 2 }],
   vp_sales: [{ id: 'sale-1', itemId: '1001', soldAt: '2026-11-01', receivedAmount: 12, purchaseCost: 8.5, platformFees: 0, shippingCost: 0 }],
   vp_sales_goals: { salesCount: 4, revenue: 100, profit: null },
   vp_pricing_settings: { cost: '8,5', marginPercent: '30' },
@@ -21,11 +22,12 @@ test('aller-retour : export puis import redonne les mêmes données', () => {
   const parsed = B.parseFullBackup(text);
   assert.deepEqual(parsed.data.vp_purchase_costs, { 1001: 8.5, 1002: 3.2 });
   assert.deepEqual(parsed.data.vp_stock_records, stored.vp_stock_records);
+  assert.deepEqual(parsed.data.vp_stock_moves, stored.vp_stock_moves);
   assert.equal(parsed.data.vp_sales.length, 1);
   assert.equal(parsed.data.vp_sales[0].receivedAmount, 12);
   assert.deepEqual(parsed.data.vp_sales_goals, stored.vp_sales_goals);
   assert.deepEqual(parsed.data.vp_ui, stored.vp_ui);
-  assert.equal(parsed.sections.length, 9);
+  assert.equal(parsed.sections.length, 10);
   assert.equal(parsed.exportedAt, '2026-12-17T00:00:00Z');
 });
 

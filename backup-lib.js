@@ -4,6 +4,7 @@
   const isNode = typeof module !== 'undefined' && module.exports;
   const Inv = isNode ? require('./inventory-lib.js') : root.VPInventory;
   const Stock = isNode ? require('./stock-lib.js') : root.VPStock;
+  const StockMoves = isNode ? require('./stock-movements-lib.js') : root.VPStockMoves;
   const Sales = isNode ? require('./sales-lib.js') : root.VPSales;
   const Expenses = isNode ? require('./expenses-lib.js') : root.VPExpenses;
   const Checklist = isNode ? require('./checklist-lib.js') : root.VPChecklist;
@@ -38,6 +39,12 @@
       out[id] = record;
     }
     return { value: out, skipped };
+  }
+
+  function cleanStockMoves(value) {
+    if (!Array.isArray(value)) return { value: [], skipped: 0, invalid: value != null };
+    const out = StockMoves.normalizeCollection(value);
+    return { value: out, skipped: value.length - out.length };
   }
 
   function cleanSales(value) {
@@ -142,6 +149,7 @@
   const SECTIONS = [
     { key: 'vp_purchase_costs', label: 'Prix d’achat', clean: cleanCosts },
     { key: 'vp_stock_records', label: 'Stock (SKU, quantités, emplacements)', clean: cleanStock },
+    { key: 'vp_stock_moves', label: 'Journal des mouvements de stock', clean: cleanStockMoves },
     { key: 'vp_sales', label: 'Ventes enregistrées', clean: cleanSales },
     { key: 'vp_sales_goals', label: 'Objectifs mensuels', clean: cleanGoals },
     { key: 'vp_expenses', label: 'Dépenses', clean: cleanExpenses },

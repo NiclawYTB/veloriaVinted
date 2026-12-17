@@ -152,6 +152,17 @@ try {
   check('champs de gestion cachés par défaut', !(await panel.locator('.inventory-cost-input').first().isVisible()));
   await panel.click('#manage');
   check('mode Gestion : prix d’achat et stock visibles', await panel.locator('.inventory-cost-input').first().isVisible() && await panel.locator('.stock-fields').first().isVisible());
+  await panel.waitForFunction(() => document.querySelector('#stock-movements')?.classList.contains('is-manage'));
+  check('journal des mouvements visible en mode Gestion', await panel.locator('#stock-movements').isVisible());
+  check('migration prudente : quantité existante conservée sans historique inventé', await panel.locator('#stock-moves-history').textContent().then((t) => /Aucun mouvement/.test(t)) && await panel.locator('#stock-moves-balance').textContent() === '1');
+  await panel.click('#stock-moves-add');
+  await panel.selectOption('#stock-moves-form [name="itemId"]', '1001');
+  await panel.selectOption('#stock-moves-form [name="type"]', 'purchase');
+  await panel.fill('#stock-moves-form [name="quantity"]', '2');
+  await panel.fill('#stock-moves-form [name="reason"]', 'Test entrée');
+  await panel.click('#stock-moves-form button[type="submit"]');
+  check('mouvement manuel : entrée ajoutée et solde actualisé', /Achat \/ entrée/.test(await panel.textContent('#stock-moves-history')) && await panel.locator('#stock-moves-balance').textContent() === '3');
+
 
   // ---- Liste de contrôle de préparation (mode Gestion)
   const cl = panel.locator('.card[data-item-id="1001"] .checklist');
