@@ -23,7 +23,7 @@
     return {
       month,
       salesCount: p.salesCount,
-      revenue: p.revenue,
+      revenue: p.unknownReceiptCount ? null : p.revenue,
       knownProfit: p.completeProfitCount ? p.knownProfit : null,
       incompleteProfitCount: p.incompleteProfitCount,
       expenses: exp.total,
