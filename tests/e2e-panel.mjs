@@ -124,6 +124,7 @@ try {
   check('champs de gestion cachés par défaut', !(await panel.locator('.inventory-cost-input').first().isVisible()));
   await panel.click('#manage');
   check('mode Gestion : prix d’achat et stock visibles', await panel.locator('.inventory-cost-input').first().isVisible() && await panel.locator('.stock-fields').first().isVisible());
+  await panel.waitForFunction(() => document.querySelector('#stock-movements')?.classList.contains('is-manage'));
   check('journal des mouvements visible en mode Gestion', await panel.locator('#stock-movements').isVisible());
   check('migration prudente : quantité existante conservée sans historique inventé', await panel.locator('#stock-moves-history').textContent().then((t) => /Aucun mouvement/.test(t)) && await panel.locator('#stock-moves-balance').textContent() === '1');
   await panel.click('#stock-moves-add');
