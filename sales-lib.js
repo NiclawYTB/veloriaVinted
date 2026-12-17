@@ -34,7 +34,7 @@ function monthlyProgress(rows,goals,month){
  return {month,salesCount:summary.salesCount,revenue:summary.revenue,knownProfit:summary.knownProfit,completeProfitCount:summary.completeCount,incompleteProfitCount:summary.incompleteCount,goals:targets,progress};
 }
 
-function csvCell(value,{text=false}={}){if(value==null)return '';let s=String(value);if(text&&/^[=+@\\-\\t\\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'}
+function csvCell(value,{text=false}={}){if(value==null)return '';let s=String(value);if(text&&/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'}
 function toCSV(rows){
  const columns=[
   ['Date',s=>s.soldAt,true],['Article',s=>s.title,true],['Identifiant annonce',s=>s.itemId,true],['SKU',s=>s.sku,true],['Catégorie',s=>s.category,true],
@@ -43,7 +43,7 @@ function toCSV(rows){
  ];
  const lines=[columns.map(([label])=>csvCell(label,{text:true})).join(';')];
  for(const raw of Array.isArray(rows)?rows:[]){const s=normalizeSale(raw);lines.push(columns.map(([,read,text])=>csvCell(read(s),{text})).join(';'))}
- return lines.join('\\r\\n');
+ return lines.join('\r\n');
 }
 \nconst api={amount,validDate,normalizeSale,calculate,summarize,analyzeTimeToSale,normalizeGoals,monthlyProgress,findDuplicate,normalizeCollection,toCSV};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.VPSales=api;
