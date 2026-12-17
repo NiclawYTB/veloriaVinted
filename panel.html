@@ -43,6 +43,9 @@
                 <option value="21">21 jours</option><option value="30">30 jours</option>
               </select>
             </label>
+            <label class="menu-row reminder-toggle"><input id="daily-reminder" type="checkbox"> Rappel quotidien des annonces endormies</label>
+            <label class="menu-row">Heure du rappel <input id="reminder-time" type="time" value="18:00" disabled></label>
+            <p class="menu-note">Une notification apparaît uniquement si des annonces endormies sont détectées dans ta dernière lecture complète.</p>
           </div>
         </details>
         <button id="theme" class="btn icon" title="Mode sombre / clair" aria-label="Mode sombre / clair">🌙</button>
@@ -237,6 +240,7 @@
   <script src="lib.js"></script>
   <script src="panel-lib.js"></script>
   <script src="inventory-lib.js"></script>
+  <script src="reminders-lib.js"></script>
   <script src="panel.js"></script>
   <script src="inventory-ui.js"></script>
   <script src="stock-lib.js"></script>

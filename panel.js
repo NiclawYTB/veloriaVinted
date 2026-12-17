@@ -12,6 +12,7 @@
   const QUEUE_KEY = 'vr_queue';
   const HISTORY_KEY = 'vr_history';
   const SETTINGS_KEY = 'vr_settings'; // mêmes réglages que le formulaire du profil
+  const REMINDER_KEY = 'vp_reminder_settings';
   const MAX_SELECTION = 50;
   const $ = (s) => document.querySelector(s);
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -280,6 +281,16 @@
   $('#manage').onclick = () => { ui.manage = !ui.manage; saveUi(); render(); };
   $('#select').onclick = () => toggleSelecting(!selecting);
   $('#stale-days').onchange = (e) => { ui.staleDays = Number(e.target.value) || 14; saveUi(); render(); };
+  async function saveReminderSettings() {
+    const settings = self.VPReminders.normalizeSettings({ enabled: $('#daily-reminder').checked, time: $('#reminder-time').value });
+    $('#reminder-time').disabled = !settings.enabled;
+    await chrome.storage.local.set({ [REMINDER_KEY]: settings });
+    const result = await send({ type: 'configureReminders', settings });
+    if (!result || !result.ok) showMsg('Impossible d’enregistrer le rappel quotidien.');
+    else showMsg(settings.enabled ? 'Rappel quotidien activé à ' + settings.time + '.' : 'Rappel quotidien désactivé.', 'info');
+  }
+  $('#daily-reminder').onchange = saveReminderSettings;
+  $('#reminder-time').onchange = saveReminderSettings;
   $('#sel-none').onclick = () => { selected.clear(); render(); };
   $('#sel-stale').onclick = () => {
     for (const it of enriched()) if (it.stale && it.canEdit && selected.size < MAX_SELECTION) selected.add(it.id);
@@ -353,7 +364,7 @@
 
   // Au démarrage : affiche la dernière lecture tout de suite, relit si elle date de plus de 30 min.
   (async () => {
-    const st = await chrome.storage.local.get([CACHE_KEY, UI_KEY, SEEN_KEY, SNAPS_KEY, QUEUE_KEY, HISTORY_KEY]);
+    const st = await chrome.storage.local.get([CACHE_KEY, UI_KEY, SEEN_KEY, SNAPS_KEY, QUEUE_KEY, HISTORY_KEY, REMINDER_KEY]);
     data = st[CACHE_KEY] || null;
     ui = { ...ui, ...(st[UI_KEY] || {}) };
     if (!ui.theme) ui.theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
@@ -363,6 +374,10 @@
     relistAt = P.lastRelist(st[HISTORY_KEY] || []);
     $('#sort').value = ui.sort;
     $('#stale-days').value = String(ui.staleDays);
+    const reminder = self.VPReminders.normalizeSettings(st[REMINDER_KEY]);
+    $('#daily-reminder').checked = reminder.enabled;
+    $('#reminder-time').value = reminder.time;
+    $('#reminder-time').disabled = !reminder.enabled;
     document.querySelectorAll('.view button').forEach((x) => x.classList.toggle('on', x.dataset.view === ui.view));
     render();
     requestAnimationFrame(() => document.body.classList.add('ready'));

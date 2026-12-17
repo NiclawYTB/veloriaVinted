@@ -118,6 +118,16 @@
     return { value: out, skipped };
   }
 
+  function cleanReminderSettings(value) {
+    if (!isPlainObject(value)) return { value: { enabled: false, time: '18:00' }, skipped: 0, invalid: value != null };
+    const out = { enabled: value.enabled === true, time: '18:00' };
+    let skipped = 0;
+    if (typeof value.time === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value.time)) out.time = value.time;
+    else if (value.time !== undefined) skipped++;
+    if (value.enabled !== undefined && typeof value.enabled !== 'boolean') skipped++;
+    return { value: out, skipped };
+  }
+
   function cleanSeen(value) {
     const out = {}; let skipped = 0;
     if (!isPlainObject(value)) return { value: out, skipped: 0, invalid: value != null };
@@ -163,6 +173,7 @@
     { key: 'vp_pricing_settings', label: 'Réglages de l’assistant de prix', clean: cleanPricingSettings },
     { key: 'vp_pricing_history', label: 'Historique des estimations de prix', clean: cleanPricingHistory },
     { key: 'vp_ui', label: 'Préférences d’affichage', clean: cleanUi },
+    { key: 'vp_reminder_settings', label: 'Rappels quotidiens', clean: cleanReminderSettings },
     { key: 'vp_seen', label: 'Dates de première observation des annonces', clean: cleanSeen },
     { key: 'vp_snaps', label: 'Historique des vues et favoris', clean: cleanSnaps },
     { key: 'vp_listing_categories', label: 'Catégories privées des annonces', clean: cleanListingCategories },

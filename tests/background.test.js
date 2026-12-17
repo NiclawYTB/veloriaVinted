@@ -10,6 +10,8 @@ const vm = require('node:vm');
 const ROOT = path.resolve(__dirname, '..');
 const SRC_BG = fs.readFileSync(process.env.VR_BG || path.join(ROOT, 'background.js'), 'utf8'); // VR_BG : variante à tester
 const SRC_LIB = fs.readFileSync(path.join(ROOT, 'lib.js'), 'utf8');
+const SRC_PANEL = fs.readFileSync(path.join(ROOT, 'panel-lib.js'), 'utf8');
+const SRC_REMINDERS = fs.readFileSync(path.join(ROOT, 'reminders-lib.js'), 'utf8');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const ORIGIN = 'https://www.vinted.fr';
 
@@ -51,12 +53,18 @@ function browser(state = { local: {}, tabs: new Map(), alarms: new Map(), nextTa
       onRemoved: { addListener: (f) => L.removed.push(f) },
     },
     scripting: { async executeScript() { return [{ result: { hasNext: false, text: '' } }]; } },
-    notifications: { async create(id, o) { calls.notifications.push(o); } },
+    notifications: { async create(id, o) { calls.notifications.push(o); }, onClicked: { addListener: (f) => L.notificationClicked = f } },
     action: { async setBadgeText() {}, async setBadgeBackgroundColor() {} },
   };
   const ctx = vm.createContext({ chrome, console, URL, setTimeout, clearTimeout, structuredClone, btoa, Date, Math, Promise });
   ctx.self = vm.runInContext('this', ctx);
-  ctx.importScripts = () => vm.runInContext(SRC_LIB, ctx);
+  ctx.importScripts = (...files) => {
+    for (const file of files) {
+      if (file === 'lib.js') vm.runInContext(SRC_LIB, ctx);
+      if (file === 'panel-lib.js') vm.runInContext(SRC_PANEL, ctx);
+      if (file === 'reminders-lib.js') vm.runInContext(SRC_REMINDERS, ctx);
+    }
+  };
   vm.runInContext(SRC_BG, ctx);
   const send = (msg, tab) => new Promise((res) => L.message[0](msg, { id: 'vr', tab: tab && { id: tab, url: state.tabs.get(tab)?.url }, url: tab && state.tabs.get(tab)?.url, frameId: 0 }, res));
   const queue = () => structuredClone(state.local.vr_queue || null);
@@ -280,4 +288,42 @@ test('republication simple : la file disparaît à la fin, même en cas d’éch
   const done = await b.send({ type: 'jobDone', runId: q.runId, itemId: '55', ok: false, fatal: true, error: '429' }, 8);
   assert.equal(done.openDraft, false);
   assert.equal(b.queue(), null);
+});
+
+test('rappel quotidien : notifie uniquement les annonces endormies et reprogramme', async () => {
+  const now = Date.now();
+  const b = browser({
+    local: {
+      vp_reminder_settings: { enabled: true, time: '18:00' },
+      vp_cache: { at: now, items: [
+        { id: 'old', status: 'online', favourites: 0 },
+        { id: 'active', status: 'online', favourites: 8 },
+        { id: 'draft', status: 'draft', favourites: 0 },
+      ] },
+      vp_seen: { old: now - 20 * 864e5, active: now - 20 * 864e5, draft: now - 20 * 864e5 },
+      vp_ui: { staleDays: 14 }, vr_history: [],
+    },
+    tabs: new Map(), alarms: new Map(), nextTab: 100,
+  });
+  await sleep(30);
+  assert.ok(b.state.alarms.has('vr-daily-reminder'));
+  await b.fire('vr-daily-reminder');
+  assert.equal(b.calls.notifications.length, 1);
+  assert.match(b.calls.notifications[0].message, /1 annonce endormie/);
+  assert.ok(b.state.alarms.has('vr-daily-reminder'));
+});
+
+test('rappel quotidien : aucun message avec un cache partiel', async () => {
+  const now = Date.now();
+  const b = browser({
+    local: {
+      vp_reminder_settings: { enabled: true, time: '18:00' },
+      vp_cache: { at: now, partial: true, items: [{ id: 'old', status: 'online', favourites: 0 }] },
+      vp_seen: { old: now - 20 * 864e5 }, vp_ui: { staleDays: 14 }, vr_history: [],
+    },
+    tabs: new Map(), alarms: new Map(), nextTab: 100,
+  });
+  await sleep(30);
+  await b.fire('vr-daily-reminder');
+  assert.equal(b.calls.notifications.length, 0);
 });

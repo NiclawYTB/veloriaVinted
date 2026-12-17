@@ -6,8 +6,11 @@
 //   de cet onglet reçoit la tâche. Une page ouverte à la main ne déclenche jamais rien.
 // - Lit le flux Next.js de la page dans le monde MAIN (canal de l'extension, non falsifiable
 //   par la page), télécharge les photos (images*.vinted.net), notifie, affiche un badge.
-importScripts('lib.js');
+importScripts('lib.js', 'panel-lib.js', 'reminders-lib.js');
 const VR = self.VRLib;
+const P = self.VPLib;
+const Reminders = self.VPReminders;
+const REMINDER_KEY = 'vp_reminder_settings';
 
 const QUEUE_KEY = 'vr_queue';
 const HISTORY_KEY = 'vr_history';
@@ -43,6 +46,49 @@ function notify(q, title, message) {
     type: 'basic', iconUrl: 'icons/icon128.png', title, message, priority: 1,
   }).catch(() => {});
 }
+
+async function scheduleDailyReminder() {
+  const stored = await chrome.storage.local.get(REMINDER_KEY);
+  const settings = Reminders.normalizeSettings(stored[REMINDER_KEY]);
+  await chrome.alarms.clear('vr-daily-reminder');
+  if (settings.enabled) await chrome.alarms.create('vr-daily-reminder', { when: Reminders.nextAt(Date.now(), settings.time) });
+}
+
+async function sendDailyReminder() {
+  const stored = await chrome.storage.local.get([REMINDER_KEY, 'vp_cache', 'vp_seen', 'vp_ui', HISTORY_KEY]);
+  const settings = Reminders.normalizeSettings(stored[REMINDER_KEY]);
+  const cache = stored.vp_cache;
+  if (!settings.enabled || !cache || cache.partial || !Array.isArray(cache.items)) return;
+  const now = Date.now();
+  const days = Number(stored.vp_ui && stored.vp_ui.staleDays) || 14;
+  const seen = stored.vp_seen || {};
+  const relistAt = P.lastRelist(stored[HISTORY_KEY] || []);
+  const count = cache.items.filter((item) => {
+    const info = P.staleInfo(item, { relistAt: relistAt[item.id], seenAt: seen[item.id], now, days });
+    return !!(info && info.stale);
+  }).length;
+  if (!count) return;
+  const noun = count > 1 ? 'annonces endormies' : 'annonce endormie';
+  await chrome.notifications.create('vr-daily-reminder', {
+    type: 'basic', iconUrl: 'icons/icon128.png',
+    title: 'Veloria — petit point sur tes annonces',
+    message: count + ' ' + noun + ' à examiner. Ouvre Veloria pour voir lesquelles.',
+    priority: 1,
+  }).catch(() => {});
+}
+
+async function openReminderPanel() {
+  const url = chrome.runtime.getURL('panel.html');
+  const tabs = await chrome.tabs.query({ url });
+  if (tabs && tabs.length) {
+    await chrome.tabs.update(tabs[0].id, { active: true });
+    if (tabs[0].windowId != null) await chrome.windows.update(tabs[0].windowId, { focused: true });
+  } else await chrome.tabs.create({ url });
+}
+
+chrome.notifications.onClicked.addListener((id) => {
+  if (id === 'vr-daily-reminder') openReminderPanel().catch(() => {});
+});
 
 async function badge(q) {
   try {
@@ -204,6 +250,12 @@ async function onResult(q, result) {
 
 // ------------------------------------------------------------------ messages
 const HANDLERS = {
+  configureReminders: (msg) => locked(async () => {
+    const settings = Reminders.normalizeSettings(msg.settings);
+    await chrome.storage.local.set({ [REMINDER_KEY]: settings });
+    await scheduleDailyReminder();
+    return { ok: true, settings };
+  }),
   // Photo d'annonce (cross-origin, impossible depuis le content script en MV3).
   async fetchImage(msg) {
     let u;
@@ -486,6 +538,11 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
 // ------------------------------------------------------------------ alarmes et onglets
 chrome.alarms.onAlarm.addListener((alarm) => locked(async () => {
+  if (alarm.name === 'vr-daily-reminder') {
+    await sendDailyReminder();
+    await scheduleDailyReminder();
+    return;
+  }
   const q = await getQueue();
   if (!q) return;
   if (alarm.name === 'vr-next' && q.state === 'running' && !q.current) {
@@ -516,6 +573,7 @@ chrome.tabs.onRemoved.addListener((tabId) => locked(async () => {
 // rechargée : son absence signale que les id d'onglet et la tâche en cours sont perdus
 // (et que les alarmes ont pu l'être). Le lot est alors mis en pause, jamais relancé seul.
 async function reconcile() {
+  await scheduleDailyReminder();
   const mark = await chrome.storage.session.get('vr_session');
   const lost = !mark.vr_session;
   if (lost) await chrome.storage.session.set({ vr_session: Date.now() });
