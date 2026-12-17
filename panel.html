@@ -27,6 +27,9 @@
             <p class="menu-title">Exports</p>
             <button id="export-csv" class="btn">Exporter l’inventaire (CSV)</button>
             <button id="export-stock-csv" class="btn">Exporter le stock (CSV)</button>
+            <p class="menu-title">IA (Claude, ChatGPT)</p>
+            <button id="ai-export" class="btn">Exporter pour une IA…</button>
+            <button id="ai-import" class="btn">Importer les suggestions…</button>
             <p class="menu-title">Prix d’achat</p>
             <button id="export-backup" class="btn">Sauvegarder les prix</button>
             <button id="import-backup" class="btn">Importer une sauvegarde</button>
@@ -224,12 +227,44 @@
         <label><input type="checkbox" name="windowOn"> Seulement de <input type="time" name="windowStart"> à <input type="time" name="windowEnd"></label>
         <label><input type="checkbox" name="shuffle"> Ordre aléatoire</label>
         <label><input type="checkbox" name="autoDelete"> Supprimer l’ancienne annonce dès que la nouvelle est en ligne</label>
+        <label id="relist-ai-row" hidden><input type="checkbox" name="applyAi"> <span id="relist-ai-label">Mettre les suggestions de l’IA dans les nouveaux brouillons</span></label>
       </div>
       <p class="muted">Ensuite, ouvre chaque brouillon sur Vinted et clique sur « Publier ». Dès que la nouvelle annonce est vue en ligne (sur sa page ou sur ton profil), l’ancienne est supprimée, une à la fois. En cas de doute, rien n’est supprimé.</p>
       <p id="relist-err" class="err" hidden></p>
       <div class="dlg-acts">
         <button value="cancel" class="btn">Annuler</button>
         <button id="relist-go" value="go" class="btn primary">Lancer</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Échange avec une IA : export des annonces, import de ses propositions -->
+  <dialog id="ai-export-dialog" aria-labelledby="ai-export-title">
+    <form method="dialog">
+      <h2 id="ai-export-title">Exporter pour une IA</h2>
+      <ol class="ai-steps">
+        <li>Télécharge le fichier (ou copie son contenu).</li>
+        <li>Envoie-le à Claude ou ChatGPT : il contient déjà les consignes.</li>
+        <li>Copie toute sa réponse, puis <b>Outils → Importer les suggestions…</b></li>
+      </ol>
+      <label class="ai-opt"><input type="checkbox" id="ai-costs" checked> Inclure mes prix d’achat (meilleurs conseils de prix)</label>
+      <p class="muted" id="ai-export-info"></p>
+      <div class="dlg-acts">
+        <button value="cancel" class="btn">Fermer</button>
+        <button type="button" id="ai-copy" class="btn">Copier</button>
+        <button type="button" id="ai-download" class="btn primary">Télécharger le fichier</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="ai-import-dialog" aria-labelledby="ai-import-title">
+    <form method="dialog">
+      <h2 id="ai-import-title">Importer les suggestions de l’IA</h2>
+      <p class="muted">Colle toute la réponse de l’IA. Seul le bloc <code>json</code> de la fin est lu ; rien n’est modifié sur Vinted.</p>
+      <textarea id="ai-reply" rows="10" placeholder="Colle ici la réponse de Claude ou ChatGPT…"></textarea>
+      <p id="ai-import-result" class="muted" aria-live="polite"></p>
+      <div class="dlg-acts">
+        <button value="cancel" class="btn">Fermer</button>
+        <button type="button" id="ai-import-go" class="btn primary">Importer</button>
       </div>
     </form>
   </dialog>
@@ -276,10 +311,12 @@
   <script src="checklist-ui.js"></script>
   <script src="expenses-lib.js"></script>
   <script src="expenses-ui.js"></script>
+  <script src="ai-lib.js"></script>
   <script src="backup-lib.js"></script>
   <script src="backup-ui.js"></script>
   <script src="dashboard-lib.js"></script>
   <script src="dashboard-ui.js"></script>
+  <script src="ai-ui.js"></script>
   <script src="nav-ui.js"></script>
 </body>
 </html>

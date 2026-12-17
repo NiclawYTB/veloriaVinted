@@ -379,7 +379,7 @@
       draftSent = true;
       let d;
       try {
-        d = await send('/api/v2/item_upload/drafts', headers(), VR.buildDraft(model, photoIds, page.uploadSessionId));
+        d = await send('/api/v2/item_upload/drafts', headers(), VR.buildDraft(VR.applyEdits(model, job.edits), photoIds, page.uploadSessionId));
       } catch (e) {
         return await fail('coupure pendant la création du brouillon.', { uncertain: true });
       }

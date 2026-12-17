@@ -9,6 +9,7 @@
   const Expenses = isNode ? require('./expenses-lib.js') : root.VPExpenses;
   const Checklist = isNode ? require('./checklist-lib.js') : root.VPChecklist;
   const ListingTags = isNode ? require('./listing-tags-lib.js') : root.VPListingTags;
+  const Ai = isNode ? require('./ai-lib.js') : root.VPAi;
 
   const APP = 'veloria-vinted';
   const KIND = 'full';
@@ -179,6 +180,7 @@
     { key: 'vp_seen', label: 'Dates de première observation des annonces', clean: cleanSeen },
     { key: 'vp_snaps', label: 'Historique des vues et favoris', clean: cleanSnaps },
     { key: 'vp_listing_categories', label: 'Catégories privées des annonces', clean: cleanListingCategories },
+    { key: 'vp_ai_suggestions', label: 'Suggestions de l’IA', clean: (v) => Ai.clean(v) },
   ];
   const KEYS = SECTIONS.map((s) => s.key);
 

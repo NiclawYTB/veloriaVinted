@@ -7,7 +7,7 @@
 Extension Opera/Chrome **Manifest V3**, sans aucune dépendance ni étape de build : du JavaScript simple, chargé tel quel (`opera://extensions` → « Charger l'extension non empaquetée »). Usage **personnel** : un revendeur qui gère ses annonces Vinted.
 
 - **Republier** une annonce, seule ou par lots : chaque annonce devient un **brouillon complet** (photos, catégorie, marque, taille, état…). C'est l'utilisateur qui publie.
-- **Panel « Mes annonces »** (v1.11.0), ouvert au clic sur l'icône, organisé en **6 onglets** :
+- **Panel « Mes annonces »** (v1.12.0), ouvert au clic sur l'icône, organisé en **6 onglets** :
   - 🏠 **Accueil** : tableau de bord personnalisable (chiffres du mois, objectifs, liste « À faire » cliquable, courbes vues / favoris, chiffres des annonces) ;
   - 📦 **Annonces** : toutes les annonces, marques, recherche, filtres, tri, mode Gestion (coûts, bouton Estimer, stock et journal des mouvements, étiquettes privées, liste de contrôle), sélection et **lot de republication** ;
   - 📊 **Analyse** : classements, évolution et signaux des annonces à partir de l’historique local ;
@@ -35,6 +35,7 @@ L'interface et les messages sont **en français**, en tutoiement, en langage sim
 | `listing-tags-lib.js` | Étiquettes privées des annonces (`vp_listing_tags`), affichées et filtrées par `panel.js`. |
 | `analytics-lib.js`, `analytics-ui.js` | Onglet Analyse : classements, évolution et signaux d'après `vp_snaps` ; catégories privées (`vp_listing_categories`). |
 | `estimate-lib.js`, `estimate-ui.js`, `cote/` | Bouton « Estimer » (mode Gestion). `cote/estim.js` + `cote/brands.js` = estimateur de l'appli Cote du propriétaire (zip d'origine retiré du dépôt, visible dans l'historique avant la v1.10.1), **à garder tel quel** ; `cote/stats.js` = fonctions dont il a besoin. Comparables = tes annonces (`vp_cache`) et tes ventes (`vp_sales`). Comparer aux annonces des autres vendeurs demanderait la recherche Vinted : **HAR obligatoire** avant d'y toucher. |
+| `ai-lib.js`, `ai-ui.js` | Échange avec une IA : export `.md` (consignes + annonces en JSON) que l'utilisateur envoie **lui-même** ; import de la réponse (dernier bloc `json`, identifiants connus seulement, titre ≤ 100, description ≤ 2000, prix 1–100 000) dans `vp_ai_suggestions` ; encadré 💡 sur les cartes. À la republication, `edits` (titre, description, prix) passe par `startQueue` → `getJob` → `VR.applyEdits` avant `buildDraft`. **Aucun appel à une API d'IA** depuis l'extension. |
 | `report.html`, `report-lib.js`, `report-ui.js` | Rapport mensuel (page à part, ouverte depuis l'Accueil) : imprimable et export CSV. Lecture seule. |
 | `reminders-lib.js` | Réglages du rappel quotidien (`vp_reminder_settings`) ; alarme `vr-daily-reminder` et notification dans `background.js`. |
 | `sales-lib.js`, `sales-ui.js`, `sales-lifecycle-ui.js` | Onglet Ventes (`vp_sales`, `vp_sales_goals`). **Deux axes indépendants, à ne pas mélanger** : le **versement** (`financialStatus` : `concluded`, `pending`, `received`) et l'**après-vente** (`lifecycle.status` : annulation, retour, remboursement, clôture ; `lifecycle.refundedAmount`, `lifecycle.history`, `lifecycle.restock`). Le chiffre d'affaires = versement reçu − remboursements effectués ; un remboursement exige un versement reçu ; une vente annulée est exclue. Ne pas recréer de statut de remboursement côté versement. |
@@ -126,7 +127,7 @@ npm run test:e2e         # republication de bout en bout (≈ 5 min)
 
 - JavaScript simple, aucune dépendance, aucun bundler. Les fichiers `*-lib.js` sont purs (pas de DOM, pas de `chrome.*`) et chargés à la fois par le navigateur et par Node (motif UMD en bas de fichier).
 - Service worker : toute écriture de la file passe par `locked()`. Tout état qui doit survivre va dans `chrome.storage` (le worker s'endort).
-- Préfixes de stockage : `vr_` (republication), `vp_` (panel). Un futur module Leboncoin : `lbc_`. Clés du panel : `vp_cache` (dernière lecture), `vp_ui` (réglages d'affichage), `vp_seen` (premier jour où une annonce est vue), `vp_snaps` (une photo vues/favoris par jour, 45 j), `vp_purchase_costs`, `vp_stock_records`, `vp_stock_moves`, `vp_sales`, `vp_pricing_settings`, `vp_pricing_history`, `vp_sales_goals`, `vp_expenses`, `vp_checklist`, `vp_listing_categories`, `vp_reminder_settings`, `vp_listing_tags`, `vp_restore_point`. Toute nouvelle clé s'ajoute ici **et** dans `SECTIONS` de `backup-lib.js`.
+- Préfixes de stockage : `vr_` (republication), `vp_` (panel). Un futur module Leboncoin : `lbc_`. Clés du panel : `vp_cache` (dernière lecture), `vp_ui` (réglages d'affichage), `vp_seen` (premier jour où une annonce est vue), `vp_snaps` (une photo vues/favoris par jour, 45 j), `vp_purchase_costs`, `vp_stock_records`, `vp_stock_moves`, `vp_sales`, `vp_pricing_settings`, `vp_pricing_history`, `vp_sales_goals`, `vp_expenses`, `vp_checklist`, `vp_listing_categories`, `vp_reminder_settings`, `vp_listing_tags`, `vp_ai_suggestions`, `vp_restore_point`. Toute nouvelle clé s'ajoute ici **et** dans `SECTIONS` de `backup-lib.js`.
 - CSS du panel : couleurs uniquement par variables (`--card`, `--text`, `--line`, `--tint`…) pour que le mode sombre (`body.dark`) marche ; `[hidden]` est forcé en `display:none`.
 - MV3 : pas de script en ligne ni de `onclick=""` dans les pages de l'extension (CSP).
 - Toujours échapper le texte venu du site avant de l'insérer en HTML (`esc()`).
@@ -146,7 +147,7 @@ En cas de doute sur une règle, **s'arrêter et demander** plutôt que deviner.
 
 Cette section est la **mémoire produit du projet**. Les agents doivent conserver ces idées même lorsqu'elles ne sont pas traitées dans la PR en cours. Ne pas les supprimer ni les remplacer par une roadmap plus courte sans accord explicite du propriétaire. Avant chaque nouvelle PR, vérifier si une idée ci-dessous existe déjà partiellement dans le code ou dans une PR ouverte afin d'éviter les doublons.
 
-### État actuel du dépôt (v1.11.0, 17/12/2026) — déjà fait, ne pas refaire
+### État actuel du dépôt (v1.12.0, 17/12/2026) — déjà fait, ne pas refaire
 
 | Brique | Où | Statut |
 |---|---|---|
@@ -170,6 +171,7 @@ Cette section est la **mémoire produit du projet**. Les agents doivent conserve
 | Liste de contrôle de préparation d'annonce | `checklist-*` | fait (idée 37) |
 | Rapport mensuel imprimable et CSV | `report-*` | fait (v1.10.0, idée 28) |
 | Republication depuis le panel avec suppression automatique de l'ancienne une fois la nouvelle vue en ligne | `panel.js`, `content.js` (`autoSweep`), `lib.js` | fait (v1.11.0) ; la publication du brouillon reste manuelle (pas de HAR de publication) |
+| Export pour une IA (Claude, ChatGPT) et import de ses suggestions, appliquées au nouveau brouillon à la republication | `ai-lib.js`, `ai-ui.js`, `lib.js` (`applyEdits`) | fait (v1.12.0) ; l'utilisateur transmet le fichier lui-même, la publication reste manuelle |
 | Estimation du prix d'une annonce (estimateur Cote) d'après ses propres annonces et ventes | `estimate-*`, `cote/` | fait (v1.9.0) ; reste : comparables du marché Vinted (HAR de la recherche requis) |
 
 Toutes les PR jusqu'à #31 sont fusionnées (v1.8.0). Avant de commencer, regarder `gh pr list` : une PR plus récente peut être en cours.
