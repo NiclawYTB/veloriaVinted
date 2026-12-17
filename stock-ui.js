@@ -60,7 +60,7 @@
       input.dataset.stockId = id;
       input.dataset.stockKey = key;
       input.value = String(record[key]);
-      if (key === 'quantity') { input.min = '0'; input.max = '1000000'; input.step = '1'; input.inputMode = 'numeric'; }
+      if (key === 'quantity') { input.min = '0'; input.max = '1000000'; input.step = '1'; input.inputMode = 'numeric'; input.readOnly = true; input.title = 'Modifie la quantité depuis le journal des mouvements'; input.setAttribute('aria-label', 'Quantité actuelle, à modifier depuis le journal des mouvements'); }
       if (key === 'sku') input.maxLength = 64;
       if (key === 'location') input.maxLength = 100;
       label.append(input);
