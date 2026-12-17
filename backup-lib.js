@@ -84,6 +84,7 @@
         askingPrice: num(raw.askingPrice), offerPrice: num(raw.offerPrice), counterPrice: num(raw.counterPrice),
         scenarios: Array.isArray(raw.scenarios) ? raw.scenarios.slice(0, 8).filter((s) => isPlainObject(s)).map((s) => ({
           label: String(s.label || '').slice(0, 40), price: num(s.price), profit: num(s.profit),
+          targetProfit: num(s.targetProfit), gapToTarget: num(s.gapToTarget),
           margin: num(s.margin), roi: num(s.roi), belowFloor: s.belowFloor === true,
         })) : [],
       });
