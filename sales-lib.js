@@ -33,6 +33,19 @@ function monthlyProgress(rows,goals,month){
  const progress={salesCount:targets.salesCount==null?null:round(summary.salesCount/targets.salesCount*100),revenue:targets.revenue==null?null:round(summary.revenue/targets.revenue*100),profit:targets.profit==null?null:round(summary.knownProfit/targets.profit*100)};
  return {month,salesCount:summary.salesCount,revenue:summary.revenue,knownProfit:summary.knownProfit,completeProfitCount:summary.completeCount,incompleteProfitCount:summary.incompleteCount,goals:targets,progress};
 }
-const api={amount,validDate,normalizeSale,calculate,summarize,analyzeTimeToSale,normalizeGoals,monthlyProgress,findDuplicate,normalizeCollection};
+
+function csvCell(value,{text=false}={}){if(value==null)return '';let s=String(value);if(text&&/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'}
+function toCSV(rows){
+ const columns=[
+  ['Date',s=>s.soldAt,true],['Article',s=>s.title,true],['Identifiant annonce',s=>s.itemId,true],['SKU',s=>s.sku,true],['Catégorie',s=>s.category,true],
+  ['Encaissé (€)',s=>s.receivedAmount,false],['Coût achat (€)',s=>s.purchaseCost,false],['Frais plateforme (€)',s=>s.platformFees,false],['Port (€)',s=>s.shippingCost,false],
+  ['Total frais (€)',s=>calculate(s).feesTotal,false],['Bénéfice (€)',s=>calculate(s).profit,false],['Marge (%)',s=>calculate(s).marginPercent,false],['ROI (%)',s=>calculate(s).roiPercent,false],['Notes',s=>s.notes,true]
+ ];
+ const lines=[columns.map(([label])=>csvCell(label,{text:true})).join(';')];
+ for(const raw of Array.isArray(rows)?rows:[]){const s=normalizeSale(raw);lines.push(columns.map(([,read,text])=>csvCell(read(s),{text})).join(';'))}
+ return lines.join('\r\n');
+}
+
+const api={amount,validDate,normalizeSale,calculate,summarize,analyzeTimeToSale,normalizeGoals,monthlyProgress,findDuplicate,normalizeCollection,toCSV};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.VPSales=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
