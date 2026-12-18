@@ -801,7 +801,7 @@
         <div class="vr-field"><span class="vr-lab">Délai entre deux republications</span>
           <div class="vr-inline">de <input type="number" name="minDelayMin" min="1" max="240" value="${settings.minDelayMin}">
           à <input type="number" name="maxDelayMin" min="1" max="240" value="${settings.maxDelayMin}"> minutes</div>
-          <div class="vr-hint">Tiré au hasard à chaque fois, 1 minute au minimum.</div></div>
+          <div class="vr-hint">Intervalle variable entre deux opérations, avec un minimum d’une minute.</div></div>
         <div class="vr-field"><span class="vr-lab">Limite par jour</span>
           <div class="vr-inline"><input type="number" name="dailyCap" min="1" max="50" value="${settings.dailyCap}">
           <span class="vr-hint">déjà ${today} aujourd’hui</span></div></div>
@@ -809,6 +809,8 @@
           <div class="vr-inline">de <input type="time" name="windowStart" value="${settings.windowStart}">
           à <input type="time" name="windowEnd" value="${settings.windowEnd}"></div></div>
         <div class="vr-field"><label style="font-weight:600"><input type="checkbox" name="shuffle" ${settings.shuffle ? 'checked' : ''}> Ordre aléatoire</label></div>
+        <div class="vr-field"><label style="font-weight:600"><input type="checkbox" name="pauseAfterEach" ${settings.pauseAfterEach ? 'checked' : ''}> Me demander de vérifier chaque brouillon avant le suivant</label>
+          <div class="vr-hint">Après chaque brouillon créé, le lot se met en pause. Tu vérifies le résultat puis tu cliques sur Reprendre.</div></div>
         <div class="vr-field"><label style="font-weight:600"><input type="checkbox" name="autoDelete" ${settings.autoDelete ? 'checked' : ''}> Supprimer l’ancienne annonce dès que la nouvelle est en ligne</label>
           <div class="vr-hint">Seulement quand l’extension voit la nouvelle publiée (sur ton profil ou dans le panel). Jamais une annonce vendue ou réservée.</div></div>
         <div class="vr-field"><span class="vr-lab">Mode</span>
@@ -826,7 +828,7 @@
     const read = () => VR.normalizeSettings({
       minDelayMin: $('[name=minDelayMin]').value, maxDelayMin: $('[name=maxDelayMin]').value, dailyCap: $('[name=dailyCap]').value,
       windowOn: $('[name=windowOn]').checked, windowStart: $('[name=windowStart]').value, windowEnd: $('[name=windowEnd]').value,
-      shuffle: $('[name=shuffle]').checked, autoDelete: $('[name=autoDelete]').checked,
+      shuffle: $('[name=shuffle]').checked, pauseAfterEach: $('[name=pauseAfterEach]').checked, autoDelete: $('[name=autoDelete]').checked,
     });
     const estimate = () => {
       const s = read();

@@ -194,7 +194,7 @@ test('guardInfo : republications du jour (heure locale) et dernière de l’anno
 // ------------------------------------------------------------ réglages et calendrier
 test('normalizeSettings : valeurs par défaut et bornes anti-abus', () => {
   assert.deepEqual(VR.normalizeSettings({}), {
-    minDelayMin: 3, maxDelayMin: 7, dailyCap: 8, windowOn: false, windowStart: '09:00', windowEnd: '22:00', shuffle: true, autoDelete: false,
+    minDelayMin: 3, maxDelayMin: 7, dailyCap: 8, windowOn: false, windowStart: '09:00', windowEnd: '22:00', shuffle: true, pauseAfterEach: false, autoDelete: false,
   });
   const s = VR.normalizeSettings({ minDelayMin: 0, maxDelayMin: -5, dailyCap: 999, windowOn: 1, windowStart: '25:00', windowEnd: '7:30', shuffle: false });
   assert.equal(s.minDelayMin, 1, 'jamais moins d’une minute entre deux republications');
@@ -268,6 +268,17 @@ test('startItem puis applyResult réussi : brouillon noté, suivante programmée
   assert.equal(q.items[0].draftId, '777');
   assert.equal(q.current, null);
   assert.equal(VR.nextPending(q).id, 'b');
+});
+
+test('applyResult : validation manuelle → pause après chaque brouillon réussi', () => {
+  const q = VR.startItem(mkQueue({ pauseAfterEach: true }), 'a', 9, 0);
+  const r = VR.applyResult(q, { itemId: 'a', ok: true, draftId: '777' }, { now: 10, todayCount: 1, rand: () => 0 });
+  assert.equal(r.action, 'pause');
+  assert.equal(r.queue.state, 'paused');
+  assert.equal(r.queue.items[0].status, 'done');
+  assert.equal(r.queue.items[0].draftId, '777');
+  assert.match(r.queue.pauseReason, /vérifie-le/i);
+  assert.equal(VR.nextPending(r.queue).id, 'b');
 });
 
 test('applyResult : erreur simple → on passe à la suivante', () => {

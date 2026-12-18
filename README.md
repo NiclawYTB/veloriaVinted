@@ -33,6 +33,7 @@ Réglages du formulaire (mémorisés) :
 - **limite par jour**, 50 au plus (8 par défaut) ;
 - **plage horaire** facultative (les plages de nuit sont gérées) ;
 - **ordre aléatoire** ;
+- **validation manuelle facultative** : mettre le lot en pause après chaque brouillon réussi, vérifier le résultat, puis cliquer sur « Reprendre » ;
 - **supprimer l’ancienne annonce dès que la nouvelle est en ligne** : faite dès que l’extension voit la nouvelle publiée (page de l’annonce, ton profil ou actualisation du panel), jamais sur une annonce vendue ou réservée ;
 - **mode** : brouillons seulement (voir « Limites »).
 

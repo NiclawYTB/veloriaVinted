@@ -322,6 +322,7 @@
       windowStart: normTime(r.windowStart, '09:00'),
       windowEnd: normTime(r.windowEnd, '22:00'),
       shuffle: r.shuffle === undefined ? true : !!r.shuffle,
+      pauseAfterEach: !!r.pauseAfterEach,
       autoDelete: !!r.autoDelete,
     };
   }
@@ -429,6 +430,9 @@
     }
     if (!nextPending(q)) return { queue: { ...q, state: 'done', nextAt: null, pauseReason: null }, action: 'finish' };
     if (q.state === 'paused') return { queue: q, action: 'pause' };
+    if (result.ok && q.settings.pauseAfterEach) {
+      return paused(q, `Brouillon créé pour « ${title} ». Vérifie-le, puis reprends le lot pour passer au suivant.`);
+    }
     if (consecutiveErrors >= 2) {
       return paused(q, `${consecutiveErrors} échecs de suite (dernier : ${result.error || 'erreur inconnue'}). Tout est en pause : vérifie avant de reprendre.`);
     }
