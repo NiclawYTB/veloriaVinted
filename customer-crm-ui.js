@@ -63,7 +63,7 @@
             '<div class="crm-detail"><div class="crm-detail-head"><h3>Historique des transactions</h3><span class="crm-muted">Première : '+day(selected.firstSale)+' · Dernière : '+day(selected.lastSale)+'</span></div>'+
             (selected.transactions.length?'<div class="crm-transaction-list">'+selected.transactions.map(tx=>'<article class="crm-transaction"><div><strong>'+esc(tx.sale.title||'Article sans nom')+'</strong><small>'+esc(day(tx.sale.soldAt))+' · '+esc(tx.sale.id)+(S.isCancelled(tx.sale)?' · Annulée':'')+'</small></div><b>'+(tx.revenue==null?'Non encaissé':money(tx.revenue))+'</b><button type="button" class="btn subtle" data-unlink-sale="'+esc(tx.sale.id)+'">Détacher</button></article>').join('')+'</div>':'<p class="crm-empty">Aucune transaction associée.</p>')+
             '<div class="crm-detail-head"><h3>Interactions privées</h3><span class="crm-muted">'+selected.interactions.length+' entrée(s)</span></div>'+
-            '<form id="crm-interaction-form" class="crm-interaction-form"><label>Type<select name="type"><option value="note">Note</option><option value="follow_up">Suivi</option><option value="after_sale">Après-vente</option><option value="thanks">Remerciement</option></select></label><label>Transaction liée (facultatif)<select name="saleId">'+saleOptions()+'</select></label><label>Date<input name="date" type="date" value="'+today()+'" required></label><label class="crm-wide">Note privée<textarea name="note" rows="3" maxlength="2000" required placeholder="Compte rendu de l’échange ou note commerciale…"></textarea></label><button class="btn primary" type="submit">Ajouter au journal</button></form>'+
+            '<form id="crm-interaction-form" class="crm-interaction-form"><label>Type<select name="type"><option value="note">Note</option><option value="follow_up">Suivi</option><option value="after_sale">Après-vente</option><option value="thanks">Remerciement</option></select></label><label>Transaction liée (facultatif)<select name="saleId">'+saleOptions('',selected.customer.id)+'</select></label><label>Date<input name="date" type="date" value="'+today()+'" required></label><label class="crm-wide">Note privée<textarea name="note" rows="3" maxlength="2000" required placeholder="Compte rendu de l’échange ou note commerciale…"></textarea></label><button class="btn primary" type="submit">Ajouter au journal</button></form>'+
             (selected.interactions.length?'<div class="crm-interactions">'+selected.interactions.map(x=>'<article><div><b>'+esc({note:'Note',follow_up:'Suivi',after_sale:'Après-vente',thanks:'Remerciement'}[x.type]||'Note')+'</b><time>'+stamp(x.at)+'</time></div><p>'+esc(x.note)+'</p>'+(x.saleId?'<small>Transaction : '+esc(x.saleId)+'</small>':'')+'</article>').join('')+'</div>':'<p class="crm-empty">Aucune interaction enregistrée.</p>')
             +'</div>'
           :'<p class="crm-empty">Sélectionne un acheteur pour consulter son historique, ou crée une fiche.</p>')+
@@ -85,7 +85,7 @@
   async function saveCustomer(e){
     e.preventDefault();const raw=Object.fromEntries(new FormData(e.currentTarget).entries());
     try{
-      if(selectedId){const old=state.customers.find(c=>c.id===selectedId);state.customers=state.customers.map(c=>c.id===selectedId?P.updateCustomer(c,raw):c);}
+      if(selectedId){state.customers=state.customers.map(c=>c.id===selectedId?P.updateCustomer(c,raw):c);}
       else{const id=crypto.randomUUID();state.customers.push(P.createCustomer(raw,id));selectedId=id;}
       await persist();
     }catch(err){message(err.message,true);}
