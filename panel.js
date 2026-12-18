@@ -81,6 +81,7 @@
       await chrome.storage.local.set({ [SEEN_KEY]: seen, [SNAPS_KEY]: snaps });
       await save({ uid: user.id, login: user.login, origin: me.origin, items, at: now });
       showMsg('');
+      await autoDeleteOld(items);
     } catch (e) {
       showMsg(String(e.message || e));
     } finally {
@@ -89,6 +90,26 @@
       btn.textContent = 'Actualiser';
       render();
     }
+  }
+
+  // Lots lancés avec « Supprimer l’ancienne annonce dès que la nouvelle est en ligne » : dès que le panel
+  // VOIT la nouvelle en ligne dans ta garde-robe, il supprime l’ancienne (une à la fois, arrêt au premier échec).
+  // Sur un doute (nouvelle absente de la liste ou encore brouillon), rien n’est supprimé.
+  async function autoDeleteOld(items) {
+    const byId = new Map(items.map((it) => [String(it.id), it]));
+    const publishedOf = (id) => { const it = byId.get(String(id)); return !it ? null : it.status === 'online' ? true : it.status === 'draft' ? false : null; };
+    const drafts = (await chrome.storage.local.get('vr_drafts')).vr_drafts || [];
+    const list = VR.autoDeleteCandidates(drafts, publishedOf, Date.now(), 7).filter((d) => { const old = byId.get(String(d.oldId)); return old && old.status === 'online'; }); // jamais une vendue ou réservée
+    let done = 0;
+    for (let i = 0; i < list.length; i++) {
+      if (i) await sleep(4000 + Math.random() * 6000);
+      showMsg(`Suppression de l’ancienne annonce « ${list[i].title || list[i].oldId} » (la nouvelle est en ligne)…`, 'info');
+      const r = await send({ type: 'panelAutoDelete', oldId: list[i].oldId });
+      if (!r || !r.ok) { showMsg(`L’ancienne annonce « ${list[i].title || list[i].oldId} » n’a pas été supprimée : ${String((r && r.error) || 'erreur').replace(/\.$/, '')}. Supprime-la à la main.`); return; }
+      done++;
+      data.items = data.items.filter((it) => String(it.id) !== String(list[i].oldId));
+    }
+    if (done) { await save(data); showMsg(`${done} ancienne${done > 1 ? 's' : ''} annonce${done > 1 ? 's' : ''} supprimée${done > 1 ? 's' : ''} : la nouvelle version est en ligne.`, 'info'); }
   }
 
   async function save(d) {

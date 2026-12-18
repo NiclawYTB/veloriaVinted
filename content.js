@@ -277,7 +277,8 @@
       const cached = itemCache.get(id);
       const item = cached ? payload(cached) : { id, title: '' };
       btn.textContent = 'Ouverture…';
-      const r = await sw({ type: 'startQueue', items: [item], mode: 'tab', settings: {} });
+      const autoDelete = VR.normalizeSettings(await store(SETTINGS_KEY, {})).autoDelete; // même choix que pour les lots
+      const r = await sw({ type: 'startQueue', items: [item], mode: 'tab', settings: { autoDelete } });
       if (!r || !r.ok) alert(`Vinted Relist : ${(r && r.error) || 'impossible de démarrer.'}`);
     } finally {
       btn.disabled = false;
@@ -539,6 +540,8 @@
       for (let i = 0; i < list.length; i++) {
         if (i) await sleep(4000 + Math.random() * 6000);
         if (draftPublished(list[i].draftId) !== true) continue;
+        const old = itemCache.get(String(list[i].oldId));
+        if (old && (old.is_closed || old.is_reserved)) continue; // jamais une vendue ou réservée
         if (!(await deleteOld(list[i], null, true))) break;
       }
     } finally { sweeping = false; }
@@ -746,6 +749,8 @@
           <div class="vr-inline">de <input type="time" name="windowStart" value="${settings.windowStart}">
           à <input type="time" name="windowEnd" value="${settings.windowEnd}"></div></div>
         <div class="vr-field"><label style="font-weight:600"><input type="checkbox" name="shuffle" ${settings.shuffle ? 'checked' : ''}> Ordre aléatoire</label></div>
+        <div class="vr-field"><label style="font-weight:600"><input type="checkbox" name="autoDelete" ${settings.autoDelete ? 'checked' : ''}> Supprimer l’ancienne annonce dès que la nouvelle est en ligne</label>
+          <div class="vr-hint">Seulement quand l’extension voit la nouvelle publiée (sur ton profil ou dans le panel). Jamais une annonce vendue ou réservée.</div></div>
         <div class="vr-field"><span class="vr-lab">Mode</span>
           <div class="vr-radio"><input type="radio" name="mode" checked> <div><b>Brouillons</b> : tu vérifies et tu publies toi-même (recommandé)</div></div>
           <div class="vr-radio vr-off"><input type="radio" name="mode" disabled> <div><b>Publication automatique</b> : indisponible pour l’instant.
@@ -761,7 +766,7 @@
     const read = () => VR.normalizeSettings({
       minDelayMin: $('[name=minDelayMin]').value, maxDelayMin: $('[name=maxDelayMin]').value, dailyCap: $('[name=dailyCap]').value,
       windowOn: $('[name=windowOn]').checked, windowStart: $('[name=windowStart]').value, windowEnd: $('[name=windowEnd]').value,
-      shuffle: $('[name=shuffle]').checked,
+      shuffle: $('[name=shuffle]').checked, autoDelete: $('[name=autoDelete]').checked,
     });
     const estimate = () => {
       const s = read();

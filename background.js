@@ -488,7 +488,7 @@ async function panelTab() {
 }
 
 // Exécutée dans l'onglet Vinted (monde MAIN) : même origine, cookies et en-têtes du site.
-async function pageGet(p) {
+async function pageGet(p, method = 'GET') {
   const cookie = (n) => (document.cookie.match(new RegExp('(?:^|; )' + n + '=([^;]*)')) || [])[1];
   const h = { Accept: 'application/json, text/plain, */*' };
   const anon = cookie('anon_id');
@@ -501,10 +501,11 @@ async function pageGet(p) {
   }
   if (csrf) h['x-csrf-token'] = csrf;
   try {
-    const r = await fetch(p, { headers: h, credentials: 'include' });
+    if (method !== 'GET' && !csrf) return { status: 0, json: null, error: 'jeton de sécurité introuvable dans l’onglet Vinted' };
+    const r = await fetch(p, { method, headers: h, credentials: 'include' });
     const type = r.headers.get('content-type') || '';
     const json = type.includes('json') ? await r.json().catch(() => null) : null;
-    return { status: r.status, json, login: /\/member\/(signup|register|login)|\/session/.test(r.url) };
+    return { status: r.status, json, redirected: r.redirected, login: /\/member\/(signup|register|login)|\/session/.test(r.url) };
   } catch (e) { return { status: 0, json: null, error: String(e) }; }
 }
 
@@ -528,6 +529,35 @@ async function panelFetch(msg) {
   return { ok: false, status: r.status, error: PANEL_ERRORS[r.status] || r.error || `Réponse inattendue de Vinted (${r.status}).`, origin };
 }
 HANDLERS.panelFetch = (msg) => panelFetch(msg);
+
+// Suppression automatique de l'ancienne annonce, demandée par le panel quand il VOIT la nouvelle en ligne
+// (is_draft:false dans ta garde-robe). Seulement pour un lot lancé avec « Supprimer l'ancienne… » coché,
+// une seule tentative : un refus ou un doute est noté et jamais retenté (comme sur le profil).
+// POST /api/v2/items/{id}/delete : la même requête que le bouton « Supprimer l'ancienne » (content.js).
+async function panelAutoDelete(msg, sender) {
+  if (!sender || !sender.tab || sender.url !== chrome.runtime.getURL('panel.html')) return { ok: false, error: 'réservé au panel' };
+  const oldId = String(msg.oldId || '');
+  if (!/^\d+$/.test(oldId)) return { ok: false, error: 'annonce invalide' };
+  const rec = (await getList(DRAFTS_KEY)).find((d) => d.oldId === oldId);
+  if (!rec || !rec.autoDelete || rec.deleted || rec.deleteError || rec.dismissed) return { ok: false, error: 'suppression non demandée pour cette annonce' };
+  let tab;
+  try { tab = await panelTab(); } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
+  let res;
+  try {
+    [res] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, world: 'MAIN', args: [`/api/v2/items/${oldId}/delete`, 'POST'], func: pageGet });
+  } catch (e) { return { ok: false, error: `onglet Vinted indisponible : ${(e && e.message) || e}` }; }
+  const r = (res && res.result) || { status: 0 };
+  if (r.status === 0) return { ok: false, error: r.error || 'pas de réponse' }; // rien n'est parti : on réessaiera plus tard
+  const j = r.json;
+  if (r.status === 200 && !r.redirected && !r.login && j && !j.errors && (j.code === undefined || j.code === 0)) {
+    await HANDLERS.markDeleted({ oldId });
+    return { ok: true };
+  }
+  const error = PANEL_ERRORS[r.status] || (r.status === 200 ? 'réponse inattendue, suppression non confirmée' : `échec HTTP ${r.status}`);
+  await HANDLERS.markDeleteFailed({ oldId, error });
+  return { ok: false, error, status: r.status };
+}
+HANDLERS.panelAutoDelete = (msg, sender) => panelAutoDelete(msg, sender);
 
 // Clic sur l'icône de l'extension : ouvre le panel, ou le remet devant s'il est déjà ouvert.
 if (chrome.action.onClicked) chrome.action.onClicked.addListener(async () => {

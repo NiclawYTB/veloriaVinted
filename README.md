@@ -33,6 +33,7 @@ Réglages du formulaire (mémorisés) :
 - **limite par jour**, 50 au plus (8 par défaut) ;
 - **plage horaire** facultative (les plages de nuit sont gérées) ;
 - **ordre aléatoire** ;
+- **supprimer l’ancienne annonce dès que la nouvelle est en ligne** : faite dès que l’extension voit la nouvelle publiée (page de l’annonce, ton profil ou actualisation du panel), jamais sur une annonce vendue ou réservée ;
 - **mode** : brouillons seulement (voir « Limites »).
 
 ![Formulaire](docs/3-formulaire.png)
@@ -167,6 +168,7 @@ Chaque test du service worker a été vérifié en réintroduisant le bug qu'il 
 
 ```bash
 npm run test:e2e-panel
+npm run test:e2e-autodelete
 ```
 Vérifications du panel dans Chromium : seules les requêtes relevées, en-têtes du site, pagination, stats, recherche, filtres, tri, cache, arrêt net sur 429, endormies, vues gagnées, marques, mode Gestion, assistant de prix (coût / SKU / prix affiché, comparaison avec une vente enregistrée, négociation, historique), menu Outils, mode sombre, sélection et lot lancé depuis le panel puis arrêté.
 

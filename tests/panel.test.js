@@ -221,3 +221,41 @@ test('startQueue depuis le panel : lot en onglet de travail sur le site des anno
   assert.equal(q.origin, O);
   assert.equal(q.items[0].id, '5');
 });
+
+// ------------------------------------------------------------------ suppression auto depuis le panel
+const fromPanel = (w, msg) => new Promise((res) => w.L.message[0](msg, { id: 'vr', tab: { id: 9 }, url: 'chrome-extension://vr/panel.html' }, res));
+const draftRec = (o = {}) => ({ oldId: '11', draftId: '22', title: 'Pull', at: Date.now(), autoDelete: true, deleted: false, ...o });
+
+test('panelAutoDelete : supprime l’ancienne (POST, monde MAIN) et la note supprimée', async () => {
+  const w = worker({ tabs: [{ id: 2, url: `${O}/` }], pageResult: { status: 200, json: { code: 0 } } });
+  w.local.vr_drafts = [draftRec()];
+  const r = await fromPanel(w, { type: 'panelAutoDelete', oldId: '11' });
+  assert.equal(r.ok, true);
+  assert.deepEqual([...w.calls.scripts[0].args], ['/api/v2/items/11/delete', 'POST']);
+  assert.equal(w.calls.scripts[0].world, 'MAIN');
+  assert.equal(w.local.vr_drafts[0].deleted, true);
+});
+
+test('panelAutoDelete : refusé sans demande au lancement, hors panel, ou déjà tenté', async () => {
+  for (const rec of [draftRec({ autoDelete: false }), draftRec({ deleted: true }), draftRec({ deleteError: 'x' }), draftRec({ oldId: '99' })]) {
+    const w = worker({ tabs: [{ id: 2, url: `${O}/` }], pageResult: { status: 200, json: { code: 0 } } });
+    w.local.vr_drafts = [rec];
+    const r = await fromPanel(w, { type: 'panelAutoDelete', oldId: '11' });
+    assert.equal(r.ok, false);
+    assert.equal(w.calls.scripts.length, 0);
+  }
+  const w = worker({ tabs: [{ id: 2, url: `${O}/` }] });
+  w.local.vr_drafts = [draftRec()];
+  assert.equal((await w.send({ type: 'panelAutoDelete', oldId: '11' })).ok, false, 'sans onglet expéditeur : refus');
+  assert.equal(w.calls.scripts.length, 0);
+});
+
+test('panelAutoDelete : un refus de Vinted est noté et jamais retenté', async () => {
+  const w = worker({ tabs: [{ id: 2, url: `${O}/` }], pageResult: { status: 403, json: null } });
+  w.local.vr_drafts = [draftRec()];
+  const r = await fromPanel(w, { type: 'panelAutoDelete', oldId: '11' });
+  assert.equal(r.ok, false);
+  assert.match(w.local.vr_drafts[0].deleteError, /403/);
+  assert.equal((await fromPanel(w, { type: 'panelAutoDelete', oldId: '11' })).ok, false);
+  assert.equal(w.calls.scripts.length, 1);
+});

@@ -92,7 +92,7 @@ Plusieurs agents (ChatGPT/Codex, Claude…) travaillent sur ce dépôt. Les PR o
 3. **Les requêtes partent de la session du navigateur**, depuis un onglet du site (monde MAIN, `chrome.scripting.executeScript`), avec les cookies et en-têtes du site. Jamais de mot de passe demandé, jamais de cookie ou de jeton envoyé ailleurs, aucun serveur externe.
 4. **Aucun onglet au premier plan** : un onglet Vinted déjà ouvert, ou un onglet épinglé et **inactif** (`active: false`).
 5. **Protection du compte** : délais aléatoires, limite par jour, plage horaire, un seul lot à la fois, pause après 2 échecs de suite. Une nouvelle action en masse doit avoir les mêmes garde-fous.
-6. **Rien n'est publié automatiquement** tant que la requête de publication n'a pas été relevée dans un HAR. Une suppression n'est permise que si la nouvelle annonce est vue en ligne. Sans confirmation seulement si l'utilisateur l'a demandé pour le lot (`autoDelete`, `VR.autoDeleteCandidates`) : publication **vue** (jamais un doute), une à la fois, premier échec = arrêt et `deleteError` noté, jamais retenté.
+6. **Rien n'est publié automatiquement** tant que la requête de publication n'a pas été relevée dans un HAR. Une suppression n'est permise que si la nouvelle annonce est vue en ligne. Sans confirmation seulement si l'utilisateur l'a demandé pour le lot (`autoDelete`, `VR.autoDeleteCandidates`) : publication **vue** (jamais un doute), une à la fois, premier échec = arrêt et `deleteError` noté, jamais retenté. Trois chemins : la page de la nouvelle annonce, le profil (`autoSweep`) et le panel à chaque actualisation (`autoDeleteOld` → `panelAutoDelete` dans `background.js`, seule requête POST du panel, jamais sur une ancienne vendue ou réservée).
 7. **Liste fermée de requêtes pour le panel** : `PANEL_PATHS` dans `background.js`. Pour ajouter une requête, l'ajouter à cette liste **et** au README, avec sa source. Le panel peut aussi lancer un lot (`startQueue` avec `origin`) : le service worker le force en mode onglet de travail, avec les mêmes délais et limites que le profil.
 8. **Ne jamais committer** de capture HAR, de page enregistrée, de cookie, de jeton ni de données personnelles (le dépôt est **public**). Les tests utilisent des données inventées (`tests/fixture.js`).
 
@@ -116,6 +116,7 @@ En-têtes : `x-csrf-token` (meta `csrf-token` ou `CSRF_TOKEN` du flux Next), `x-
 ```bash
 npm test                 # tests unitaires + service worker simulé (≈ 3 s)
 npm run test:e2e-panel   # panel dans Chromium, faux vinted.fr (≈ 20 s)
+npm run test:e2e-autodelete   # suppression auto de l'ancienne depuis le panel (≈ 15 s)
 npm run test:e2e         # republication de bout en bout (≈ 5 min)
 ```
 
