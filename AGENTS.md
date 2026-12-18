@@ -7,11 +7,12 @@
 Extension Opera/Chrome **Manifest V3**, sans aucune dépendance ni étape de build : du JavaScript simple, chargé tel quel (`opera://extensions` → « Charger l'extension non empaquetée »). Usage **personnel** : un revendeur qui gère ses annonces Vinted.
 
 - **Republier** une annonce, seule ou par lots : chaque annonce devient un **brouillon complet** (photos, catégorie, marque, taille, état…). C'est l'utilisateur qui publie.
-- **Panel « Mes annonces »** (v1.12.0), ouvert au clic sur l'icône, organisé en **7 onglets** :
+- **Panel « Mes annonces »** (v1.14.0), ouvert au clic sur l'icône, organisé en **7 onglets** :
   - 🏠 **Accueil** : tableau de bord personnalisable (chiffres du mois, objectifs, liste « À faire » cliquable, courbes vues / favoris, chiffres des annonces) ;
   - 📦 **Annonces** : toutes les annonces, marques, recherche, filtres, tri, mode Gestion (coûts, bouton Estimer, stock et journal des mouvements, étiquettes privées, liste de contrôle), sélection et **lot de republication** ;
   - 📊 **Analyse** : classements, évolution et signaux des annonces à partir de l’historique local ;
   - 💶 **Ventes** : historique des ventes réelles, versements et après-vente (retours, remboursements), bénéfice, objectifs, temps avant vente, export CSV ;
+  - 👥 **Acheteurs** : fiches manuelles, ventes associées et journal privé des interactions ;
   - 🧾 **Dépenses** : registre des dépenses et résultat net ;
   - 🏷️ **Prix** : assistant de prix.
   - Menu **Outils** (exports, sauvegarde complète, rappel quotidien), mode sombre.
