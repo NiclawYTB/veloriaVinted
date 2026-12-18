@@ -26,7 +26,11 @@
   }
   function normalizeData(raw) {
     const source = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
-    const suppliers = (Array.isArray(source.suppliers) ? source.suppliers : []).map(normalizeSupplier).filter(Boolean);
+    const seenSuppliers = new Set();
+    const suppliers = (Array.isArray(source.suppliers) ? source.suppliers : []).map(normalizeSupplier).filter(x => {
+      if (!x || seenSuppliers.has(x.id)) return false;
+      seenSuppliers.add(x.id); return true;
+    });
     const supplierIds = new Set(suppliers.map(x => x.id));
     const seenLots = new Set();
     const lots = (Array.isArray(source.lots) ? source.lots : []).map(x => normalizeLot(x, supplierIds)).filter(x => {
@@ -76,7 +80,7 @@
     normalized.links[String(itemId)] = { supplierId, lotId: lotId || null };
     return normalized;
   }
-  function summarize(data, sales, salesApi) {
+  function summarize(data, sales, salesApi, purchaseCosts = {}) {
     const d = normalizeData(data), rows = Array.isArray(sales) ? sales : [];
     return d.suppliers.map(supplier => {
       const supplierLots = d.lots.filter(x => x.supplierId === supplier.id);
@@ -88,13 +92,14 @@
           const sale = salesApi.normalizeSale(raw);
           if (!sale.itemId || !itemIds.has(String(sale.itemId)) || salesApi.isCancelled(sale)) continue;
           soldCount += sale.quantity || 1;
-          const calc = salesApi.calculate(sale);
+          const purchaseCost = sale.purchaseCost == null ? money(purchaseCosts[String(sale.itemId)]) : sale.purchaseCost;
+          const calc = salesApi.calculate(purchaseCost == null ? sale : { ...sale, purchaseCost });
           if (calc.profit == null) incompleteSales++;
           else { profit += calc.profit; knownSales++; }
         } catch (_) {}
       }
       profit = round(profit);
-      return { supplier, lotCount: supplierLots.length, itemCount: itemIds.size, spent, profit, roiPercent: spent > 0 && knownSales ? round(profit / spent * 100) : null, knownSales, incompleteSales, soldCount };
+      return { supplier, lotCount: supplierLots.length, itemCount: itemIds.size, spent, profit, roiPercent: spent > 0 && knownSales && incompleteSales === 0 ? round(profit / spent * 100) : null, knownSales, incompleteSales, soldCount };
     }).sort((a, b) => b.profit - a.profit || b.roiPercent - a.roiPercent || a.supplier.name.localeCompare(b.supplier.name, 'fr'));
   }
   function csvCell(value, text = false) {
@@ -102,8 +107,8 @@
     if (text && /^[\s]*[=+@\-\t\r]/.test(s)) s = "'" + s;
     return '"' + s.replace(/"/g, '""') + '"';
   }
-  function toCsv(data, sales, salesApi) {
-    const d = normalizeData(data), summary = summarize(d, sales, salesApi);
+  function toCsv(data, sales, salesApi, purchaseCosts = {}) {
+    const d = normalizeData(data), summary = summarize(d, sales, salesApi, purchaseCosts);
     const rows = [['Type','Fournisseur','Date','Lot','Articles','Dépensé EUR','Bénéfice connu EUR','ROI %','Contact','Email','Téléphone','Notes']];
     for (const stat of summary) {
       rows.push(['Fournisseur',stat.supplier.name,'','','',stat.spent.toFixed(2).replace('.',','),stat.profit.toFixed(2).replace('.',','),stat.roiPercent == null ? '' : stat.roiPercent.toFixed(2).replace('.',','),stat.supplier.contact,stat.supplier.email,stat.supplier.phone,stat.supplier.notes]);
