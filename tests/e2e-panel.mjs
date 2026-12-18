@@ -352,15 +352,15 @@ try {
   const backupText = await (await import('node:fs/promises')).readFile(await backupDl.path(), 'utf8');
   const backupJson = JSON.parse(backupText);
   check('sauvegarde complète : ventes, stock et coûts présents, sans le cache Vinted', backupJson.kind === 'full' && backupJson.data.vp_sales.length >= 2 && backupJson.data.vp_stock_records['1001'] && backupJson.data.vp_purchase_costs['1001'] === 9 && backupJson.data.vp_procurement.suppliers.length === 1 && backupJson.data.vp_procurement.lots.length === 1 && !('vp_cache' in backupJson.data) && backupJson.data.vp_listing_categories['1001'] === 'Jeux vidéo' && !/vr_/.test(backupText));
-  await sw.evaluate(() => chrome.storage.local.set({ vp_sales: [], vp_purchase_costs: {} }));
+  await sw.evaluate(() => chrome.storage.local.set({ vp_sales: [], vp_purchase_costs: {}, vp_procurement: { schemaVersion: 1, suppliers: [], lots: [], links: {} } }));
   await panel.reload(); await panel.waitForSelector('.card', { state: 'attached' }); await panel.click('[data-tab="listings"]');
   await panel.setInputFiles('#full-backup-file', { name: 'sauvegarde.json', mimeType: 'application/json', buffer: Buffer.from(backupText) });
   await panel.waitForSelector('#backup-dialog[open]');
   check('restauration : aperçu avant écriture', /Ventes enregistrées : 0 → \d/.test(await panel.textContent('#backup-preview')) && (await sw.evaluate(() => chrome.storage.local.get('vp_sales').then((x) => x.vp_sales.length))) === 0);
   await Promise.all([panel.waitForEvent('load'), panel.click('#backup-confirm')]);
   await panel.waitForSelector('.card', { state: 'attached' }); await panel.click('[data-tab="listings"]');
-  const restored = await sw.evaluate(() => chrome.storage.local.get(['vp_sales', 'vp_purchase_costs', 'vp_restore_point']));
-  check('restauration : données remises et point de restauration créé', restored.vp_sales.length >= 2 && restored.vp_purchase_costs['1001'] === 9 && restored.vp_restore_point && restored.vp_restore_point.data.vp_sales.length === 0);
+  const restored = await sw.evaluate(() => chrome.storage.local.get(['vp_sales', 'vp_purchase_costs', 'vp_procurement', 'vp_restore_point']));
+  check('restauration : données remises et point de restauration créé', restored.vp_sales.length >= 2 && restored.vp_purchase_costs['1001'] === 9 && restored.vp_procurement.suppliers.length === 1 && restored.vp_procurement.lots.length === 1 && restored.vp_restore_point && restored.vp_restore_point.data.vp_sales.length === 0);
   await panel.click('#tools-menu summary');
   check('« Annuler le dernier import » proposé après un import', await panel.locator('#undo-import').isVisible());
   panel.once('dialog', (d) => d.accept());
