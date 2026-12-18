@@ -164,10 +164,19 @@
   }
 
   // Ordre d'affichage de l'aperçu. Chaque section : clé de stockage, libellé, nettoyage.
+  function cleanProcurement(value) {
+    const source = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+    const suppliers = Array.isArray(source.suppliers) ? source.suppliers.filter(x => x && typeof x === 'object' && !Array.isArray(x)).slice(0, 10000) : [];
+    const lots = Array.isArray(source.lots) ? source.lots.filter(x => x && typeof x === 'object' && !Array.isArray(x)).slice(0, 50000) : [];
+    const links = source.links && typeof source.links === 'object' && !Array.isArray(source.links) ? source.links : {};
+    return { value: { schemaVersion: 1, suppliers, lots, links }, warnings: [] };
+  }
+
   const SECTIONS = [
     { key: 'vp_purchase_costs', label: 'Prix d’achat', clean: cleanCosts },
     { key: 'vp_stock_records', label: 'Stock (SKU, quantités, emplacements)', clean: cleanStock },
     { key: 'vp_stock_moves', label: 'Journal des mouvements de stock', clean: cleanStockMoves },
+    { key: 'vp_procurement', label: 'Fournisseurs et approvisionnements', clean: cleanProcurement },
     { key: 'vp_sales', label: 'Ventes enregistrées', clean: cleanSales },
     { key: 'vp_sales_goals', label: 'Objectifs mensuels', clean: cleanGoals },
     { key: 'vp_expenses', label: 'Dépenses', clean: cleanExpenses },
