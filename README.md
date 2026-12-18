@@ -33,6 +33,7 @@ Réglages du formulaire (mémorisés) :
 - **limite par jour**, 50 au plus (8 par défaut) ;
 - **plage horaire** facultative (les plages de nuit sont gérées) ;
 - **ordre aléatoire** ;
+- **validation manuelle facultative** : mettre le lot en pause après chaque brouillon réussi, vérifier le résultat, puis cliquer sur « Reprendre » ;
 - **mode** : brouillons seulement (voir « Limites »).
 
 ![Formulaire](docs/3-formulaire.png)
