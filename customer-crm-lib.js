@@ -16,7 +16,9 @@
     return {id,displayName:name,notes:text(raw.notes,2000),createdAt,updatedAt};
   }
   function createCustomer(raw,id,at=new Date().toISOString()){
-    const name=text(raw&&raw.displayName,80);
+    const sourceName=String(raw&&raw.displayName||'').trim();
+    if(sourceName.length>80)throw Error('Le pseudonyme est trop long.');
+    const name=text(sourceName,80);
     if(!name)throw Error('Renseigne un pseudonyme ou identifiant acheteur.');
     if(name.length>80)throw Error('Le pseudonyme est trop long.');
     const customer=normalizeCustomer({id,displayName:name,notes:raw.notes,createdAt:at,updatedAt:at});
@@ -34,13 +36,13 @@
   function normalizeInteraction(raw,customerIds,saleIds){
     if(!plain(raw))return null;
     const id=text(raw.id,128),customerId=text(raw.customerId,128),saleId=raw.saleId==null||raw.saleId===''?null:text(raw.saleId,128);
-    if(!validId(id)||!customerIds.has(customerId)||(saleId&&!saleIds.has(saleId)))return null;
+    if(!validId(id)||!customerIds.has(customerId)||(saleId&&saleIds&&!saleIds.has(saleId)))return null;
     const at=validDate(raw.at)?raw.at:null,type=TYPES.has(raw.type)?raw.type:'note',note=text(raw.note,2000);
     if(!at||!note)return null;
     return {id,customerId,saleId,at,type,note};
   }
   function normalizeState(raw,sales=[]){
-    const source=plain(raw)?raw:{},saleIds=new Set((Array.isArray(sales)?sales:[]).filter(plain).map(s=>String(s.id||'')));
+    const source=plain(raw)?raw:{},saleIds=Array.isArray(sales)?new Set(sales.filter(plain).map(s=>String(s.id||''))):null;
     const seen=new Set(),customers=[];
     for(const entry of Array.isArray(source.customers)?source.customers.slice(0,10000):[]){
       const c=normalizeCustomer(entry);
@@ -48,7 +50,7 @@
     }
     const customerIds=new Set(customers.map(c=>c.id)),saleLinks={};
     if(plain(source.saleLinks))for(const [saleId,customerId] of Object.entries(source.saleLinks)){
-      if(validId(saleId)&&saleIds.has(saleId)&&customerIds.has(customerId))saleLinks[saleId]=customerId;
+      if(validId(saleId)&&(!saleIds||saleIds.has(saleId))&&customerIds.has(customerId))saleLinks[saleId]=customerId;
     }
     const interactionIds=new Set(),interactions=[];
     for(const entry of Array.isArray(source.interactions)?source.interactions.slice(-50000):[]){
