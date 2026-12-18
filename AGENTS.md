@@ -41,6 +41,7 @@ L'interface et les messages sont **en français**, en tutoiement, en langage sim
 | `sales-lib.js`, `sales-ui.js`, `sales-lifecycle-ui.js` | Onglet Ventes (`vp_sales`, `vp_sales_goals`). **Deux axes indépendants, à ne pas mélanger** : le **versement** (`financialStatus` : `concluded`, `pending`, `received`) et l'**après-vente** (`lifecycle.status` : annulation, retour, remboursement, clôture ; `lifecycle.refundedAmount`, `lifecycle.history`, `lifecycle.restock`). Le chiffre d'affaires = versement reçu − remboursements effectués ; un remboursement exige un versement reçu ; une vente annulée est exclue. Ne pas recréer de statut de remboursement côté versement. |
 | `pricing-lib.js`, `pricing-ui.js` | Assistant de prix (PR #7) : calculs purs, comparaison avec les ventes réelles, simulateur, suggestions et historique local. Aucun accès réseau ni écriture sur Vinted. |
 | `nav-ui.js` | Onglets du panel (Accueil, Annonces, Analyse, Ventes, Dépenses, Prix) : `.pane[data-pane]`, `body[data-tab]`. Émet `vp:tab` ; les modules s'y abonnent pour se charger quand leur onglet s'affiche. `vp:go` (depuis l'Accueil) → `vp:filter` géré par `panel.js`. Une nouvelle rubrique = un nouvel onglet, pas un bloc empilé. |
+| `operations-lib.js`, `operations-ui.js` | Centre de contrôle : alertes calculées à partir des données locales, tâches manuelles et historique des actions (`vp_ops_state`). Aucune requête réseau et aucune modification Vinted. |
 | `dashboard-lib.js`, `dashboard-ui.js` | Onglet Accueil : chiffres du mois, ventes en attente de versement et liste « À faire » cliquable. Lecture seule. |
 | `checklist-lib.js`, `checklist-ui.js` | Liste de contrôle de préparation sur les cartes (mode Gestion) ; cases manuelles dans `vp_checklist`. |
 | `expenses-lib.js`, `expenses-ui.js` | Onglet Dépenses : registre des dépenses (`vp_expenses`), export CSV selon les filtres affichés. Les achats d'articles à revendre (catégorie `stock`) sont exclus du résultat net : leur coût est déjà dans le bénéfice de chaque vente. |
@@ -127,11 +128,19 @@ npm run test:e2e         # republication de bout en bout (≈ 5 min)
 
 - JavaScript simple, aucune dépendance, aucun bundler. Les fichiers `*-lib.js` sont purs (pas de DOM, pas de `chrome.*`) et chargés à la fois par le navigateur et par Node (motif UMD en bas de fichier).
 - Service worker : toute écriture de la file passe par `locked()`. Tout état qui doit survivre va dans `chrome.storage` (le worker s'endort).
-- Préfixes de stockage : `vr_` (republication), `vp_` (panel). Un futur module Leboncoin : `lbc_`. Clés du panel : `vp_cache` (dernière lecture), `vp_ui` (réglages d'affichage), `vp_seen` (premier jour où une annonce est vue), `vp_snaps` (une photo vues/favoris par jour, 45 j), `vp_purchase_costs`, `vp_stock_records`, `vp_stock_moves`, `vp_sales`, `vp_pricing_settings`, `vp_pricing_history`, `vp_sales_goals`, `vp_expenses`, `vp_checklist`, `vp_listing_categories`, `vp_reminder_settings`, `vp_listing_tags`, `vp_ai_suggestions`, `vp_restore_point`. Toute nouvelle clé s'ajoute ici **et** dans `SECTIONS` de `backup-lib.js`.
+- Préfixes de stockage : `vr_` (republication), `vp_` (panel). Un futur module Leboncoin : `lbc_`. Clés du panel : `vp_cache` (dernière lecture), `vp_ui` (réglages d'affichage), `vp_seen` (premier jour où une annonce est vue), `vp_snaps` (une photo vues/favoris par jour, 45 j), `vp_purchase_costs`, `vp_stock_records`, `vp_stock_moves`, `vp_sales`, `vp_pricing_settings`, `vp_pricing_history`, `vp_sales_goals`, `vp_expenses`, `vp_checklist`, `vp_listing_categories`, `vp_reminder_settings`, `vp_listing_tags`, `vp_ai_suggestions`, `vp_ops_state`, `vp_restore_point`. Toute nouvelle clé s'ajoute ici **et** dans `SECTIONS` de `backup-lib.js`.
 - CSS du panel : couleurs uniquement par variables (`--card`, `--text`, `--line`, `--tint`…) pour que le mode sombre (`body.dark`) marche ; `[hidden]` est forcé en `display:none`.
 - MV3 : pas de script en ligne ni de `onclick=""` dans les pages de l'extension (CSP).
 - Toujours échapper le texte venu du site avant de l'insérer en HTML (`esc()`).
 - Monter la `version` du manifest et mettre à jour le README à chaque livraison.
+
+### Centre de contrôle des opérations (v1.13.0)
+
+- Onglet dédié distinct de l’Accueil et d’Analyse : uniquement les interventions, pas de duplication des tableaux de bord.
+- Alertes calculées depuis `vp_cache`, `vp_seen`, `vp_snaps`, `vp_stock_records`, `vp_listing_tags`, `vp_sales` et `vp_pricing_history`.
+- Tâches manuelles, clôture explicite et historique dans `vp_ops_state`, inclus dans la sauvegarde complète.
+- Les alertes de performance exigent deux relevés réels ; les alertes de prix exigent une recommandation enregistrée par l’utilisateur. Aucune donnée absente n’est extrapolée.
+- La clôture est une action locale uniquement. Aucun bouton d’action Vinted ni mutation distante n’est ajouté.
 
 ## Feuille de route
 

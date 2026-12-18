@@ -10,6 +10,7 @@
   const Checklist = isNode ? require('./checklist-lib.js') : root.VPChecklist;
   const ListingTags = isNode ? require('./listing-tags-lib.js') : root.VPListingTags;
   const Ai = isNode ? require('./ai-lib.js') : root.VPAi;
+  const Operations = isNode ? require('./operations-lib.js') : root.VPOperations;
 
   const APP = 'veloria-vinted';
   const KIND = 'full';
@@ -165,6 +166,7 @@
 
   // Ordre d'affichage de l'aperçu. Chaque section : clé de stockage, libellé, nettoyage.
   const SECTIONS = [
+    { key: 'vp_ops_state', label: 'Centre de contrôle (tâches et historique)', clean: (v) => ({ value: Operations.normalizeState(v), skipped: 0 }) },
     { key: 'vp_purchase_costs', label: 'Prix d’achat', clean: cleanCosts },
     { key: 'vp_stock_records', label: 'Stock (SKU, quantités, emplacements)', clean: cleanStock },
     { key: 'vp_stock_moves', label: 'Journal des mouvements de stock', clean: cleanStockMoves },

@@ -62,6 +62,7 @@
     <button class="tab on" role="tab" data-tab="home" aria-selected="true">🏠 Accueil</button>
     <button class="tab" role="tab" data-tab="listings" aria-selected="false">📦 Annonces</button>
     <button class="tab" role="tab" data-tab="analytics" aria-selected="false">📊 Analyse</button>
+    <button class="tab" role="tab" data-tab="operations" aria-selected="false">🎯 Opérations</button>
     <button id="sales-toggle" class="tab" role="tab" data-tab="sales" aria-selected="false">💶 Ventes</button>
     <button class="tab" role="tab" data-tab="expenses" aria-selected="false">🧾 Dépenses</button>
     <button class="tab" role="tab" data-tab="pricing" aria-selected="false">🏷️ Prix</button>
@@ -82,6 +83,11 @@
     <!-- 📊 Analyse des performances -->
     <div class="pane" data-pane="analytics">
       <section id="analytics-app" class="analytics-app" aria-label="Analyse des performances des annonces"></section>
+    </div>
+
+    <!-- 🎯 Centre de contrôle : interventions uniquement, sans recopier les tableaux de bord -->
+    <div class="pane" data-pane="operations">
+      <section id="operations-app" class="operations-app" aria-label="Centre de contrôle des opérations"></section>
     </div>
 
     <!-- 💶 Ventes -->
@@ -300,6 +306,8 @@
   <script src="stock-ui.js"></script>
   <script src="analytics-lib.js"></script>
   <script src="analytics-ui.js"></script>
+  <script src="operations-lib.js"></script>
+  <script src="operations-ui.js"></script>
   <script src="stock-movements-lib.js"></script>
   <script src="stock-movements-ui.js"></script>
   <script src="sales-lib.js"></script>
