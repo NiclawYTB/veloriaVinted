@@ -3140,3 +3140,134 @@ body.manage .grid.list .card .body > .checklist { flex: 1 1 200px; margin: 0; }
 .dash-actions { margin-top: var(--space-4); }
 .dash-todo ul { gap: var(--space-2); }
 .dash-todo-row { padding-block: var(--space-2); }
+
+/* ==========================================================================
+   Finition visuelle — profondeur, cohérence et micro-interactions (v1.12.2)
+   Couche additive : ne modifie ni la structure HTML ni les comportements.
+   ========================================================================== */
+:root {
+  --radius-sm: 8px;
+  --radius: 11px;
+  --radius-lg: 16px;
+  --shadow-sm: 0 1px 3px rgba(16, 24, 28, .045);
+  --shadow: 0 2px 5px rgba(16, 24, 28, .035), 0 8px 24px rgba(16, 24, 28, .055);
+  --shadow-md: 0 10px 28px rgba(16, 24, 28, .10);
+}
+body.dark {
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, .22);
+  --shadow: 0 2px 5px rgba(0, 0, 0, .18), 0 8px 24px rgba(0, 0, 0, .20);
+  --shadow-md: 0 10px 28px rgba(0, 0, 0, .34);
+}
+body {
+  background-image: radial-gradient(ellipse at 12% 0%, color-mix(in srgb, var(--teal) 5%, transparent), transparent 38rem);
+}
+.top {
+  min-height: 66px;
+  background: color-mix(in srgb, var(--card) 94%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+.brand { letter-spacing: -.025em; }
+.brand img { border-radius: 7px; }
+.tabs {
+  position: sticky;
+  top: 66px;
+  z-index: 9;
+  background: color-mix(in srgb, var(--card) 96%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+.tab { position: relative; transition: color .16s ease, background-color .16s ease; }
+.tab.on { background: linear-gradient(180deg, transparent 70%, var(--tint)); }
+.page { gap: 20px; }
+.dash-card,
+.card,
+.analytics-panel,
+.stock-movements,
+.payment-reconciliation {
+  border-radius: var(--radius-lg);
+}
+.dash-card {
+  border-color: color-mix(in srgb, var(--line) 78%, var(--teal) 22%);
+  box-shadow: var(--shadow);
+}
+.dash-card h2 { letter-spacing: -.02em; }
+.dash-tile {
+  border: 1px solid transparent;
+  transition: border-color .16s ease, background-color .16s ease, transform .16s ease;
+}
+.dash-tile:hover {
+  border-color: var(--line);
+  background: var(--card);
+  transform: translateY(-1px);
+}
+.dash-tile b { letter-spacing: -.035em; }
+.dash-todo-row {
+  border-radius: var(--radius);
+  transition: border-color .16s ease, background-color .16s ease, transform .16s ease;
+}
+.dash-todo-row:hover { transform: translateX(2px); }
+.btn {
+  border-radius: 10px;
+  transition: background-color .16s ease, color .16s ease, border-color .16s ease, box-shadow .16s ease, transform .16s ease;
+}
+.btn.primary,
+.btn.toggle.on {
+  box-shadow: 0 2px 5px color-mix(in srgb, var(--teal) 22%, transparent);
+}
+.btn.primary:hover:not(:disabled),
+.btn.toggle.on:hover:not(:disabled) {
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--teal) 25%, transparent);
+  transform: translateY(-1px);
+}
+:where(input:not([type="checkbox"], [type="radio"], [type="file"]), select, textarea) {
+  border-radius: 10px;
+  transition: border-color .16s ease, box-shadow .16s ease, background-color .16s ease;
+}
+.card {
+  overflow: clip;
+  border: 1px solid var(--line);
+  background: var(--card);
+  box-shadow: var(--shadow-sm);
+  transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease;
+}
+.card:hover {
+  border-color: color-mix(in srgb, var(--line-strong) 65%, var(--teal) 35%);
+  box-shadow: var(--shadow);
+  transform: translateY(-2px);
+}
+.card .photo { overflow: hidden; background: var(--ph); }
+.card .photo img { transition: transform .28s ease; }
+.card:hover .photo img { transform: scale(1.025); }
+.card .body { padding: var(--space-3); }
+.card .price { letter-spacing: -.025em; }
+.card .title { line-height: 1.35; }
+.pane-title { letter-spacing: .075em; }
+.menu-pop,
+.dialog,
+.modal,
+[role="dialog"] {
+  border-radius: var(--radius-lg);
+}
+.menu-pop { box-shadow: var(--shadow-md); }
+:where(button, a, summary) { -webkit-tap-highlight-color: transparent; }
+:where(button, a, summary):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+::selection { background: var(--tint); color: var(--text); }
+@media (max-width: 700px) {
+  .top { min-height: 56px; gap: var(--space-2); }
+  .tabs { top: 56px; }
+  .page { padding-top: var(--space-4); gap: var(--space-3); }
+  .dash-card { padding: var(--space-4); }
+  .card:hover { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
