@@ -22,3 +22,19 @@ test('CSV échappe les formules et conserve les montants en colonnes numériques
  const csv=P.toCsv({suppliers:[{...supplier,name:'=HYPERLINK("x")'}],lots:[lot]},[],S);
  assert.match(csv,/^\uFEFF/);assert.match(csv,/'=HYPERLINK/);
 });
+
+test('réutilise le coût d’achat existant quand la vente historique ne le contient pas',()=>{
+ const d=P.normalizeData({suppliers:[supplier],lots:[lot],links:{1001:{supplierId:'supplier-1',lotId:'lot-1'}}});
+ const sales=[{id:'s2',itemId:'1001',title:'Console',soldAt:'2026-12-10',financialStatus:'received',receivedAmount:70,actualFees:5}];
+ const stats=P.summarize(d,sales,S,{'1001':20})[0];
+ assert.equal(stats.profit,45);assert.equal(stats.roiPercent,111.11);
+});
+test('ne calcule pas un ROI global si une vente attribuée reste incomplète',()=>{
+ const d=P.normalizeData({suppliers:[supplier],lots:[lot],links:{1001:{supplierId:'supplier-1',lotId:'lot-1'}}});
+ const sales=[
+  {id:'s3',itemId:'1001',title:'Console',soldAt:'2026-12-10',financialStatus:'received',receivedAmount:70,actualFees:5,purchaseCost:20},
+  {id:'s4',itemId:'1001',title:'Console',soldAt:'2026-12-11',financialStatus:'received',receivedAmount:30,purchaseCost:10}
+ ];
+ const stats=P.summarize(d,sales,S)[0];
+ assert.equal(stats.profit,45);assert.equal(stats.incompleteSales,1);assert.equal(stats.roiPercent,null);
+});
