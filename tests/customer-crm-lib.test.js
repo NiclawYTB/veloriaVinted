@@ -28,7 +28,7 @@ test('associe et détache une vente sans modifier son enregistrement',()=>{
  assert.equal(linked.saleLinks['sale-3'],'buyer-1');assert.equal(JSON.stringify(sales),original);
  const detached=P.assignSale(linked,'sale-3',null,sales);assert.equal(detached.saleLinks['sale-3'],undefined);
  assert.throws(()=>P.assignSale(state,'sale-404','buyer-1',sales));
- const second=P.createCustomer({displayName:'Autre'},'buyer-2');assert.throws(()=>P.assignSale(state,'sale-1','buyer-2',sales),/déjà associée/);
+ const second=P.createCustomer({displayName:'Autre'},'buyer-2');const twoBuyers=P.normalizeState({...state,customers:[...state.customers,second]},sales);assert.throws(()=>P.assignSale(twoBuyers,'sale-1','buyer-2',sales),/déjà associée/);
 });
 test('calcule ventes, chiffre encaissé, récurrence et fréquence à partir des ventes existantes',()=>{
  const summary=P.summarize(state,S,sales),profile=summary.profiles[0];
@@ -38,9 +38,9 @@ test('calcule ventes, chiffre encaissé, récurrence et fréquence à partir des
  assert.equal(profile.recurring,true);
 });
 test('exclut les ventes annulées des statistiques et signale les encaissements inconnus',()=>{
- const d=P.assignSale(state,'sale-3','buyer-1',sales),summary=P.summarize(d,S,sales),p=summary.profiles[0];
+ let d=P.assignSale(state,'sale-3','buyer-1',sales);d=P.assignSale(d,'sale-cancelled','buyer-1',sales);const summary=P.summarize(d,S,sales),p=summary.profiles[0];
  assert.equal(p.salesCount,3);assert.equal(p.unknownRevenueCount,1);assert.equal(p.revenue,80);
- assert.equal(p.transactions.some(x=>x.sale.id==='sale-cancelled'),false);
+ assert.equal(p.transactions.some(x=>x.sale.id==='sale-cancelled'),true);
 });
 test('historique récurrent mensuel : deux achats du même acheteur dans le mois',()=>{
  const extra=[...sales,{id:'sale-4',itemId:'105',title:'Accessoire',soldAt:'2026-10-22',financialStatus:'received',receivedAmount:10,actualFees:0,purchaseCost:2}];
