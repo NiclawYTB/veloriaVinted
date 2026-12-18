@@ -313,7 +313,7 @@ try {
   await panel.locator('#crm-associate-form [name="saleId"]').selectOption('sale-2');
   await panel.locator('#crm-associate-form [name="customerId"]').selectOption({ label: 'acheteur_demo' });
   await panel.locator('#crm-associate-form button[type="submit"]').click();
-  await panel.waitForFunction(() => /Récurrent/.test(document.querySelector('#customer-crm-app').textContent));
+  await panel.waitForFunction(() => document.querySelector('#customer-crm-app .crm-table tbody').textContent.includes('Récurrent'));
   check('CRM : deux ventes existantes associées au même acheteur', /2 vente\(s\)/.test(await panel.textContent('#customer-crm-app')) && /Récurrent/.test(await panel.textContent('#customer-crm-app')));
   await panel.locator('#crm-interaction-form [name="type"]').selectOption('follow_up');
   await panel.locator('#crm-interaction-form [name="saleId"]').selectOption('sale-1');
@@ -322,7 +322,7 @@ try {
   await panel.waitForFunction(() => /Remerciement enregistré manuellement/.test(document.querySelector('#customer-crm-app').textContent));
   check('CRM : note privée liée à une transaction dans le journal', /Suivi/.test(await panel.textContent('#customer-crm-app')) && /sale-1/.test(await panel.textContent('#customer-crm-app')));
   const [crmDl] = await Promise.all([panel.waitForEvent('download'), panel.click('#crm-export')]);
-  const crmCsv = await readFileSync(await crmDl.path(), 'utf8');
+  const crmCsv = readFileSync(await crmDl.path(), 'utf8');
   check('CRM : export CSV des acheteurs, ventes et interactions', /acheteur_demo/.test(crmCsv) && /sale-1/.test(crmCsv) && /Remerciement enregistré manuellement/.test(crmCsv));
 
   await panel.click('[data-tab="listings"]');
