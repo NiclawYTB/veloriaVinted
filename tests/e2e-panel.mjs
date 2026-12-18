@@ -445,6 +445,7 @@ try {
   await panel.click('[data-tab="home"]');
   await panel.screenshot({ path: path.join(extDir, 'docs', '4-panel.png') });
   await panel.click('[data-tab="listings"]');
+  await panel.mouse.move(5,700); await panel.waitForTimeout(400);
   await panel.screenshot({ path: path.join(extDir, 'docs', '7-panel-annonces.png') });
 
   // ---- Rapport mensuel : lien depuis l'Accueil, page locale, export CSV, aucune requête
