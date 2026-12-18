@@ -106,9 +106,10 @@
     const d = normalizeData(data), summary = summarize(d, sales, salesApi);
     const rows = [['Type','Fournisseur','Date','Lot','Articles','Dépensé EUR','Bénéfice connu EUR','ROI %','Contact','Email','Téléphone','Notes']];
     for (const stat of summary) {
-      const lots = d.lots.filter(x => x.supplierId === stat.supplier.id);
-      if (!lots.length) rows.push(['Fournisseur',stat.supplier.name,'','','',0,stat.profit,stat.roiPercent,stat.supplier.contact,stat.supplier.email,stat.supplier.phone,stat.supplier.notes]);
-      for (const lot of lots) rows.push(['Lot',stat.supplier.name,lot.date,lot.id,lot.itemIds.join(', '),lot.totalCost,'','','','','',lot.notes]);
+      rows.push(['Fournisseur',stat.supplier.name,'','','',stat.spent.toFixed(2).replace('.',','),stat.profit.toFixed(2).replace('.',','),stat.roiPercent == null ? '' : stat.roiPercent.toFixed(2).replace('.',','),stat.supplier.contact,stat.supplier.email,stat.supplier.phone,stat.supplier.notes]);
+      for (const lot of d.lots.filter(x => x.supplierId === stat.supplier.id)) {
+        rows.push(['Lot',stat.supplier.name,lot.date,lot.id,lot.itemIds.join(', '),lot.totalCost.toFixed(2).replace('.',','),'','','','','',lot.notes]);
+      }
     }
     return '\uFEFF' + rows.map(row => row.map((v,i)=>csvCell(v,i!==5&&i!==6&&i!==7)).join(';')).join('\r\n');
   }
