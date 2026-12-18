@@ -6,6 +6,7 @@
   <title>Mes annonces — Vinted Relist</title>
   <link rel="icon" href="icons/icon32.png">
   <link rel="stylesheet" href="panel.css">
+  <link rel="stylesheet" href="customer-crm.css">
 </head>
 <body>
   <!-- En-tête : marque, plateformes, compte et actions globales -->
@@ -63,6 +64,7 @@
     <button class="tab" role="tab" data-tab="listings" aria-selected="false">📦 Annonces</button>
     <button class="tab" role="tab" data-tab="analytics" aria-selected="false">📊 Analyse</button>
     <button id="sales-toggle" class="tab" role="tab" data-tab="sales" aria-selected="false">💶 Ventes</button>
+    <button class="tab" role="tab" data-tab="customers" aria-selected="false">👥 Acheteurs</button>
     <button class="tab" role="tab" data-tab="expenses" aria-selected="false">🧾 Dépenses</button>
     <button class="tab" role="tab" data-tab="pricing" aria-selected="false">🏷️ Prix</button>
   </nav>
@@ -87,6 +89,11 @@
     <!-- 💶 Ventes -->
     <div class="pane" data-pane="sales">
       <section id="sales-app" class="sales-app" aria-label="Suivi des ventes"></section>
+    </div>
+
+    <!-- 👥 CRM acheteurs : historique commercial manuel -->
+    <div class="pane" data-pane="customers">
+      <section id="customer-crm-app" class="customer-crm" aria-label="CRM acheteurs"></section>
     </div>
 
     <!-- 🧾 Dépenses -->
@@ -305,6 +312,8 @@
   <script src="sales-lib.js"></script>
   <script src="sales-ui.js"></script>
   <script src="sales-lifecycle-ui.js"></script>
+  <script src="customer-crm-lib.js"></script>
+  <script src="customer-crm-ui.js"></script>
   <script src="pricing-lib.js"></script>
   <script src="pricing-ui.js"></script>
   <script src="checklist-lib.js"></script>
