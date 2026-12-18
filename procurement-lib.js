@@ -20,7 +20,7 @@
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
     const id = String(raw.id || ''), supplierId = String(raw.supplierId || '');
     const totalCost = money(raw.totalCost), date = String(raw.date || '');
-    if (!ID_RE.test(id) || RESERVED.has(id) || !supplierIds.has(supplierId) || totalCost == null || !/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || !Number.isFinite(Date.parse(date + 'T00:00:00Z'))) return null;
+    if (!ID_RE.test(id) || RESERVED.has(id) || !supplierIds.has(supplierId) || totalCost == null || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date + 'T00:00:00Z'))) return null;
     const itemIds = [...new Set((Array.isArray(raw.itemIds) ? raw.itemIds : []).map(String).filter(x => ID_RE.test(x) && !RESERVED.has(x)))];
     return { id, supplierId, date, totalCost, itemIds, notes: cleanText(raw.notes, 1000), createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : new Date(0).toISOString() };
   }
@@ -59,7 +59,7 @@
     if (!ID_RE.test(id) || RESERVED.has(id)) throw new Error('Identifiant de lot invalide.');
     if (!supplierId) throw new Error('Choisis un fournisseur.');
     if (totalCost == null) throw new Error('Le montant du lot doit être un montant positif ou nul.');
-    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || !Number.isFinite(Date.parse(date + 'T00:00:00Z'))) throw new Error('Date d’achat invalide.');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date + 'T00:00:00Z'))) throw new Error('Date d’achat invalide.');
     const itemIds = [...new Set((Array.isArray(data.itemIds) ? data.itemIds : []).map(String).filter(x => ID_RE.test(x) && !RESERVED.has(x)))];
     if (!itemIds.length) throw new Error('Associe au moins un article au lot.');
     return { id, supplierId, date, totalCost, itemIds, notes: cleanText(data.notes, 1000), createdAt: at };
@@ -99,7 +99,7 @@
   }
   function csvCell(value, text = false) {
     let s = String(value == null ? '' : value);
-    if (text && /^[\\s]*[=+@\\-\\t\\r]/.test(s)) s = "'" + s;
+    if (text && /^[\s]*[=+@\-\t\r]/.test(s)) s = "'" + s;
     return '"' + s.replace(/"/g, '""') + '"';
   }
   function toCsv(data, sales, salesApi) {
@@ -110,7 +110,7 @@
       if (!lots.length) rows.push(['Fournisseur',stat.supplier.name,'','','',0,stat.profit,stat.roiPercent,stat.supplier.contact,stat.supplier.email,stat.supplier.phone,stat.supplier.notes]);
       for (const lot of lots) rows.push(['Lot',stat.supplier.name,lot.date,lot.id,lot.itemIds.join(', '),lot.totalCost,'','','','','',lot.notes]);
     }
-    return '\\uFEFF' + rows.map(row => row.map((v,i)=>csvCell(v,i!==5&&i!==6&&i!==7)).join(';')).join('\\r\\n');
+    return '\uFEFF' + rows.map(row => row.map((v,i)=>csvCell(v,i!==5&&i!==6&&i!==7)).join(';')).join('\r\n');
   }
   const api = { money, normalizeSupplier, normalizeLot, normalizeData, createSupplier, createLot, assignItem, summarize, toCsv };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.VPProcurement = api;
