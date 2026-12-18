@@ -24,7 +24,8 @@
       '<div><b>'+m.buyers+'</b><span>Acheteurs identifiés</span></div>'+
       '<div><b>'+m.recurringBuyers+'</b><span>Acheteurs récurrents</span></div>'+
       '<div><b>'+m.sales+'</b><span>Transactions associées</span></div>'+
-      '<div><b>'+(m.unknownRevenueCount?'≥ ':'')+money(m.revenue)+'</b><span>Encaissements connus</span></div>'+
+      '<div><b>'+(m.unknownRevenueCount?'≥ ':'')+money(m.revenue)+'</b><span>Encaissements connus</span></div>'+\
+      '<div><b>'+(m.averageIntervalDays==null?'—':Math.round(m.averageIntervalDays)+' j')+'</b><span>Intervalle moyen entre achats</span></div>'+\
       '</div>';
   }
   function filteredProfiles(profiles){
@@ -37,8 +38,9 @@
   function customerOptions(selected=''){
     return '<option value="">Choisir un acheteur…</option>'+state.customers.map(c=>'<option value="'+esc(c.id)+'"'+(c.id===selected?' selected':'')+'>'+esc(c.displayName)+'</option>').join('');
   }
-  function saleOptions(selected=''){
-    return '<option value="">Choisir une vente…</option>'+sales.slice().sort((a,b)=>b.soldAt.localeCompare(a.soldAt)).map(s=>'<option value="'+esc(s.id)+'"'+(s.id===selected?' selected':'')+'>'+esc(s.title||'Article sans nom')+' · '+esc(day(s.soldAt))+' · '+esc(s.id)+'</option>').join('');
+  function saleOptions(selected='',customerId=null){
+    const available=customerId?sales.filter(s=>state.saleLinks[String(s.id)]===customerId):sales;
+    return '<option value="">Choisir une vente…</option>'+available.slice().sort((a,b)=>b.soldAt.localeCompare(a.soldAt)).map(s=>'<option value="'+esc(s.id)+'"'+(s.id===selected?' selected':'')+'>'+esc(s.title||'Article sans nom')+' · '+esc(day(s.soldAt))+' · '+esc(s.id)+'</option>').join('');
   }
   function render(){
     const root=$('#customer-crm-app');if(!root)return;
