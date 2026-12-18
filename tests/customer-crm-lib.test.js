@@ -28,6 +28,7 @@ test('associe et détache une vente sans modifier son enregistrement',()=>{
  assert.equal(linked.saleLinks['sale-3'],'buyer-1');assert.equal(JSON.stringify(sales),original);
  const detached=P.assignSale(linked,'sale-3',null,sales);assert.equal(detached.saleLinks['sale-3'],undefined);
  assert.throws(()=>P.assignSale(state,'sale-404','buyer-1',sales));
+ const second=P.createCustomer({displayName:'Autre'},'buyer-2');assert.throws(()=>P.assignSale(state,'sale-1','buyer-2',sales),/déjà associée/);
 });
 test('calcule ventes, chiffre encaissé, récurrence et fréquence à partir des ventes existantes',()=>{
  const summary=P.summarize(state,S,sales),profile=summary.profiles[0];
