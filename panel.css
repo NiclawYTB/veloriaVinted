@@ -3346,3 +3346,13 @@ body.dark {
     transition-duration: .01ms !important;
   }
 }
+/* Brouillons à valider (Accepter = publier puis supprimer l’ancienne) */
+.pending { margin: 0; padding: 12px 14px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; display: grid; gap: 8px; }
+.pending h2 { margin: 0 0 2px; font-size: 14px; }
+.pend { display: flex; align-items: center; gap: 12px; padding: 6px 0; border-top: 1px solid var(--line); }
+.pend:first-of-type { border-top: 0; }
+.pend img, .pend .ph { width: 44px; height: 44px; object-fit: cover; border-radius: 6px; background: var(--ph, #e5e7eb); flex: none; }
+.pend-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pend-main b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pend-state { font-size: 12px; font-weight: 600; }
+.pend.ok .pend-state { color: var(--teal, #007782); }

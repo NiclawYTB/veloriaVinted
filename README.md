@@ -33,11 +33,14 @@ Réglages du formulaire (mémorisés) :
 - **limite par jour**, 50 au plus (8 par défaut) ;
 - **plage horaire** facultative (les plages de nuit sont gérées) ;
 - **ordre aléatoire** ;
+- **supprimer l’ancienne annonce dès que la nouvelle est en ligne** : faite dès que l’extension voit la nouvelle publiée (page de l’annonce, ton profil ou actualisation du panel), jamais sur une annonce vendue ou réservée ;
 - **mode** : brouillons seulement (voir « Limites »).
 
 ![Formulaire](docs/3-formulaire.png)
 
 ## Le panel en détail (v1.12.1)
+
+**Brouillons à valider** (en haut du panel) : chaque brouillon créé par une republication, avec « Vérifier ↗ » (ouvre le brouillon sur Vinted) et **« Accepter »**. Accepter publie le brouillon en arrière-plan puis, une fois la publication confirmée par Vinted, supprime définitivement l'ancienne annonce (jamais si elle est vendue ou réservée). Une confirmation est demandée, une publication à la fois, et rien n'est publié sans ton clic.
 
 Refonte visuelle (v1.1.0) : interface type tableau de bord, système de design unifié (couleurs, espacements, rayons, ombres en variables), mode sombre sur toutes les sections, focus clavier visible et contrastes renforcés.
 
@@ -131,7 +134,8 @@ SW : applyResult  →  suivante après le délai | pause | fin
 |---|---|
 | `POST /api/v2/photos` (multipart `photo[type]=item`, `photo[file]`, `photo[temp_uuid]`) | HAR du 2026-10-18 + code JS de Vinted (`createPhotoFormData`, `MediaSelectType.Item`) |
 | `POST /api/v2/item_upload/drafts` | HAR du 2026-10-18 (format exact reproduit, vérifié par les tests) |
-| `POST /api/v2/items/{id}/delete` | Code JS de Vinted (`deleteItem`) ; pas encore vu dans un HAR, d'où la double confirmation |
+| `POST /api/v2/item_upload/drafts/{id}/completion` | HAR du 2026-12-18 : publication d'un brouillon, seulement quand tu cliques « Accepter » |
+| `POST /api/v2/items/{id}/delete` | HAR du 2026-12-18 (et code JS de Vinted, `deleteItem`) |
 | `GET /api/v2/wardrobe/{uid}/items?page=N&per_page=20&order=relevance` | HAR du 2026-10-18. Lue au passage sur le profil ; **appelée par le panel**, page par page (0,7 à 1,4 s entre deux pages), depuis un onglet Vinted |
 | `GET /api/v2/users/current` | HAR du 2026-10-10 (renvoie `user.id`, `user.login`) ; appelée par le panel |
 | Page `/items/{id}/edit` (données `itemEditModel`, `photos`, `uploadSessionId`, `CSRF_TOKEN`) | Page enregistrée le 2026-10-18 |
@@ -167,6 +171,8 @@ Chaque test du service worker a été vérifié en réintroduisant le bug qu'il 
 
 ```bash
 npm run test:e2e-panel
+npm run test:e2e-autodelete
+npm run test:e2e-accept
 ```
 Vérifications du panel dans Chromium : seules les requêtes relevées, en-têtes du site, pagination, stats, recherche, filtres, tri, cache, arrêt net sur 429, endormies, vues gagnées, marques, mode Gestion, assistant de prix (coût / SKU / prix affiché, comparaison avec une vente enregistrée, négociation, historique), menu Outils, mode sombre, sélection et lot lancé depuis le panel puis arrêté.
 
