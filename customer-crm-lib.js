@@ -65,6 +65,7 @@
     if(customerId==null||customerId===''){delete d.saleLinks[id];return d;}
     const buyer=text(customerId,128);
     if(!d.customers.some(c=>c.id===buyer))throw Error('Acheteur introuvable.');
+    if(d.saleLinks[id]&&d.saleLinks[id]!==buyer)throw Error('Cette vente est déjà associée à un autre acheteur. Détache-la d’abord depuis sa fiche.');
     d.saleLinks[id]=buyer;return d;
   }
   function addInteraction(state,raw,sales,id,at=new Date().toISOString()){
