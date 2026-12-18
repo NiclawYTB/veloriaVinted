@@ -273,6 +273,33 @@ try {
   await panel.click('#dash [data-go*="expenses"]');
   check('Accueil : « + Noter une dépense » ouvre l’onglet Dépenses', await panel.locator('#expense-form').isVisible());
 
+  // ---- Approvisionnement : fournisseurs, lots, attribution du bénéfice et sauvegarde
+  const procurementDate = new Date().toISOString().slice(0, 10);
+  await sw.evaluate(async (date) => {
+    const stored = await chrome.storage.local.get('vp_sales');
+    const sales = Array.isArray(stored.vp_sales) ? stored.vp_sales : [];
+    sales.push({ id: 'procurement-profit-test', itemId: '1001', title: 'Article source test', soldAt: date, financialStatus: 'received', receivedAmount: 50, actualFees: 5, purchaseCost: 20 });
+    await chrome.storage.local.set({ vp_sales: sales });
+  }, procurementDate);
+  await panel.click('[data-tab="procurement"]');
+  check('approvisionnement : nouvel onglet et espace dédiés', await panel.locator('#procurement-app').isVisible());
+  await panel.locator('#procurement-supplier-form [name="name"]').fill('Brocante test');
+  await panel.locator('#procurement-supplier-form [name="contact"]').fill('Contact test');
+  await panel.locator('#procurement-supplier-form [name="notes"]').fill('Fournisseur local');
+  await panel.locator('#procurement-supplier-form button[type="submit"]').click();
+  await panel.waitForFunction(() => /Brocante test/.test(document.querySelector('#procurement-app').textContent));
+  await panel.locator('#procurement-lot-form [name="date"]').fill(procurementDate);
+  await panel.locator('#procurement-lot-form [name="totalCost"]').fill('40,50');
+  await panel.locator('#procurement-lot-form [name="itemIds"]').selectOption(['1001', '1002']);
+  await panel.locator('#procurement-lot-form button[type="submit"]').click();
+  await panel.waitForFunction(() => /40,50/.test(document.querySelector('#procurement-app').textContent));
+  check('approvisionnement : lot créé et articles liés automatiquement', await sw.evaluate(() => chrome.storage.local.get('vp_procurement').then(x => x.vp_procurement.lots.length === 1 && x.vp_procurement.links['1001'].supplierId === x.vp_procurement.suppliers[0].id && x.vp_procurement.links['1002'].lotId === x.vp_procurement.lots[0].id)));
+  check('approvisionnement : bénéfice réel et ROI calculés depuis les ventes', /25,00/.test(await panel.textContent('#procurement-app')) && /61,73/.test(await panel.textContent('#procurement-app')));
+  check('approvisionnement : coûts d’achat existants non modifiés', await sw.evaluate(() => chrome.storage.local.get('vp_purchase_costs').then(x => x.vp_purchase_costs['1001'] === 9)));
+  const [procurementDl] = await Promise.all([panel.waitForEvent('download'), panel.click('#procurement-export')]);
+  const procurementCsv = await (await import('node:fs/promises')).readFile(await procurementDl.path(), 'utf8');
+  check('approvisionnement : export CSV des fournisseurs et lots', /Brocante test/.test(procurementCsv) && /40,50/.test(procurementCsv));
+
   await panel.click('[data-tab="pricing"]');
   check('onglet Prix : assistant ouvert directement', await panel.locator('#pricing-item').isVisible());
   await panel.selectOption('#pricing-item', '1001');
