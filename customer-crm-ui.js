@@ -24,8 +24,8 @@
       '<div><b>'+m.buyers+'</b><span>Acheteurs identifiés</span></div>'+
       '<div><b>'+m.recurringBuyers+'</b><span>Acheteurs récurrents</span></div>'+
       '<div><b>'+m.sales+'</b><span>Transactions associées</span></div>'+
-      '<div><b>'+(m.unknownRevenueCount?'≥ ':'')+money(m.revenue)+'</b><span>Encaissements connus</span></div>'+\
-      '<div><b>'+(m.averageIntervalDays==null?'—':Math.round(m.averageIntervalDays)+' j')+'</b><span>Intervalle moyen entre achats</span></div>'+\
+      '<div><b>'+(m.unknownRevenueCount?'≥ ':'')+money(m.revenue)+'</b><span>Encaissements connus</span></div>'+
+      '<div><b>'+(m.averageIntervalDays==null?'—':Math.round(m.averageIntervalDays)+' j')+'</b><span>Intervalle moyen entre achats</span></div>'+
       '</div>';
   }
   function filteredProfiles(profiles){
