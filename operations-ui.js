@@ -18,14 +18,15 @@
       const cache = d.vp_cache || {}, now = Date.now(), items = Array.isArray(cache.items) ? cache.items : [];
       const relist = P.lastRelist(d.vr_history || []);
       const enriched = items.map((item) => {
-        const stale = P.staleInfo(item, { relistAt: relist[item.id], seenAt: d.vp_seen && d.vp_seen[item.id], now, days: 14 });
+        const stale = P.staleInfo(item, { relistAt: relist[item.id], seenAt: d.vp_seen && d.vp_seen[item.id], now, days: staleDays });
         return { ...item, age: stale ? stale.age : null, stale: !!(stale && stale.stale) };
       });
       const state = O.normalizeState(d[KEY]);
+      const staleDays = Number(d.vp_ui && d.vp_ui.staleDays) || 14;
       const derived = O.buildAlerts({ items: enriched, snaps: d.vp_snaps || [], stock: d.vp_stock_records || {}, tags: d.vp_listing_tags || {}, sales: d.vp_sales || [], pricingHistory: d.vp_pricing_history || [], now });
       const manual = state.tasks.filter((task) => !task.completedAt).map((task) => ({ ...task, source: 'manual', category: 'manual', targetTab: 'operations' }));
       const alerts = O.openAlerts([...derived, ...manual], state);
-      snapshot = { state, alerts, history: state.history.slice().reverse(), counts: O.summary(alerts), cacheAt: cache.at || null };
+      snapshot = { state, alerts, items: enriched, history: state.history.slice().reverse(), counts: O.summary(alerts), cacheAt: cache.at || null };
       render();
     } catch (error) {
       host.innerHTML = '<div class="ops-empty">Impossible de lire les données locales : ' + esc(error.message || error) + '</div>';
