@@ -169,7 +169,8 @@ Cette section est la **mémoire produit du projet**. Les agents doivent conserve
 | Sauvegarde complète avec aperçu et annulation | `backup-*` | fait (idée 42, socle) |
 | Registre des dépenses, résultat net, export CSV filtré | `expenses-*` | fait (idée 35, sans pièce jointe) |
 | Liste de contrôle de préparation d'annonce | `checklist-*` | fait (idée 37) |
-| Approvisionnement : fournisseurs, lots, associations, ROI et export CSV | `procurement-*` | fait (v1.13.0) |\n| Rapport mensuel imprimable et CSV | `report-*` | fait (v1.10.0, idée 28) |
+| Approvisionnement : fournisseurs, lots, associations, ROI et export CSV | `procurement-*` | fait (v1.13.0) |
+| Rapport mensuel imprimable et CSV | `report-*` | fait (v1.10.0, idée 28) |
 | Republication depuis le panel avec suppression automatique de l'ancienne une fois la nouvelle vue en ligne | `panel.js`, `content.js` (`autoSweep`), `lib.js` | fait (v1.11.0) ; la publication du brouillon reste manuelle (pas de HAR de publication) |
 | Export pour une IA (Claude, ChatGPT) et import de ses suggestions, appliquées au nouveau brouillon à la republication | `ai-lib.js`, `ai-ui.js`, `lib.js` (`applyEdits`) | fait (v1.12.0) ; l'utilisateur transmet le fichier lui-même, la publication reste manuelle |
 | Estimation du prix d'une annonce (estimateur Cote) d'après ses propres annonces et ventes | `estimate-*`, `cote/` | fait (v1.9.0) ; reste : comparables du marché Vinted (HAR de la recherche requis) |
