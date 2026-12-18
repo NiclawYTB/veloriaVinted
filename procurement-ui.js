@@ -19,7 +19,7 @@
   };
   function render() {
     const root = $('#procurement-app'); if (!root) return;
-    const stats = P.summarize(data,sales,self.VPSales);
+    const stats = P.summarize(data,sales,self.VPSales,costs);
     const spent = stats.reduce((n,x)=>n+x.spent,0), profit = stats.reduce((n,x)=>n+x.profit,0);
     const linked = Object.keys(data.links).length;
     root.innerHTML = `
@@ -72,7 +72,7 @@
   async function saveLink(e) { const row=e.currentTarget.closest('tr'),itemId=row.dataset.procurementItem,supplierId=row.querySelector('[data-link-supplier]').value,lotId=row.querySelector('[data-link-lot]').value;try{if(!supplierId){delete data.links[itemId];await persist();return;}data=P.assignItem(data,itemId,supplierId,lotId||null);await persist();show('Source d’approvisionnement enregistrée.');}catch(err){show(err.message,true);} }
   async function removeSupplier(e) { const id=e.currentTarget.dataset.removeSupplier;if(Object.values(data.links).some(x=>x.supplierId===id)){show('Réattribue ou détache les articles avant de supprimer ce fournisseur.',true);return;}if(data.lots.some(x=>x.supplierId===id)){show('Supprime ou archive les lots associés avant de supprimer ce fournisseur.',true);return;}if(!confirm('Supprimer ce fournisseur ?'))return;data.suppliers=data.suppliers.filter(x=>x.id!==id);await persist(); }
   function show(message,error=false){const n=$('#msg');if(n){n.hidden=false;n.className=error?'msg':'msg info';n.textContent=message;}}
-  async function exportCsv(){const s=await chrome.storage.local.get('vp_sales');const csv=P.toCsv(data,s.vp_sales||[],self.VPSales);const blob=new Blob([csv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='veloria-approvisionnement-'+new Date().toISOString().slice(0,10)+'.csv';a.click();URL.revokeObjectURL(url);}
+  async function exportCsv(){const s=await chrome.storage.local.get('vp_sales');const csv=P.toCsv(data,s.vp_sales||[],self.VPSales,costs);const blob=new Blob([csv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='veloria-approvisionnement-'+new Date().toISOString().slice(0,10)+'.csv';a.click();URL.revokeObjectURL(url);}
   document.addEventListener('vp:tab',e=>{if(e.detail?.tab==='procurement')load();});
   load();
 })();
