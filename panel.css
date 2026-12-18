@@ -3356,3 +3356,6 @@ body.dark {
 .pend-main b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pend-state { font-size: 12px; font-weight: 600; }
 .pend.ok .pend-state { color: var(--teal, #007782); }
+
+/* « Vérifier ↗ » est un lien présenté en bouton : pas de soulignement. */
+.pend a.btn { text-decoration: none; }
