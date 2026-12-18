@@ -20,5 +20,5 @@ test('attribue les bénéfices des ventes réelles au fournisseur lié à l’ar
 });
 test('CSV échappe les formules et conserve les montants en colonnes numériques',()=>{
  const csv=P.toCsv({suppliers:[{...supplier,name:'=HYPERLINK("x")'}],lots:[lot]},[],S);
- assert.match(csv,/^\\uFEFF/);assert.match(csv,/'=HYPERLINK/);
+ assert.match(csv,/^\uFEFF/);assert.match(csv,/'=HYPERLINK/);
 });
