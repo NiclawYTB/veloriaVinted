@@ -102,7 +102,7 @@ Idées et pistes étudiées : [docs/IDEES.md](docs/IDEES.md).
 | `panel-lib.js` | Fonctions pures du panel (normalisation d'une annonce, pagination, stats, filtres, tri), testées. |
 | `stock-lib.js` / `stock-ui.js` | Gestion locale des SKU, quantités et emplacements ; export CSV du stock. |
 | `stock-movements-lib.js` / `stock-movements-ui.js` | Journal local des entrées et sorties (`vp_stock_moves`), contrôles de solde, historique filtrable et mise à jour coordonnée de `vp_stock_records`. |
-| `customer-crm-lib.js` / `customer-crm-ui.js` / `customer-crm.css` | CRM local (`vp_customer_crm`) : fiches acheteurs, liens vers les ventes existantes, journal d’interactions, indicateurs et export CSV. Aucun accès à la messagerie. | 
+| `customer-crm-lib.js` / `customer-crm-ui.js` / `customer-crm.css` | CRM local (`vp_customer_crm`) : fiches acheteurs, liens vers les ventes existantes, journal d’interactions, indicateurs et export CSV. Aucun accès à la messagerie. |
 | `sales-lib.js` / `sales-ui.js` / `sales-lifecycle-ui.js` | Ventes (`vp_sales`, `vp_sales_goals`) : rentabilité, versements et rapprochement, après-vente (annulation, retour, remboursement, remise en stock), temps avant vente, objectifs, export CSV. |
 | `analytics-lib.js` / `analytics-ui.js` | Onglet Analyse : classements, évolution sur 7 / 14 / 30 jours et signaux d'après `vp_snaps` ; catégories privées (`vp_listing_categories`). |
 | `listing-tags-lib.js` | Étiquettes privées des annonces (`vp_listing_tags`), fonctions pures testées. |
