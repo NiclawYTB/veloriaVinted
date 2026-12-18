@@ -92,7 +92,7 @@ Plusieurs agents (ChatGPT/Codex, Claude…) travaillent sur ce dépôt. Les PR o
 3. **Les requêtes partent de la session du navigateur**, depuis un onglet du site (monde MAIN, `chrome.scripting.executeScript`), avec les cookies et en-têtes du site. Jamais de mot de passe demandé, jamais de cookie ou de jeton envoyé ailleurs, aucun serveur externe.
 4. **Aucun onglet au premier plan** : un onglet Vinted déjà ouvert, ou un onglet épinglé et **inactif** (`active: false`).
 5. **Protection du compte** : délais aléatoires, limite par jour, plage horaire, un seul lot à la fois, pause après 2 échecs de suite. Une nouvelle action en masse doit avoir les mêmes garde-fous.
-6. **Rien n'est publié automatiquement** tant que la requête de publication n'a pas été relevée dans un HAR. Une suppression n'est permise que si la nouvelle annonce est vue en ligne. Sans confirmation seulement si l'utilisateur l'a demandé pour le lot (`autoDelete`, `VR.autoDeleteCandidates`) : publication **vue** (jamais un doute), une à la fois, premier échec = arrêt et `deleteError` noté, jamais retenté.
+6. **Rien n'est publié automatiquement** tant que la requête de publication n'a pas été relevée dans un HAR. Une suppression n'est permise que si la nouvelle annonce est vue en ligne. Sans confirmation seulement si l'utilisateur l'a demandé pour le lot (`autoDelete`, `VR.autoDeleteCandidates`) : publication **vue** (jamais un doute), une à la fois, premier échec = arrêt et `deleteError` noté, jamais retenté. « Accepter » dans le panel (`acceptDraft` → onglet inactif → `runPublish` dans content.js) publie le brouillon puis supprime l'ancienne si la publication est confirmée (`{item:{id}, code:0}`) et si l'ancienne est simplement en ligne. Note : depuis décembre 2026, le site appelle l'API sur `core.vinted.fr` avec un en-tête `siid` ; l'extension reste sur `www.vinted.fr/api/v2` (qui fonctionne) et ne fabrique jamais `siid`. Trois chemins : la page de la nouvelle annonce, le profil (`autoSweep`) et le panel à chaque actualisation (`autoDeleteOld` → `panelAutoDelete` dans `background.js`, seule requête POST du panel, jamais sur une ancienne vendue ou réservée).
 7. **Liste fermée de requêtes pour le panel** : `PANEL_PATHS` dans `background.js`. Pour ajouter une requête, l'ajouter à cette liste **et** au README, avec sa source. Le panel peut aussi lancer un lot (`startQueue` avec `origin`) : le service worker le force en mode onglet de travail, avec les mêmes délais et limites que le profil.
 8. **Ne jamais committer** de capture HAR, de page enregistrée, de cookie, de jeton ni de données personnelles (le dépôt est **public**). Les tests utilisent des données inventées (`tests/fixture.js`).
 
@@ -105,7 +105,8 @@ Plusieurs agents (ChatGPT/Codex, Claude…) travaillent sur ce dépôt. Les PR o
 | Page `/items/{id}/edit` | flux `self.__next_f` : `itemEditModel`, `photos`, `uploadSessionId`, `CSRF_TOKEN` |
 | `POST /api/v2/photos` (multipart) | envoi d'une photo |
 | `POST /api/v2/item_upload/drafts` | création du brouillon (format exact dans `lib.js` → `buildDraft`) |
-| `POST /api/v2/items/{id}/delete` | suppression (vue dans le JS du site, pas encore dans un HAR : double confirmation) |
+| `POST /api/v2/item_upload/drafts/{id}/completion` | publication d'un brouillon (HAR du 18/12 ; `lib.js` → `buildCompletion`), **seulement sur clic « Accepter » dans le panel** |
+| `POST /api/v2/items/{id}/delete` | suppression de l'ancienne (HAR du 18/12, corps vide, réponse `{code:0}`) |
 
 En-têtes : `x-csrf-token` (meta `csrf-token` ou `CSRF_TOKEN` du flux Next), `x-anon-id` (cookie `anon_id`), `locale`.
 
@@ -116,6 +117,8 @@ En-têtes : `x-csrf-token` (meta `csrf-token` ou `CSRF_TOKEN` du flux Next), `x-
 ```bash
 npm test                 # tests unitaires + service worker simulé (≈ 3 s)
 npm run test:e2e-panel   # panel dans Chromium, faux vinted.fr (≈ 20 s)
+npm run test:e2e-autodelete   # suppression auto de l'ancienne depuis le panel (≈ 15 s)
+npm run test:e2e-accept       # « Accepter » un brouillon depuis le panel : publication puis suppression (≈ 20 s)
 npm run test:e2e         # republication de bout en bout (≈ 5 min)
 ```
 

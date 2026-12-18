@@ -277,7 +277,8 @@
       const cached = itemCache.get(id);
       const item = cached ? payload(cached) : { id, title: '' };
       btn.textContent = 'Ouverture…';
-      const r = await sw({ type: 'startQueue', items: [item], mode: 'tab', settings: {} });
+      const autoDelete = VR.normalizeSettings(await store(SETTINGS_KEY, {})).autoDelete; // même choix que pour les lots
+      const r = await sw({ type: 'startQueue', items: [item], mode: 'tab', settings: { autoDelete } });
       if (!r || !r.ok) alert(`Vinted Relist : ${(r && r.error) || 'impossible de démarrer.'}`);
     } finally {
       btn.disabled = false;
@@ -287,6 +288,8 @@
 
   // ======================================================= PAGE MODIFIER
   async function initEditPage(id) {
+    const pj = await sw({ type: 'getPublishJob', draftId: id });
+    if (pj && pj.job) { runPublish(pj.job, id); return; }
     const r = await sw({ type: 'getJob', itemId: id });
     if (r && r.job) { runJob(r.job, id); return; }
     sw({ type: 'pageSeen' });
@@ -294,7 +297,7 @@
     if (!location.pathname.startsWith(`/items/${id}/edit`)) return;
     const isDraft = page ? !!page.model.isDraft : null; // null : données absentes (navigation interne)
     const mine = (await store(DRAFTS_KEY, [])).find((d) => d.draftId === id && !d.dismissed);
-    if (mine && isDraft !== false) { showDraftCreatedPanel(mine); return; }
+    if (mine && isDraft === true) { showDraftCreatedPanel(mine); return; } // seulement sur preuve : jamais pour une annonce en ligne
     // Sans données lisibles, la tâche rechargera la page ; un brouillon sera refusé à ce moment-là.
     if (isDraft !== true) fab('↻ Republier', (btn) => startSingle(id, btn));
   }
@@ -411,6 +414,64 @@
     } finally {
       busy = false;
       if (job.mode !== 'worker') isJobTab = false; // seul l'onglet de travail d'un lot reste muet
+    }
+  }
+
+  // « Accepter » depuis le panel : publie le brouillon tel qu'il est sur sa page (POST …/completion,
+  // relevé dans le HAR du 18/12), puis supprime l'ancienne si demandé et seulement si Vinted a confirmé
+  // la publication. Un seul essai chacun : jamais de double publication.
+  async function runPublish(job, id) {
+    busy = true;
+    isJobTab = true;
+    removeEl('vr-side');
+    removeEl('vr-pill');
+    const ui = panel('vr-page');
+    ui.title('Publication du brouillon');
+    const done = (res) => sw({ type: 'publishDone', draftId: id, ...res });
+    try {
+      const st = navStatus();
+      if (st && st !== 200) return await done({ ok: false, error: pageStatusMessage(st) });
+      ui.status('Lecture du brouillon…');
+      const { page } = await readPage(id);
+      if (!page) return await done({ ok: false, error: 'données du brouillon introuvables sur sa page (format changé ?).' });
+      const csrf = page.csrfToken || (await pageCsrf());
+      const headers = () => VR.apiHeaders(capturedHeaders, csrf, readCookie('anon_id'));
+      if (!headers()['x-csrf-token']) return await done({ ok: false, error: 'jeton de sécurité introuvable sur la page.' });
+      let published = false;
+      if (page.model.isDraft === false) {
+        published = true; // déjà publié (par toi sur Vinted, ou essai précédent) : rien à renvoyer
+      } else {
+        const bad = page.unresolved.filter((p) => /^(title|description|itemAttributes|catalogId|price)/.test(p));
+        if (bad.length) return await done({ ok: false, error: `champ illisible dans le brouillon (${bad.join(', ')}).` });
+        if (!page.uploadSessionId) return await done({ ok: false, error: 'identifiant de session introuvable sur la page.' });
+        if (!page.photos.length) return await done({ ok: false, error: 'le brouillon n’a aucune photo.' });
+        ui.status('Publication…');
+        let d;
+        try {
+          d = await send(`/api/v2/item_upload/drafts/${id}/completion`, headers(), VR.buildCompletion(page.model, page.photos, page.uploadSessionId, id));
+        } catch (e) {
+          return await done({ ok: false, error: 'coupure pendant la publication : vérifie sur Vinted si elle est en ligne.' });
+        }
+        if (!d.ok) return await done({ ok: false, error: httpMessage('Publication', d) });
+        const j = d.json || {};
+        if (j.errors || (j.code !== undefined && j.code !== 0) || !j.item || String(j.item.id) !== String(id)) {
+          return await done({ ok: false, error: `Vinted n’a pas confirmé la publication${d.error ? ` (${d.error})` : ''}.` });
+        }
+        published = true;
+      }
+      ui.status('Nouvelle annonce en ligne ✓');
+      if (!job.deleteOld || !job.oldId) return await done({ ok: true });
+      await sleep(2000 + Math.random() * 2000);
+      ui.status('Nouvelle annonce en ligne ✓ · suppression de l’ancienne…');
+      let r;
+      try { r = await send(`/api/v2/items/${job.oldId}/delete`, headers()); } catch (e) { r = { ok: false, status: 0, error: e.message }; }
+      if (r.ok && !r.redirected && r.json && !r.json.errors && (r.json.code === undefined || r.json.code === 0)) return await done({ ok: published, deleted: true });
+      return await done({ ok: published, deleteError: r.ok ? 'réponse inattendue, suppression non confirmée' : httpMessage('Suppression', r) });
+    } catch (e) {
+      console.error('[Vinted Relist]', e);
+      return await done({ ok: false, error: e.message || String(e) });
+    } finally {
+      busy = false;
     }
   }
 
@@ -539,6 +600,8 @@
       for (let i = 0; i < list.length; i++) {
         if (i) await sleep(4000 + Math.random() * 6000);
         if (draftPublished(list[i].draftId) !== true) continue;
+        const old = itemCache.get(String(list[i].oldId));
+        if (old && (old.is_closed || old.is_reserved)) continue; // jamais une vendue ou réservée
         if (!(await deleteOld(list[i], null, true))) break;
       }
     } finally { sweeping = false; }
@@ -746,6 +809,8 @@
           <div class="vr-inline">de <input type="time" name="windowStart" value="${settings.windowStart}">
           à <input type="time" name="windowEnd" value="${settings.windowEnd}"></div></div>
         <div class="vr-field"><label style="font-weight:600"><input type="checkbox" name="shuffle" ${settings.shuffle ? 'checked' : ''}> Ordre aléatoire</label></div>
+        <div class="vr-field"><label style="font-weight:600"><input type="checkbox" name="autoDelete" ${settings.autoDelete ? 'checked' : ''}> Supprimer l’ancienne annonce dès que la nouvelle est en ligne</label>
+          <div class="vr-hint">Seulement quand l’extension voit la nouvelle publiée (sur ton profil ou dans le panel). Jamais une annonce vendue ou réservée.</div></div>
         <div class="vr-field"><span class="vr-lab">Mode</span>
           <div class="vr-radio"><input type="radio" name="mode" checked> <div><b>Brouillons</b> : tu vérifies et tu publies toi-même (recommandé)</div></div>
           <div class="vr-radio vr-off"><input type="radio" name="mode" disabled> <div><b>Publication automatique</b> : indisponible pour l’instant.
@@ -761,7 +826,7 @@
     const read = () => VR.normalizeSettings({
       minDelayMin: $('[name=minDelayMin]').value, maxDelayMin: $('[name=maxDelayMin]').value, dailyCap: $('[name=dailyCap]').value,
       windowOn: $('[name=windowOn]').checked, windowStart: $('[name=windowStart]').value, windowEnd: $('[name=windowEnd]').value,
-      shuffle: $('[name=shuffle]').checked,
+      shuffle: $('[name=shuffle]').checked, autoDelete: $('[name=autoDelete]').checked,
     });
     const estimate = () => {
       const s = read();

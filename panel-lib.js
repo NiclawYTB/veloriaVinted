@@ -194,10 +194,23 @@
     };
   }
 
+  // Brouillons à valider (panel). Un brouillon publié à la main sur Vinted (ou vendu, masqué…) n'est plus
+  // un brouillon : on se fie à son état dans ta liste, pas seulement au marqueur posé par « Accepter ».
+  // Publié depuis le panel : gardé 1 h pour montrer le résultat. Absent de la liste : gardé (état inconnu).
+  function pendingDrafts(drafts, items, now) {
+    const byId = new Map((Array.isArray(items) ? items : []).map((it) => [String(it.id), it]));
+    return (Array.isArray(drafts) ? drafts : []).filter((d) => {
+      if (!d || d.dismissed || !(d.at > now - 7 * 864e5)) return false;
+      if (d.published) return now - (d.publishedAt || 0) < 3600e3;
+      const it = byId.get(String(d.draftId));
+      return !it || it.status === 'draft';
+    });
+  }
+
   const money = (n) => (n == null ? '—' : `${n.toFixed(2).replace('.', ',')} €`);
 
   const api = { PER_PAGE, MAX_PAGES, wardrobeUrl, normalizeItem, hasNextPage, mergeItems, stats, filterSort, money, statusOf,
-    updateSeen, snapshot, pushSnapshot, baseline, gains, lastRelist, staleInfo, brandStats, relistPayload };
+    updateSeen, snapshot, pushSnapshot, baseline, gains, lastRelist, staleInfo, brandStats, relistPayload, pendingDrafts };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.VPLib = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
