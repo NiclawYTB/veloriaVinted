@@ -3197,7 +3197,7 @@ body.dark {
   transition: color var(--duration) ease, border-color var(--duration) ease;
 }
 
-.tab:hover { background: transparent; color: var(--text); }
+.tab:not(.on):hover { background: transparent; color: var(--text); }
 .tab.on { background: transparent; }
 
 /* Le contenu respire par le rythme et l'alignement, pas par des effets. */
