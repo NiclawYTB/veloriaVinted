@@ -72,6 +72,7 @@
     <!-- Bandeaux communs à toutes les rubriques -->
     <div id="queue" class="queue" hidden></div>
     <div id="msg" class="msg" hidden></div>
+    <section id="pending" class="pending" hidden aria-label="Brouillons à valider"></section>
 
     <!-- 🏠 Accueil : tableau de bord -->
     <div class="pane on" data-pane="home">
@@ -232,6 +233,7 @@
         <label>Limite par jour : <input type="number" name="dailyCap" min="1" max="50"> <span id="relist-today" class="muted"></span></label>
         <label><input type="checkbox" name="windowOn"> Seulement de <input type="time" name="windowStart"> à <input type="time" name="windowEnd"></label>
         <label><input type="checkbox" name="shuffle"> Ordre aléatoire</label>
+        <label><input type="checkbox" name="pauseAfterEach"> Me demander de vérifier chaque brouillon avant le suivant</label>
         <label><input type="checkbox" name="autoDelete"> Supprimer l’ancienne annonce dès que la nouvelle est en ligne</label>
         <label id="relist-ai-row" hidden><input type="checkbox" name="applyAi"> <span id="relist-ai-label">Mettre les suggestions de l’IA dans les nouveaux brouillons</span></label>
       </div>

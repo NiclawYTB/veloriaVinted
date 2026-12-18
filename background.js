@@ -488,7 +488,7 @@ async function panelTab() {
 }
 
 // Exécutée dans l'onglet Vinted (monde MAIN) : même origine, cookies et en-têtes du site.
-async function pageGet(p) {
+async function pageGet(p, method = 'GET') {
   const cookie = (n) => (document.cookie.match(new RegExp('(?:^|; )' + n + '=([^;]*)')) || [])[1];
   const h = { Accept: 'application/json, text/plain, */*' };
   const anon = cookie('anon_id');
@@ -501,10 +501,11 @@ async function pageGet(p) {
   }
   if (csrf) h['x-csrf-token'] = csrf;
   try {
-    const r = await fetch(p, { headers: h, credentials: 'include' });
+    if (method !== 'GET' && !csrf) return { status: 0, json: null, error: 'jeton de sécurité introuvable dans l’onglet Vinted' };
+    const r = await fetch(p, { method, headers: h, credentials: 'include' });
     const type = r.headers.get('content-type') || '';
     const json = type.includes('json') ? await r.json().catch(() => null) : null;
-    return { status: r.status, json, login: /\/member\/(signup|register|login)|\/session/.test(r.url) };
+    return { status: r.status, json, redirected: r.redirected, login: /\/member\/(signup|register|login)|\/session/.test(r.url) };
   } catch (e) { return { status: 0, json: null, error: String(e) }; }
 }
 
@@ -529,6 +530,94 @@ async function panelFetch(msg) {
 }
 HANDLERS.panelFetch = (msg) => panelFetch(msg);
 
+// Suppression automatique de l'ancienne annonce, demandée par le panel quand il VOIT la nouvelle en ligne
+// (is_draft:false dans ta garde-robe). Seulement pour un lot lancé avec « Supprimer l'ancienne… » coché,
+// une seule tentative : un refus ou un doute est noté et jamais retenté (comme sur le profil).
+// POST /api/v2/items/{id}/delete : la même requête que le bouton « Supprimer l'ancienne » (content.js).
+async function panelAutoDelete(msg, sender) {
+  if (!sender || !sender.tab || sender.url !== chrome.runtime.getURL('panel.html')) return { ok: false, error: 'réservé au panel' };
+  const oldId = String(msg.oldId || '');
+  if (!/^\d+$/.test(oldId)) return { ok: false, error: 'annonce invalide' };
+  const rec = (await getList(DRAFTS_KEY)).find((d) => d.oldId === oldId);
+  if (!rec || !rec.autoDelete || rec.deleted || rec.deleteError || rec.dismissed) return { ok: false, error: 'suppression non demandée pour cette annonce' };
+  let tab;
+  try { tab = await panelTab(); } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
+  let res;
+  try {
+    [res] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, world: 'MAIN', args: [`/api/v2/items/${oldId}/delete`, 'POST'], func: pageGet });
+  } catch (e) { return { ok: false, error: `onglet Vinted indisponible : ${(e && e.message) || e}` }; }
+  const r = (res && res.result) || { status: 0 };
+  if (r.status === 0) return { ok: false, error: r.error || 'pas de réponse' }; // rien n'est parti : on réessaiera plus tard
+  const j = r.json;
+  if (r.status === 200 && !r.redirected && !r.login && j && !j.errors && (j.code === undefined || j.code === 0)) {
+    await HANDLERS.markDeleted({ oldId });
+    return { ok: true };
+  }
+  const error = PANEL_ERRORS[r.status] || (r.status === 200 ? 'réponse inattendue, suppression non confirmée' : `échec HTTP ${r.status}`);
+  await HANDLERS.markDeleteFailed({ oldId, error });
+  return { ok: false, error, status: r.status };
+}
+HANDLERS.panelAutoDelete = (msg, sender) => panelAutoDelete(msg, sender);
+
+// ------------------------------------------------------------------ accepter un brouillon (panel)
+// Sur ton clic « Accepter » dans le panel : la page « Modifier » du brouillon s'ouvre dans un onglet
+// en arrière-plan, content.js publie le brouillon (POST …/drafts/{id}/completion, relevé dans le HAR
+// du 18/12) puis, si la nouvelle est confirmée en ligne, supprime l'ancienne. Une publication à la fois.
+const PUBLISH_KEY = 'vr_publish';
+const PUBLISH_MS = 120000;
+const getPublish = async () => (await chrome.storage.session.get(PUBLISH_KEY))[PUBLISH_KEY] || null;
+const fromPanelPage = (sender) => !!(sender && sender.tab && sender.url === chrome.runtime.getURL('panel.html'));
+
+async function updateDraftRec(draftId, patch) {
+  const drafts = await getList(DRAFTS_KEY);
+  await chrome.storage.local.set({ [DRAFTS_KEY]: drafts.map((d) => (d.draftId === String(draftId) ? { ...d, ...patch } : d)) });
+}
+
+async function endPublish(job, patch) {
+  await chrome.storage.session.remove(PUBLISH_KEY);
+  await chrome.alarms.clear('vr-publish-watchdog');
+  await updateDraftRec(job.draftId, { publishing: null, ...patch });
+  if (job.tabId != null) await chrome.tabs.remove(job.tabId).catch(() => {});
+}
+
+HANDLERS.acceptDraft = (msg, sender) => locked(async () => {
+  if (!fromPanelPage(sender)) return { ok: false, error: 'réservé au panel' };
+  const draftId = String(msg.draftId || '');
+  const rec = (await getList(DRAFTS_KEY)).find((d) => d.draftId === draftId);
+  if (!rec || rec.dismissed) return { ok: false, error: 'brouillon inconnu de l’extension' };
+  if (rec.published) return { ok: false, error: 'ce brouillon est déjà publié' };
+  const cur = await getPublish();
+  if (cur && Date.now() - cur.startedAt < PUBLISH_MS) return { ok: false, error: 'une publication est déjà en cours : attends qu’elle se termine' };
+  if (cur) await endPublish(cur, { publishError: 'Interrompu : vérifie sur Vinted si le brouillon a été publié.' });
+  const origin = vintedOrigin(msg.origin || '') || 'https://www.vinted.fr';
+  // La tâche est enregistrée AVANT la navigation (comme pour le lot) : la page la trouve en arrivant.
+  const t = await chrome.tabs.create({ url: 'about:blank', active: false });
+  const job = { draftId, oldId: rec.oldId, deleteOld: !!msg.deleteOld, tabId: t.id, startedAt: Date.now(), picked: false };
+  await chrome.storage.session.set({ [PUBLISH_KEY]: job });
+  await chrome.tabs.update(t.id, { url: `${origin}/items/${draftId}/edit` });
+  await chrome.alarms.create('vr-publish-watchdog', { when: Date.now() + PUBLISH_MS });
+  await updateDraftRec(draftId, { publishing: job.startedAt, publishError: null });
+  return { ok: true };
+});
+
+// La page « Modifier » du brouillon demande si elle doit le publier : seulement l'onglet prévu, une fois.
+HANDLERS.getPublishJob = (msg, sender) => locked(async () => {
+  const job = await getPublish();
+  if (!job || job.picked || !sender.tab || sender.tab.id !== job.tabId || job.draftId !== String(msg.draftId)) return { job: null };
+  await chrome.storage.session.set({ [PUBLISH_KEY]: { ...job, picked: true } });
+  return { job: { draftId: job.draftId, oldId: job.oldId, deleteOld: job.deleteOld } };
+});
+
+HANDLERS.publishDone = (msg, sender) => locked(async () => {
+  const job = await getPublish();
+  if (!job || !sender.tab || sender.tab.id !== job.tabId || job.draftId !== String(msg.draftId)) return { ok: false };
+  const patch = msg.ok ? { published: true, publishedAt: Date.now(), publishError: null } : { publishError: String(msg.error || 'échec').slice(0, 200) };
+  if (msg.deleted) patch.deleted = true;
+  if (msg.deleteError) patch.deleteError = String(msg.deleteError).slice(0, 200);
+  await endPublish(job, patch);
+  return { ok: true };
+});
+
 // Clic sur l'icône de l'extension : ouvre le panel, ou le remet devant s'il est déjà ouvert.
 if (chrome.action.onClicked) chrome.action.onClicked.addListener(async () => {
   const url = chrome.runtime.getURL('panel.html');
@@ -547,6 +636,11 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
 // ------------------------------------------------------------------ alarmes et onglets
 chrome.alarms.onAlarm.addListener((alarm) => locked(async () => {
+  if (alarm.name === 'vr-publish-watchdog') {
+    const job = await getPublish();
+    if (job) await endPublish(job, { publishError: 'Pas de réponse à temps : vérifie sur Vinted si le brouillon a été publié.' });
+    return;
+  }
   if (alarm.name === 'vr-daily-reminder') {
     await sendDailyReminder();
     await scheduleDailyReminder();
@@ -568,6 +662,8 @@ chrome.alarms.onAlarm.addListener((alarm) => locked(async () => {
 }));
 
 chrome.tabs.onRemoved.addListener((tabId) => locked(async () => {
+  const pub = await getPublish();
+  if (pub && pub.tabId === tabId) await endPublish({ ...pub, tabId: null }, { publishError: 'Onglet fermé avant la fin : vérifie sur Vinted si le brouillon a été publié.' });
   let q = await getQueue();
   if (!q) return;
   if (q.current && q.current.tabId === tabId && q.state !== 'done') {
