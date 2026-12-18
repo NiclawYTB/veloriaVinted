@@ -211,6 +211,39 @@
     };
   }
 
+  // Corps de POST /api/v2/item_upload/drafts/{id}/completion (publication d'un brouillon), clés dans
+  // l'ordre du site, d'après le HAR du 18/12 : le brouillon tel qu'il est sur sa page « Modifier ».
+  function buildCompletion(model, photos, sessionId, draftId) {
+    const brand = model.brand || null;
+    return {
+      draft: {
+        id: Number(draftId),
+        currency: model.currency || 'EUR',
+        temp_uuid: sessionId,
+        title: model.title || '',
+        description: model.description || '',
+        brand_id: nz(model.brandId != null ? model.brandId : brand && brand.id),
+        brand: (brand && brand.title) || null,
+        catalog_id: nz(model.catalogId),
+        isbn: nz(model.isbn),
+        imei: nz(model.imei),
+        price: nz(model.price),
+        package_size_id: nz(model.packageSizeId),
+        shipment_prices: { domestic: nz(model.domesticShipmentPrice) },
+        color_ids: Array.isArray(model.colorIds) ? model.colorIds : [],
+        assigned_photos: photos.map((p) => ({ id: p.id, orientation: Number(p.orientation) || 0 })),
+        measurement_length: nz(model.measurementLength),
+        measurement_width: nz(model.measurementWidth),
+        item_attributes: (model.itemAttributes || []).map((a) => ({ code: a.code, ids: a.ids || [] })),
+        manufacturer: nz(model.manufacturer),
+        manufacturer_labelling: nz(model.manufacturerLabel),
+      },
+      push_up: false,
+      parcel: null,
+      upload_session_id: sessionId,
+    };
+  }
+
   // Grande taille (full_size_url captée sur la penderie) si on l'a, sinon la f800 de la page.
   function pickPhotoUrl(photo, fullSize) {
     return (fullSize && fullSize[photo.id]) || photo.url;
@@ -407,7 +440,7 @@
   }
 
   const api = {
-    flightFromScripts, jsonAfter, parseRows, clean, readEditPage, buildDraft, pickPhotoUrl,
+    flightFromScripts, jsonAfter, parseRows, clean, readEditPage, buildDraft, buildCompletion, pickPhotoUrl,
     isFatalStatus, isTransientStatus, retry, apiHeaders, countToday, guardInfo,
     normalizeSettings, autoDeleteCandidates, cleanEdits, applyEdits, withinWindow, nextRunAt, startAt, resumeAt, createQueue, nextPending, startItem, applyResult,
   };

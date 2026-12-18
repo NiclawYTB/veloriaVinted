@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const P = require('../panel-lib.js');
+const VR = require('../lib.js');
 
 const O = 'https://www.vinted.fr';
 const raw = (id, extra = {}) => ({
@@ -78,7 +79,7 @@ function worker({ tabs = [], pageResult = { status: 200, json: { user: { id: 7 }
       async get(id) { if (!tabMap.has(id)) throw new Error('No tab'); return { id, ...tabMap.get(id) }; },
       async query() { return [...tabMap].map(([id, t]) => ({ id, ...t })); },
       async create(o) { const id = 500 + calls.created.length; tabMap.set(id, { url: o.url, status: 'complete' }); calls.created.push(o); return { id }; },
-      async update() {}, onRemoved: ev(),
+      async update() {}, async remove(id) { (calls.removed = calls.removed || []).push(id); }, onRemoved: ev(),
       onUpdated: { addListener: (f) => L.updated.push(f), removeListener() {} },
     },
     windows: { async update() {} },
@@ -258,4 +259,68 @@ test('panelAutoDelete : un refus de Vinted est noté et jamais retenté', async 
   assert.match(w.local.vr_drafts[0].deleteError, /403/);
   assert.equal((await fromPanel(w, { type: 'panelAutoDelete', oldId: '11' })).ok, false);
   assert.equal(w.calls.scripts.length, 1);
+});
+
+// ------------------------------------------------------------------ accepter un brouillon depuis le panel
+test('buildCompletion : même forme que la publication relevée dans le HAR du 18/12', () => {
+  const model = { id: 22, title: 'Pull', description: 'Bon état', currency: 'EUR', brand: { id: 14803, title: 'Vintage Dressing' }, catalogId: 268,
+    price: '15', packageSizeId: 1, colorIds: [12, 27], itemAttributes: [{ code: 'condition', ids: [2] }], domesticShipmentPrice: null };
+  const b = VR.buildCompletion(model, [{ id: 5, url: 'u' }, { id: 6, url: 'v' }], 'sess-1', '22');
+  assert.deepEqual(Object.keys(b), ['draft', 'push_up', 'parcel', 'upload_session_id']);
+  assert.deepEqual(Object.keys(b.draft), ['id', 'currency', 'temp_uuid', 'title', 'description', 'brand_id', 'brand', 'catalog_id', 'isbn', 'imei', 'price',
+    'package_size_id', 'shipment_prices', 'color_ids', 'assigned_photos', 'measurement_length', 'measurement_width', 'item_attributes', 'manufacturer', 'manufacturer_labelling']);
+  assert.equal(b.draft.id, 22);
+  assert.equal(b.draft.temp_uuid, 'sess-1');
+  assert.equal(b.upload_session_id, 'sess-1');
+  assert.equal(b.push_up, false);
+  assert.deepEqual(b.draft.assigned_photos, [{ id: 5, orientation: 0 }, { id: 6, orientation: 0 }]);
+  assert.deepEqual(b.draft.shipment_prices, { domestic: null });
+  assert.equal(b.draft.brand_id, 14803);
+  assert.equal(b.draft.brand, 'Vintage Dressing');
+});
+
+test('acceptDraft : onglet inactif sur la page du brouillon, une publication à la fois, réservé au panel', async () => {
+  const w = worker({ tabs: [{ id: 2, url: `${O}/` }] });
+  w.local.vr_drafts = [draftRec(), draftRec({ oldId: '33', draftId: '44' })];
+  assert.equal((await w.send({ type: 'acceptDraft', draftId: '22' })).ok, false, 'hors panel : refus');
+  const r = await fromPanel(w, { type: 'acceptDraft', draftId: '22', deleteOld: true, origin: O });
+  assert.equal(r.ok, true);
+  assert.deepEqual({ ...w.calls.created[0] }, { url: 'about:blank', active: false });
+  assert.ok(w.local.vr_drafts[0].publishing);
+  const r2 = await fromPanel(w, { type: 'acceptDraft', draftId: '44', origin: O });
+  assert.equal(r2.ok, false);
+  assert.match(r2.error, /déjà en cours/);
+  assert.equal((await fromPanel(w, { type: 'acceptDraft', draftId: '999' })).ok, false, 'brouillon inconnu');
+});
+
+test('getPublishJob : seulement l’onglet prévu, une seule fois ; publishDone note le résultat et ferme l’onglet', async () => {
+  const w = worker({ tabs: [{ id: 2, url: `${O}/` }] });
+  w.local.vr_drafts = [draftRec()];
+  await fromPanel(w, { type: 'acceptDraft', draftId: '22', deleteOld: true, origin: O });
+  const tabId = 500;
+  const fromTab = (id, msg) => new Promise((res) => w.L.message[0](msg, { id: 'vr', tab: { id }, url: `${O}/items/22/edit` }, res));
+  assert.equal((await fromTab(77, { type: 'getPublishJob', draftId: '22' })).job, null, 'autre onglet');
+  assert.equal((await fromTab(tabId, { type: 'getPublishJob', draftId: '23' })).job, null, 'autre brouillon');
+  const j = await fromTab(tabId, { type: 'getPublishJob', draftId: '22' });
+  assert.deepEqual({ ...j.job }, { draftId: '22', oldId: '11', deleteOld: true });
+  assert.equal((await fromTab(tabId, { type: 'getPublishJob', draftId: '22' })).job, null, 'jamais deux fois');
+  assert.equal((await fromTab(tabId, { type: 'publishDone', draftId: '22', ok: true, deleted: true })).ok, true);
+  const rec = w.local.vr_drafts[0];
+  assert.equal(rec.published, true);
+  assert.equal(rec.deleted, true);
+  assert.equal(rec.publishing, null);
+  assert.deepEqual(w.calls.removed, [tabId]);
+  assert.equal((await fromPanel(w, { type: 'acceptDraft', draftId: '22' })).ok, false, 'déjà publié');
+});
+
+test('publishDone : un échec est noté, le brouillon reste à valider', async () => {
+  const w = worker({ tabs: [{ id: 2, url: `${O}/` }] });
+  w.local.vr_drafts = [draftRec()];
+  await fromPanel(w, { type: 'acceptDraft', draftId: '22', origin: O });
+  const fromTab = (msg) => new Promise((res) => w.L.message[0](msg, { id: 'vr', tab: { id: 500 } }, res));
+  await fromTab({ type: 'publishDone', draftId: '22', ok: false, error: 'Publication : Vinted a refusé la requête (403).' });
+  const rec = w.local.vr_drafts[0];
+  assert.ok(!rec.published);
+  assert.match(rec.publishError, /403/);
+  assert.equal(rec.publishing, null);
 });

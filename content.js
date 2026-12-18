@@ -288,6 +288,8 @@
 
   // ======================================================= PAGE MODIFIER
   async function initEditPage(id) {
+    const pj = await sw({ type: 'getPublishJob', draftId: id });
+    if (pj && pj.job) { runPublish(pj.job, id); return; }
     const r = await sw({ type: 'getJob', itemId: id });
     if (r && r.job) { runJob(r.job, id); return; }
     sw({ type: 'pageSeen' });
@@ -412,6 +414,64 @@
     } finally {
       busy = false;
       if (job.mode !== 'worker') isJobTab = false; // seul l'onglet de travail d'un lot reste muet
+    }
+  }
+
+  // « Accepter » depuis le panel : publie le brouillon tel qu'il est sur sa page (POST …/completion,
+  // relevé dans le HAR du 18/12), puis supprime l'ancienne si demandé et seulement si Vinted a confirmé
+  // la publication. Un seul essai chacun : jamais de double publication.
+  async function runPublish(job, id) {
+    busy = true;
+    isJobTab = true;
+    removeEl('vr-side');
+    removeEl('vr-pill');
+    const ui = panel('vr-page');
+    ui.title('Publication du brouillon');
+    const done = (res) => sw({ type: 'publishDone', draftId: id, ...res });
+    try {
+      const st = navStatus();
+      if (st && st !== 200) return await done({ ok: false, error: pageStatusMessage(st) });
+      ui.status('Lecture du brouillon…');
+      const { page } = await readPage(id);
+      if (!page) return await done({ ok: false, error: 'données du brouillon introuvables sur sa page (format changé ?).' });
+      const csrf = page.csrfToken || (await pageCsrf());
+      const headers = () => VR.apiHeaders(capturedHeaders, csrf, readCookie('anon_id'));
+      if (!headers()['x-csrf-token']) return await done({ ok: false, error: 'jeton de sécurité introuvable sur la page.' });
+      let published = false;
+      if (page.model.isDraft === false) {
+        published = true; // déjà publié (par toi sur Vinted, ou essai précédent) : rien à renvoyer
+      } else {
+        const bad = page.unresolved.filter((p) => /^(title|description|itemAttributes|catalogId|price)/.test(p));
+        if (bad.length) return await done({ ok: false, error: `champ illisible dans le brouillon (${bad.join(', ')}).` });
+        if (!page.uploadSessionId) return await done({ ok: false, error: 'identifiant de session introuvable sur la page.' });
+        if (!page.photos.length) return await done({ ok: false, error: 'le brouillon n’a aucune photo.' });
+        ui.status('Publication…');
+        let d;
+        try {
+          d = await send(`/api/v2/item_upload/drafts/${id}/completion`, headers(), VR.buildCompletion(page.model, page.photos, page.uploadSessionId, id));
+        } catch (e) {
+          return await done({ ok: false, error: 'coupure pendant la publication : vérifie sur Vinted si elle est en ligne.' });
+        }
+        if (!d.ok) return await done({ ok: false, error: httpMessage('Publication', d) });
+        const j = d.json || {};
+        if (j.errors || (j.code !== undefined && j.code !== 0) || !j.item || String(j.item.id) !== String(id)) {
+          return await done({ ok: false, error: `Vinted n’a pas confirmé la publication${d.error ? ` (${d.error})` : ''}.` });
+        }
+        published = true;
+      }
+      ui.status('Nouvelle annonce en ligne ✓');
+      if (!job.deleteOld || !job.oldId) return await done({ ok: true });
+      await sleep(2000 + Math.random() * 2000);
+      ui.status('Nouvelle annonce en ligne ✓ · suppression de l’ancienne…');
+      let r;
+      try { r = await send(`/api/v2/items/${job.oldId}/delete`, headers()); } catch (e) { r = { ok: false, status: 0, error: e.message }; }
+      if (r.ok && !r.redirected && r.json && !r.json.errors && (r.json.code === undefined || r.json.code === 0)) return await done({ ok: published, deleted: true });
+      return await done({ ok: published, deleteError: r.ok ? 'réponse inattendue, suppression non confirmée' : httpMessage('Suppression', r) });
+    } catch (e) {
+      console.error('[Vinted Relist]', e);
+      return await done({ ok: false, error: e.message || String(e) });
+    } finally {
+      busy = false;
     }
   }
 
