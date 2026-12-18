@@ -48,9 +48,9 @@
     const perf = Analytics.analyze({ items: online, snaps, sales, days: 7 });
     for (const item of online) {
       const id = String(item.id), tag = tags[id];
-      if (tag === 'to-photo' || tag === 'to-check' || tag === 'priority') {
-        add({ id: 'listing-update-' + id, itemId: id, title: tag === 'to-photo' ? 'Photos à compléter' : tag === 'priority' ? 'Annonce prioritaire à vérifier' : 'Annonce à vérifier',
-          detail: item.title, priority: tag === 'priority' ? 'high' : 'normal', category: 'listing-update' });
+      if (tag === 'to-photo' || tag === 'to-check' || tag === 'priority' || tag === 'lower-price') {
+        add({ id: 'listing-update-' + id, itemId: id, title: tag === 'to-photo' ? 'Photos à compléter' : tag === 'priority' ? 'Annonce prioritaire à vérifier' : tag === 'lower-price' ? 'Prix signalé à réexaminer' : 'Annonce à vérifier',
+          detail: item.title, priority: tag === 'priority' ? 'high' : 'normal', category: tag === 'lower-price' ? 'price' : 'listing-update', targetTab: tag === 'lower-price' ? 'pricing' : 'listings' });
       }
       if (item.stale === true) {
         add({ id: 'stale-' + id, itemId: id, title: 'Annonce en stock depuis longtemps',
@@ -64,10 +64,11 @@
           priority: signal.viewsGain >= 60 ? 'high' : 'normal', category: 'conversion' });
       }
       const record = stock[id];
-      if (record && Number(record.quantity) === 0) {
-        add({ id: 'stock-zero-' + id, itemId: id, title: 'Stock incohérent',
-          detail: item.title + ' est en ligne alors que la quantité locale est à 0.',
-          priority: 'critical', category: 'stock' });
+      if (record && Number.isFinite(Number(record.quantity)) && Number(record.quantity) <= 1) {
+        const zero = Number(record.quantity) === 0;
+        add({ id: (zero ? 'stock-zero-' : 'stock-low-') + id, itemId: id, title: zero ? 'Stock incohérent' : 'Stock faible',
+          detail: item.title + (zero ? ' est en ligne alors que la quantité locale est à 0.' : ' · il ne reste qu’une unité en stock.'),
+          priority: zero ? 'critical' : 'normal', category: 'stock' });
       }
     }
     // Une recommandation de prix n'est signalée que si l'utilisateur a enregistré un calcul.

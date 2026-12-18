@@ -16,6 +16,7 @@ test('détecte une annonce marquée à vérifier et un stock incohérent', () =>
   const alerts = O.buildAlerts({ items: [item('1'), item('2')], tags: { '1': 'to-check' }, stock: { '2': { quantity: 0 } } });
   assert.ok(alerts.some((a) => a.id === 'listing-update-1'));
   assert.ok(alerts.some((a) => a.id === 'stock-zero-2' && a.priority === 'critical'));
+  assert.ok(O.buildAlerts({ items: [item('3')], stock: { '3': { quantity: 1 } } }).some((a) => a.id === 'stock-low-3'));
 });
 
 test('performance : exige deux relevés réels, un gain de vues et zéro favori gagné', () => {
