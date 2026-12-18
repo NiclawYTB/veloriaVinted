@@ -3142,127 +3142,202 @@ body.manage .grid.list .card .body > .checklist { flex: 1 1 200px; margin: 0; }
 .dash-todo-row { padding-block: var(--space-2); }
 
 /* ==========================================================================
-   Finition visuelle — profondeur, cohérence et micro-interactions (v1.12.2)
-   Couche additive : ne modifie ni la structure HTML ni les comportements.
+   Direction artistique — édition sobre et éditoriale
+   Objectif : une interface métier lisible, stable et sans effets décoratifs.
    ========================================================================== */
+
+/* Les composants partagent une géométrie constante : pas de rayons gonflés. */
 :root {
-  --radius-sm: 8px;
-  --radius: 11px;
-  --radius-lg: 16px;
-  --shadow-sm: 0 1px 3px rgba(16, 24, 28, .045);
-  --shadow: 0 2px 5px rgba(16, 24, 28, .035), 0 8px 24px rgba(16, 24, 28, .055);
-  --shadow-md: 0 10px 28px rgba(16, 24, 28, .10);
+  --radius-sm: 5px;
+  --radius: 7px;
+  --radius-lg: 10px;
+  --shadow-sm: 0 1px 2px rgba(16, 24, 28, .035);
+  --shadow: 0 1px 3px rgba(16, 24, 28, .045);
+  --shadow-md: 0 4px 12px rgba(16, 24, 28, .09);
+  --duration: .12s;
 }
+
 body.dark {
-  --shadow-sm: 0 1px 3px rgba(0, 0, 0, .22);
-  --shadow: 0 2px 5px rgba(0, 0, 0, .18), 0 8px 24px rgba(0, 0, 0, .20);
-  --shadow-md: 0 10px 28px rgba(0, 0, 0, .34);
+  --shadow-sm: none;
+  --shadow: none;
+  --shadow-md: 0 4px 14px rgba(0, 0, 0, .28);
 }
-body {
-  background-image: radial-gradient(ellipse at 12% 0%, color-mix(in srgb, var(--teal) 5%, transparent), transparent 38rem);
-}
+
+/* En-tête et navigation : surfaces franches, séparation par les filets. */
 .top {
-  min-height: 66px;
-  background: color-mix(in srgb, var(--card) 94%, transparent);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  min-height: 60px;
+  background: var(--card);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
 }
-.brand { letter-spacing: -.025em; }
-.brand img { border-radius: 7px; }
+
+.brand {
+  gap: 10px;
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -.035em;
+}
+
+.brand img { border-radius: 4px; }
+
 .tabs {
   position: sticky;
-  top: 66px;
+  top: 60px;
   z-index: 9;
-  background: color-mix(in srgb, var(--card) 96%, transparent);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: var(--card);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-bottom: 1px solid var(--line);
 }
-.tab { position: relative; transition: color .16s ease, background-color .16s ease; }
-.tab.on { background: linear-gradient(180deg, transparent 70%, var(--tint)); }
-.page { gap: 20px; }
-.dash-card,
-.card,
-.analytics-panel,
-.stock-movements,
-.payment-reconciliation {
-  border-radius: var(--radius-lg);
+
+.tab {
+  min-height: 44px;
+  border-bottom-width: 2px;
+  transition: color var(--duration) ease, border-color var(--duration) ease;
 }
+
+.tab:hover { background: transparent; color: var(--text); }
+.tab.on { background: transparent; }
+
+/* Le contenu respire par le rythme et l'alignement, pas par des effets. */
+.page { gap: 18px; }
+
+.pane { min-width: 0; }
+.pane-title {
+  margin-top: 6px;
+  font-size: 11px;
+  letter-spacing: .08em;
+  font-weight: 650;
+}
+
+.dash-grid {
+  align-items: start;
+  gap: 16px;
+}
+
 .dash-card {
-  border-color: color-mix(in srgb, var(--line) 78%, var(--teal) 22%);
-  box-shadow: var(--shadow);
+  gap: 16px;
+  border-radius: var(--radius-lg);
+  box-shadow: none;
 }
-.dash-card h2 { letter-spacing: -.02em; }
+
+.dash-card h2 {
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -.015em;
+}
+
+.dash-tiles { gap: 10px; }
+
 .dash-tile {
-  border: 1px solid transparent;
-  transition: border-color .16s ease, background-color .16s ease, transform .16s ease;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-2);
 }
+
 .dash-tile:hover {
   border-color: var(--line);
-  background: var(--card);
-  transform: translateY(-1px);
+  background: var(--surface-2);
+  transform: none;
 }
-.dash-tile b { letter-spacing: -.035em; }
+
+.dash-tile b {
+  font-size: 23px;
+  font-weight: 650;
+  letter-spacing: -.04em;
+}
+
+.dash-tile span { font-size: 12px; }
+
 .dash-todo-row {
   border-radius: var(--radius);
-  transition: border-color .16s ease, background-color .16s ease, transform .16s ease;
+  transition: border-color var(--duration) ease, background-color var(--duration) ease;
 }
-.dash-todo-row:hover { transform: translateX(2px); }
+
+.dash-todo-row:hover {
+  transform: none;
+  border-color: var(--line-strong);
+  background: var(--surface-2);
+}
+
+/* Actions : un primaire identifiable, les secondaires restent discrets. */
 .btn {
-  border-radius: 10px;
-  transition: background-color .16s ease, color .16s ease, border-color .16s ease, box-shadow .16s ease, transform .16s ease;
+  min-height: 34px;
+  border-radius: var(--radius);
+  font-size: 13px;
+  font-weight: 550;
+  box-shadow: none;
+  transition: background-color var(--duration) ease, border-color var(--duration) ease, color var(--duration) ease;
 }
+
+.btn:active:not(:disabled) { transform: none; }
+
 .btn.primary,
-.btn.toggle.on {
-  box-shadow: 0 2px 5px color-mix(in srgb, var(--teal) 22%, transparent);
-}
+.btn.toggle.on { box-shadow: none; }
+
 .btn.primary:hover:not(:disabled),
 .btn.toggle.on:hover:not(:disabled) {
-  box-shadow: 0 4px 12px color-mix(in srgb, var(--teal) 25%, transparent);
-  transform: translateY(-1px);
+  box-shadow: none;
+  transform: none;
 }
+
+/* Champs : bordure visible au repos, focus net sans halo décoratif. */
 :where(input:not([type="checkbox"], [type="radio"], [type="file"]), select, textarea) {
-  border-radius: 10px;
-  transition: border-color .16s ease, box-shadow .16s ease, background-color .16s ease;
+  border-radius: var(--radius);
+  transition: border-color var(--duration) ease, background-color var(--duration) ease;
 }
+
+:where(input:not([type="checkbox"], [type="radio"], [type="file"]), select, textarea):focus-visible {
+  box-shadow: none;
+}
+
+/* Les annonces sont des lignes de catalogue, pas des cartes flottantes. */
 .card {
-  overflow: clip;
+  overflow: hidden;
   border: 1px solid var(--line);
-  background: var(--card);
-  box-shadow: var(--shadow-sm);
-  transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease;
+  border-radius: var(--radius);
+  box-shadow: none;
+  transition: border-color var(--duration) ease;
 }
+
 .card:hover {
-  border-color: color-mix(in srgb, var(--line-strong) 65%, var(--teal) 35%);
-  box-shadow: var(--shadow);
-  transform: translateY(-2px);
+  border-color: var(--line-strong);
+  box-shadow: none;
+  transform: none;
 }
-.card .photo { overflow: hidden; background: var(--ph); }
-.card .photo img { transition: transform .28s ease; }
-.card:hover .photo img { transform: scale(1.025); }
-.card .body { padding: var(--space-3); }
-.card .price { letter-spacing: -.025em; }
-.card .title { line-height: 1.35; }
-.pane-title { letter-spacing: .075em; }
+
+.card .photo { overflow: hidden; }
+.card .photo img { transition: none; }
+.card:hover .photo img { transform: none; }
+.card .body { padding: 10px 12px 12px; }
+.card .price { font-weight: 700; font-variant-numeric: tabular-nums; }
+.card .title { line-height: 1.4; }
+
 .menu-pop,
 .dialog,
 .modal,
-[role="dialog"] {
-  border-radius: var(--radius-lg);
-}
+[role="dialog"] { border-radius: var(--radius-lg); }
+
 .menu-pop { box-shadow: var(--shadow-md); }
+
 :where(button, a, summary) { -webkit-tap-highlight-color: transparent; }
+
 :where(button, a, summary):focus-visible {
   outline: 2px solid var(--focus);
-  outline-offset: 3px;
+  outline-offset: 2px;
 }
+
 ::selection { background: var(--tint); color: var(--text); }
+
 @media (max-width: 700px) {
   .top { min-height: 56px; gap: var(--space-2); }
   .tabs { top: 56px; }
   .page { padding-top: var(--space-4); gap: var(--space-3); }
   .dash-card { padding: var(--space-4); }
-  .card:hover { transform: none; }
 }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     scroll-behavior: auto !important;
