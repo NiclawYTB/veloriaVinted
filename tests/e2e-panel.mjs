@@ -278,7 +278,7 @@ try {
   await sw.evaluate(async (date) => {
     const stored = await chrome.storage.local.get('vp_sales');
     const sales = Array.isArray(stored.vp_sales) ? stored.vp_sales : [];
-    sales.push({ id: 'procurement-profit-test', itemId: '1001', title: 'Article source test', soldAt: date, financialStatus: 'received', receivedAmount: 50, actualFees: 5, purchaseCost: 20 });
+    sales.push({ id: 'procurement-profit-test', itemId: '1002', title: 'Article source test', soldAt: date, financialStatus: 'received', receivedAmount: 50, actualFees: 5, purchaseCost: 20 });
     await chrome.storage.local.set({ vp_sales: sales });
   }, procurementDate);
   await panel.click('[data-tab="procurement"]');
@@ -290,10 +290,10 @@ try {
   await panel.waitForFunction(() => /Brocante test/.test(document.querySelector('#procurement-app').textContent));
   await panel.locator('#procurement-lot-form [name="date"]').fill(procurementDate);
   await panel.locator('#procurement-lot-form [name="totalCost"]').fill('40,50');
-  await panel.locator('#procurement-lot-form [name="itemIds"]').selectOption(['1001', '1002']);
+  await panel.locator('#procurement-lot-form [name="itemIds"]').selectOption(['1002']);
   await panel.locator('#procurement-lot-form button[type="submit"]').click();
   await panel.waitForFunction(() => /40,50/.test(document.querySelector('#procurement-app').textContent));
-  check('approvisionnement : lot créé et articles liés automatiquement', await sw.evaluate(() => chrome.storage.local.get('vp_procurement').then(x => x.vp_procurement.lots.length === 1 && x.vp_procurement.links['1001'].supplierId === x.vp_procurement.suppliers[0].id && x.vp_procurement.links['1002'].lotId === x.vp_procurement.lots[0].id)));
+  check('approvisionnement : lot créé et articles liés automatiquement', await sw.evaluate(() => chrome.storage.local.get('vp_procurement').then(x => x.vp_procurement.lots.length === 1 && x.vp_procurement.links['1002'].supplierId === x.vp_procurement.suppliers[0].id && x.vp_procurement.links['1002'].lotId === x.vp_procurement.lots[0].id)));
   check('approvisionnement : bénéfice réel et ROI calculés depuis les ventes', /25,00/.test(await panel.textContent('#procurement-app')) && /61,73/.test(await panel.textContent('#procurement-app')));
   check('approvisionnement : coûts d’achat existants non modifiés', await sw.evaluate(() => chrome.storage.local.get('vp_purchase_costs').then(x => x.vp_purchase_costs['1001'] === 9)));
   const [procurementDl] = await Promise.all([panel.waitForEvent('download'), panel.click('#procurement-export')]);
@@ -351,7 +351,7 @@ try {
   const [backupDl] = await Promise.all([panel.waitForEvent('download'), panel.click('#export-full-backup')]);
   const backupText = await (await import('node:fs/promises')).readFile(await backupDl.path(), 'utf8');
   const backupJson = JSON.parse(backupText);
-  check('sauvegarde complète : ventes, stock et coûts présents, sans le cache Vinted', backupJson.kind === 'full' && backupJson.data.vp_sales.length >= 2 && backupJson.data.vp_stock_records['1001'] && backupJson.data.vp_purchase_costs['1001'] === 9 && !('vp_cache' in backupJson.data) && backupJson.data.vp_listing_categories['1001'] === 'Jeux vidéo' && !/vr_/.test(backupText));
+  check('sauvegarde complète : ventes, stock et coûts présents, sans le cache Vinted', backupJson.kind === 'full' && backupJson.data.vp_sales.length >= 2 && backupJson.data.vp_stock_records['1001'] && backupJson.data.vp_purchase_costs['1001'] === 9 && backupJson.data.vp_procurement.suppliers.length === 1 && backupJson.data.vp_procurement.lots.length === 1 && !('vp_cache' in backupJson.data) && backupJson.data.vp_listing_categories['1001'] === 'Jeux vidéo' && !/vr_/.test(backupText));
   await sw.evaluate(() => chrome.storage.local.set({ vp_sales: [], vp_purchase_costs: {} }));
   await panel.reload(); await panel.waitForSelector('.card', { state: 'attached' }); await panel.click('[data-tab="listings"]');
   await panel.setInputFiles('#full-backup-file', { name: 'sauvegarde.json', mimeType: 'application/json', buffer: Buffer.from(backupText) });
