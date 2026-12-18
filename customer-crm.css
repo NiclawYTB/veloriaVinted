@@ -6,7 +6,7 @@
 .crm-header p { margin:0; }
 .crm-eyebrow { color:var(--muted); font-size:var(--text-xs); font-weight:var(--weight-semibold); letter-spacing:.08em; }
 .crm-muted { color:var(--muted); font-size:var(--text-xs); }
-.crm-metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--space-2); }
+.crm-metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:var(--space-2); }
 .crm-metrics > div, .crm-panel { min-width:0; padding:var(--space-3); border:1px solid var(--line); border-radius:var(--radius); background:var(--card); }
 .crm-metrics > div { display:grid; gap:var(--space-1); }
 .crm-metrics b { font-size:var(--text-xl); font-weight:var(--weight-semibold); overflow-wrap:anywhere; }
