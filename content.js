@@ -297,7 +297,7 @@
     if (!location.pathname.startsWith(`/items/${id}/edit`)) return;
     const isDraft = page ? !!page.model.isDraft : null; // null : données absentes (navigation interne)
     const mine = (await store(DRAFTS_KEY, [])).find((d) => d.draftId === id && !d.dismissed);
-    if (mine && isDraft !== false) { showDraftCreatedPanel(mine); return; }
+    if (mine && isDraft === true) { showDraftCreatedPanel(mine); return; } // seulement sur preuve : jamais pour une annonce en ligne
     // Sans données lisibles, la tâche rechargera la page ; un brouillon sera refusé à ce moment-là.
     if (isDraft !== true) fab('↻ Republier', (btn) => startSingle(id, btn));
   }

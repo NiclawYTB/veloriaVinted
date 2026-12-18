@@ -290,11 +290,7 @@
   // Bandeau du lot en cours (même file que le profil Vinted).
   // Brouillons à valider : créés par la republication, pas encore publiés depuis le panel.
   // « Accepter » publie le brouillon puis supprime l’ancienne (si elle est encore simplement en ligne).
-  function pendingDrafts() {
-    const now = Date.now();
-    return drafts.filter((d) => d && !d.dismissed && d.at > now - 7 * 864e5
-      && (!d.published || now - (d.publishedAt || 0) < 3600e3));
-  }
+  const pendingDrafts = () => P.pendingDrafts(drafts, data && data.items, Date.now());
   function renderPending() {
     const box = $('#pending');
     const list = pendingDrafts();
@@ -328,6 +324,8 @@
     const d = drafts.find((x) => x.draftId === draftId);
     if (!d) return;
     const items = (data && data.items) || [];
+    const mine = items.find((it) => String(it.id) === String(draftId));
+    if (mine && mine.status !== 'draft') { showMsg('Cette annonce est déjà en ligne sur Vinted : rien à publier.', 'info'); renderPending(); return; }
     const old = items.find((it) => String(it.id) === String(d.oldId));
     const deleteOld = !!old && old.status === 'online' && !d.deleted; // jamais une vendue ou réservée
     const title = (old && old.title) || d.title || '';

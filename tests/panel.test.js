@@ -324,3 +324,15 @@ test('publishDone : un échec est noté, le brouillon reste à valider', async (
   assert.match(rec.publishError, /403/);
   assert.equal(rec.publishing, null);
 });
+
+test('pendingDrafts : un brouillon déjà en ligne (publié à la main) ou vendu n’est plus « à valider »', () => {
+  const now = Date.now();
+  const r = (draftId, extra = {}) => ({ oldId: '1', draftId, at: now - 3600e3, ...extra });
+  const items = [{ id: '10', status: 'draft' }, { id: '11', status: 'online' }, { id: '12', status: 'sold' }];
+  const ids = (list) => list.map((d) => d.draftId);
+  assert.deepEqual(ids(P.pendingDrafts([r('10'), r('11'), r('12'), r('13')], items, now)), ['10', '13']); // 13 : absent de la liste, gardé
+  assert.deepEqual(ids(P.pendingDrafts([r('11', { published: true, publishedAt: now - 60e3 })], items, now)), ['11']); // résultat d'« Accepter » montré 1 h
+  assert.deepEqual(ids(P.pendingDrafts([r('11', { published: true, publishedAt: now - 2 * 3600e3 })], items, now)), []);
+  assert.deepEqual(ids(P.pendingDrafts([r('10', { dismissed: true }), r('10', { at: now - 8 * 864e5 })], items, now)), []);
+  assert.deepEqual(ids(P.pendingDrafts([r('10')], null, now)), ['10']); // liste pas encore chargée
+});

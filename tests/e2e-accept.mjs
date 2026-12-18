@@ -23,7 +23,8 @@ const results = [];
 const check = (name, ok, detail = '') => { results.push(!!ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? ' — ' + detail : ''}`); };
 const ME = 4242;
 // 501 ancienne en ligne → brouillon 777.  502 ancienne VENDUE → brouillon 778.
-const st = { 501: {}, 777: { is_draft: true }, 502: { is_closed: true }, 778: { is_draft: true } };
+// 503 ancienne en ligne → brouillon 779 déjà publié à la main sur Vinted : ne doit PAS être proposé.
+const st = { 501: {}, 777: { is_draft: true }, 502: { is_closed: true }, 778: { is_draft: true }, 503: {}, 779: {} };
 const item = (i) => ({
   id: i, title: `Article ${i}`, url: `/items/${i}-article`, user_id: ME, can_edit: true, is_draft: false, is_closed: false, is_reserved: false,
   view_count: 1, favourite_count: 0, price: { amount: '15', currency_code: 'EUR' }, brand: 'Marque', size: 'M', status: 'Bon état',
@@ -77,13 +78,14 @@ try {
   await vt.goto('https://www.vinted.fr/');
   const now = Date.now();
   const rec = (oldId, draftId) => ({ oldId: String(oldId), draftId: String(draftId), title: `Article ${oldId}`, at: now - 3600e3, autoDelete: false, deleted: false });
-  await sw.evaluate((drafts) => chrome.storage.local.set({ vr_drafts: drafts }), [rec(501, 777), rec(502, 778)]);
+  await sw.evaluate((drafts) => chrome.storage.local.set({ vr_drafts: drafts }), [rec(501, 777), rec(502, 778), rec(503, 779)]);
 
   const panel = await context.newPage();
   await panel.goto(`chrome-extension://${extId}/panel.html`);
   await panel.waitForFunction(() => !document.querySelector('#refresh').disabled && document.querySelectorAll('#pending [data-accept]').length === 2, null, { timeout: 30000 })
     .catch(async (e) => { console.log('MSG:', await panel.textContent('#msg'), 'PENDING:', await panel.textContent('#pending')); throw e; });
   check('liste « Brouillons à valider » : les 2 brouillons, avec Accepter', true);
+  check('brouillon déjà publié à la main sur Vinted : pas proposé', !(await panel.textContent('#pending')).includes('Article 503') && (await panel.textContent('#pending')).includes('· 2'));
   const txt = await panel.textContent('#pending');
   check('on annonce ce qui arrivera à l’ancienne (supprimée / gardée car vendue)', /l’ancienne sera supprimée/.test(txt) && /ancienne vendue : elle sera gardée/.test(txt), txt.replace(/\s+/g, ' ').slice(0, 200));
   if (process.env.SHOT) await panel.locator('#pending').screenshot({ path: process.env.SHOT });
