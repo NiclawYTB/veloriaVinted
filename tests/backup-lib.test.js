@@ -134,3 +134,17 @@ test('sauvegarde : les étiquettes inconnues et identifiants dangereux sont éca
   assert.deepEqual(parsed.data.vp_listing_tags, { 1001: 'to-check' });
   assert.equal(parsed.sections.find((s) => s.key === 'vp_listing_tags').skipped, 2);
 });
+
+test('sauvegarde complète : fiches CRM et liens vers les ventes sont conservés',()=>{
+ const crm=require('../customer-crm-lib.js');
+ const customer=crm.createCustomer({displayName:'pseudo_crm',notes:'Note privée'},'buyer-1','2026-12-01T10:00:00.000Z');
+ const source={...stored,vp_customer_crm:{schemaVersion:1,customers:[customer],saleLinks:{'sale-1':'buyer-1'},interactions:[{id:'interaction-1',customerId:'buyer-1',saleId:'sale-1',at:'2026-12-02T10:00:00.000Z',type:'note',note:'Suivi manuel'}]}};
+ const parsed=B.parseFullBackup(B.createFullBackup(source));
+ assert.equal(parsed.data.vp_customer_crm.customers[0].displayName,'pseudo_crm');
+ assert.equal(parsed.data.vp_customer_crm.saleLinks['sale-1'],'buyer-1');
+ assert.equal(parsed.data.vp_customer_crm.interactions[0].note,'Suivi manuel');
+});
+test('ancienne sauvegarde sans CRM reste valide et ne crée pas de fiche acheteur',()=>{
+ const parsed=B.parseFullBackup(B.createFullBackup({vp_sales:stored.vp_sales}));
+ assert.equal(parsed.data.vp_customer_crm,undefined);
+});
