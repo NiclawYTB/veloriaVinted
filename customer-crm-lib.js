@@ -41,7 +41,7 @@
     if(!at||!note)return null;
     return {id,customerId,saleId,at,type,note};
   }
-  function normalizeState(raw,sales=[]){
+  function normalizeState(raw,sales=null){
     const source=plain(raw)?raw:{},saleIds=Array.isArray(sales)?new Set(sales.filter(plain).map(s=>String(s.id||''))):null;
     const seen=new Set(),customers=[];
     for(const entry of Array.isArray(source.customers)?source.customers.slice(0,10000):[]){
