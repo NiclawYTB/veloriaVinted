@@ -34,15 +34,18 @@ Veloria est une extension Opera/Chrome Manifest V3 destinée à gérer une activ
 
 | PR | Sujet | État relevé le 19/12/2026 |
 |---|---|---|
-| #40 | Validation manuelle entre chaque brouillon d'un lot | Ouverte, brouillon |
-| #41 | Direction artistique sobre et professionnelle du panel | Ouverte, brouillon |
-| #42 | Accepter un brouillon depuis le panel et gérer la suppression de l'ancienne annonce | Ouverte |
+| #40 | Validation manuelle entre chaque brouillon d'un lot | Fusionnée le 19/12/2026 |
+| #41 | Direction artistique sobre et professionnelle du panel | Fusionnée le 19/12/2026 |
+| #42 | « Accepter » un brouillon depuis le panel et supprimer l'ancienne annonce | Fusionnée le 19/12/2026 |
+| #44 | Centre de contrôle des opérations | En revue |
+| #45 | Suivi des fournisseurs et approvisionnements | En revue |
+| #46 | CRM local des acheteurs | En revue |
 
 Ne pas réimplémenter ces sujets tant que leurs PR ne sont pas fusionnées, fermées ou explicitement abandonnées.
 
 ## 3. Priorité 1 — Fiabilisation et finition du socle
 
-- [ ] Examiner et finaliser les PR ouvertes (#40, #41, #42) : revue du diff, conflits, tests, documentation et statut réel.
+- [x] Examiner et finaliser les PR #40, #41 et #42 (fusionnées le 19/12/2026).
 - [ ] Auditer chaque onglet et chaque action depuis l'interface jusqu'au stockage.
 - [ ] Vérifier la cohérence des calculs financiers : coût d'achat, frais, versements, remboursements, bénéfice et résultat net.
 - [ ] Vérifier les sauvegardes/restaurations après ajout de nouvelles clés de stockage.
