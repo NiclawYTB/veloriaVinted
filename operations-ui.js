@@ -13,16 +13,16 @@
     if (busy) return;
     busy = true;
     try {
-      const keys = ['vp_cache','vp_seen','vp_snaps','vp_purchase_costs','vp_stock_records','vp_listing_tags','vp_sales','vp_pricing_history','vp_ops_state','vr_history'];
+      const keys = ['vp_cache','vp_seen','vp_snaps','vp_purchase_costs','vp_stock_records','vp_listing_tags','vp_sales','vp_pricing_history','vp_ops_state','vr_history','vp_ui'];
       const d = await chrome.storage.local.get(keys);
       const cache = d.vp_cache || {}, now = Date.now(), items = Array.isArray(cache.items) ? cache.items : [];
       const relist = P.lastRelist(d.vr_history || []);
+      const staleDays = Number(d.vp_ui && d.vp_ui.staleDays) || 14; // même seuil que l’onglet Annonces
       const enriched = items.map((item) => {
         const stale = P.staleInfo(item, { relistAt: relist[item.id], seenAt: d.vp_seen && d.vp_seen[item.id], now, days: staleDays });
         return { ...item, age: stale ? stale.age : null, stale: !!(stale && stale.stale) };
       });
       const state = O.normalizeState(d[KEY]);
-      const staleDays = Number(d.vp_ui && d.vp_ui.staleDays) || 14;
       const derived = O.buildAlerts({ items: enriched, snaps: d.vp_snaps || [], stock: d.vp_stock_records || {}, tags: d.vp_listing_tags || {}, sales: d.vp_sales || [], pricingHistory: d.vp_pricing_history || [], now });
       const manual = state.tasks.filter((task) => !task.completedAt).map((task) => ({ ...task, source: 'manual', category: 'manual', targetTab: 'operations' }));
       const alerts = O.openAlerts([...derived, ...manual], state);
@@ -56,7 +56,6 @@
       '<details class="ops-history"><summary>Historique des actions <span>' + history.length + '</span></summary>' +
       (history.length ? '<ol>' + history.map((h) => '<li><span>' + esc(h.action === 'created' ? 'Tâche créée' : 'Tâche terminée') + '</span><b>' + esc(h.title || h.id) + '</b><time>' + esc(new Date(h.at).toLocaleString('fr-FR')) + '</time></li>').join('') + '</ol>' : '<p class="muted">Aucune action enregistrée.</p>') + '</details>' +
       '<p class="ops-footnote">Dernière lecture du compte : ' + (cacheAt ? esc(new Date(cacheAt).toLocaleString('fr-FR')) : 'aucune donnée en cache') + '. Les alertes de performance et de prix restent masquées si les données nécessaires manquent.</p>';
-    host.querySelector('#ops-refresh').addEventListener('click', load);
     host.querySelector('#ops-task-form').addEventListener('submit', addTask);
     host.querySelectorAll('[data-complete]').forEach((button) => button.addEventListener('click', () => complete(button.dataset.complete)));
     host.querySelectorAll('[data-filter]').forEach((button) => button.addEventListener('click', () => { filter = button.dataset.filter; render(); }));

@@ -118,6 +118,10 @@ try {
   await panel.selectOption('#analytics-category', 'Jeux vidéo');
   await panel.waitForFunction(() => document.querySelectorAll('[data-category-id]').length === 1);
   check('filtre de catégorie privée', await panel.locator('[data-category-id="1001"]').count() === 1);
+  await panel.click('[data-tab="operations"]');
+  const opsOk = await panel.waitForSelector('#operations-app .ops-summary', { timeout: 5000 }).then(() => true, () => false);
+  const opsTxt = await panel.textContent('#operations-app');
+  check('onglet Opérations : la file s’affiche avec les annonces endormies', opsOk && /Opérations à traiter/.test(opsTxt) && /en stock depuis longtemps/.test(opsTxt), opsTxt.slice(0, 120));
   await panel.click('[data-tab="home"]');
   check('Accueil : courbes historiques vues et favoris', await panel.locator('.dash-history-series svg[aria-label^="Vues"]').count() === 1 && await panel.locator('.dash-history-series svg[aria-label^="Favoris"]').count() === 1);
   check('Accueil : progression depuis le premier relevé', /\+80 depuis le \d{2}\/\d{2}/.test(await panel.textContent('#dash')) && /\+10 depuis le \d{2}\/\d{2}/.test(await panel.textContent('#dash')));
