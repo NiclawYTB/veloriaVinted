@@ -3407,3 +3407,18 @@ body.dark {
 
 /* Liens présentés en bouton (« Rapport du mois », « Vérifier ↗ »…) : jamais soulignés. */
 a.btn { text-decoration: none; }
+
+/* Indice de visibilité : comparaison sobre, sans présenter le score comme une prédiction. */
+.visibility-section .visibility-summary { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 10px 0; font-size: 13px; }
+.visibility-summary strong { font-weight: 650; }
+.visibility-summary span, .visibility-name small { color: var(--muted); }
+.visibility-list { border-top: 1px solid var(--line); }
+.visibility-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+.visibility-name { display: grid; min-width: 0; gap: 3px; }
+.visibility-name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.visibility-name small { font-size: 11px; }
+.visibility-status { flex: none; font-size: 12px; font-weight: 650; white-space: nowrap; }
+.visibility-status.low { color: var(--red); }
+.visibility-status.typical { color: var(--muted); }
+.visibility-status.high { color: var(--teal); }
+@media (max-width: 560px) { .visibility-row { align-items: flex-start; flex-direction: column; gap: 4px; } }
