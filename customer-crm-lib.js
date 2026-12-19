@@ -104,7 +104,8 @@
     const knownRevenue=round(activeProfiles.reduce((n,p)=>n+p.revenue,0));
     const gaps=profiles.flatMap(p=>p.transactions.filter(x=>x.active).map(x=>x.sale.soldAt).sort().reduce((acc,date,i,arr)=>{if(i)acc.push(Math.round((Date.parse(date+'T00:00:00Z')-Date.parse(arr[i-1]+'T00:00:00Z'))/86400000));return acc;},[]));
     const monthly={};
-    for(const p of profiles)for(const tx of p.transactions)if(tx.active){const month=tx.sale.soldAt.slice(0,7);if(!monthly[month])monthly[month]=new Map();monthly[month].set(p.customer.id,(monthly[month].get(p.customer.id)||0)+1);}
+    for(const p of profiles)for(const tx of p.transactions)if(tx.active){const month=String(tx.sale.soldAt||'').slice(0,7);if(!/^\d{4}-\d{2}$/.test(month))continue; // vente sans date : hors historique mensuel
+if(!monthly[month])monthly[month]=new Map();monthly[month].set(p.customer.id,(monthly[month].get(p.customer.id)||0)+1);}
     const recurringHistory=Object.keys(monthly).sort().map(month=>({month,count:[...monthly[month].values()].filter(n=>n>=2).length}));
     return {profiles:profiles.sort((a,b)=>b.salesCount-a.salesCount||b.revenue-a.revenue||a.customer.displayName.localeCompare(b.customer.displayName,'fr')),metrics:{buyers:activeProfiles.length,recurringBuyers:activeProfiles.filter(p=>p.recurring).length,sales:allTransactions.length,revenue:knownRevenue,unknownRevenueCount:activeProfiles.reduce((n,p)=>n+p.unknownRevenueCount,0),averageIntervalDays:gaps.length?round(gaps.reduce((a,b)=>a+b,0)/gaps.length):null},recurringHistory,unassignedSales:list.filter(s=>!d.saleLinks[String(s.id)])};
   }

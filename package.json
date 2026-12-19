@@ -5,6 +5,8 @@
   "scripts": {
     "test": "node --test \"tests/*.test.js\"",
     "test:e2e": "node tests/e2e.mjs",
-    "test:e2e-panel": "node tests/e2e-panel.mjs"
+    "test:e2e-panel": "node tests/e2e-panel.mjs",
+    "test:e2e-autodelete": "node tests/e2e-autodelete.mjs",
+    "test:e2e-accept": "node tests/e2e-accept.mjs"
   }
 }

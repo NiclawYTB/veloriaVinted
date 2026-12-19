@@ -7,13 +7,14 @@
 Extension Opera/Chrome **Manifest V3**, sans aucune dépendance ni étape de build : du JavaScript simple, chargé tel quel (`opera://extensions` → « Charger l'extension non empaquetée »). Usage **personnel** : un revendeur qui gère ses annonces Vinted.
 
 - **Republier** une annonce, seule ou par lots : chaque annonce devient un **brouillon complet** (photos, catégorie, marque, taille, état…). C'est l'utilisateur qui publie.
-- **Panel « Mes annonces »** (v1.14.0), ouvert au clic sur l'icône, organisé en **7 onglets** :
+- **Panel « Mes annonces »** (v1.16.0), ouvert au clic sur l'icône, organisé en **9 onglets** :
   - 🏠 **Accueil** : tableau de bord personnalisable (chiffres du mois, objectifs, liste « À faire » cliquable, courbes vues / favoris, chiffres des annonces) ;
   - 📦 **Annonces** : toutes les annonces, marques, recherche, filtres, tri, mode Gestion (coûts, bouton Estimer, stock et journal des mouvements, étiquettes privées, liste de contrôle), sélection et **lot de republication** ;
   - 📊 **Analyse** : classements, évolution et signaux des annonces à partir de l’historique local ;
   - 💶 **Ventes** : historique des ventes réelles, versements et après-vente (retours, remboursements), bénéfice, objectifs, temps avant vente, export CSV ;
   - 👥 **Acheteurs** : fiches manuelles, ventes associées et journal privé des interactions ;
   - 🧾 **Dépenses** : registre des dépenses et résultat net ;
+  - 📦 **Approvisionnement** : fournisseurs, lots et rentabilité des sources d’achat ;
   - 🏷️ **Prix** : assistant de prix.
   - Menu **Outils** (exports, sauvegarde complète, rappel quotidien), mode sombre.
 - **Prochaine étape** : Leboncoin dans le même panel (lecture des annonces, puis publication croisée Vinted + Leboncoin). Voir « Feuille de route ».
@@ -42,9 +43,11 @@ L'interface et les messages sont **en français**, en tutoiement, en langage sim
 | `customer-crm-lib.js`, `customer-crm-ui.js`, `customer-crm.css` | CRM local (`vp_customer_crm`) : fiches acheteurs, associations de ventes sans modifier `vp_sales`, interactions manuelles et indicateurs. Aucun accès à la messagerie ni récupération de données personnelles. |
 | `sales-lib.js`, `sales-ui.js`, `sales-lifecycle-ui.js` | Onglet Ventes (`vp_sales`, `vp_sales_goals`). **Deux axes indépendants, à ne pas mélanger** : le **versement** (`financialStatus` : `concluded`, `pending`, `received`) et l'**après-vente** (`lifecycle.status` : annulation, retour, remboursement, clôture ; `lifecycle.refundedAmount`, `lifecycle.history`, `lifecycle.restock`). Le chiffre d'affaires = versement reçu − remboursements effectués ; un remboursement exige un versement reçu ; une vente annulée est exclue. Ne pas recréer de statut de remboursement côté versement. |
 | `pricing-lib.js`, `pricing-ui.js` | Assistant de prix (PR #7) : calculs purs, comparaison avec les ventes réelles, simulateur, suggestions et historique local. Aucun accès réseau ni écriture sur Vinted. |
-| `nav-ui.js` | Onglets du panel (Accueil, Annonces, Analyse, Ventes, Acheteurs, Dépenses, Prix) : `.pane[data-pane]`, `body[data-tab]`. Émet `vp:tab` ; les modules s'y abonnent pour se charger quand leur onglet s'affiche. `vp:go` (depuis l'Accueil) → `vp:filter` géré par `panel.js`. Une nouvelle rubrique = un nouvel onglet, pas un bloc empilé. |
+| `nav-ui.js` | Onglets du panel (Accueil, Annonces, Analyse, Opérations, Ventes, Acheteurs, Dépenses, Approvisionnement, Prix) : `.pane[data-pane]`, `body[data-tab]`. Émet `vp:tab` ; les modules s'y abonnent pour se charger quand leur onglet s'affiche. `vp:go` (depuis l'Accueil) → `vp:filter` géré par `panel.js`. Une nouvelle rubrique = un nouvel onglet, pas un bloc empilé. |
+| `operations-lib.js`, `operations-ui.js` | Centre de contrôle : alertes calculées à partir des données locales, tâches manuelles et historique des actions (`vp_ops_state`). Aucune requête réseau et aucune modification Vinted. |
 | `dashboard-lib.js`, `dashboard-ui.js` | Onglet Accueil : chiffres du mois, ventes en attente de versement et liste « À faire » cliquable. Lecture seule. |
 | `checklist-lib.js`, `checklist-ui.js` | Liste de contrôle de préparation sur les cartes (mode Gestion) ; cases manuelles dans `vp_checklist`. |
+| `procurement-lib.js`, `procurement-ui.js`, `procurement.css` | Onglet Approvisionnement : fournisseurs, lots et rattachements d’articles (`vp_procurement`), statistiques calculées depuis `vp_purchase_costs`, `vp_stock_records` et `vp_sales`.
 | `expenses-lib.js`, `expenses-ui.js` | Onglet Dépenses : registre des dépenses (`vp_expenses`), export CSV selon les filtres affichés. Les achats d'articles à revendre (catégorie `stock`) sont exclus du résultat net : leur coût est déjà dans le bénéfice de chaque vente. |
 | `backup-lib.js`, `backup-ui.js` | Sauvegarde complète de toutes les clés `vp_` saisies par l'utilisateur (pas `vp_cache`, pas `vr_`), aperçu avant import, point de restauration `vp_restore_point`. Toute nouvelle clé de données locale doit être ajoutée à `SECTIONS` dans `backup-lib.js`. |
 | `tests/` | `*.test.js` (Node, `node --test`) et `e2e*.mjs` (Playwright + Chromium, faux vinted.fr). `tests/e2e-panel.mjs` passe par les onglets (`[data-tab="…"]`) avant d'utiliser une rubrique. |
@@ -94,7 +97,7 @@ Plusieurs agents (ChatGPT/Codex, Claude…) travaillent sur ce dépôt. Les PR o
 3. **Les requêtes partent de la session du navigateur**, depuis un onglet du site (monde MAIN, `chrome.scripting.executeScript`), avec les cookies et en-têtes du site. Jamais de mot de passe demandé, jamais de cookie ou de jeton envoyé ailleurs, aucun serveur externe.
 4. **Aucun onglet au premier plan** : un onglet Vinted déjà ouvert, ou un onglet épinglé et **inactif** (`active: false`).
 5. **Protection du compte** : délais aléatoires, limite par jour, plage horaire, un seul lot à la fois, pause après 2 échecs de suite. Une nouvelle action en masse doit avoir les mêmes garde-fous.
-6. **Rien n'est publié automatiquement** tant que la requête de publication n'a pas été relevée dans un HAR. Une suppression n'est permise que si la nouvelle annonce est vue en ligne. Sans confirmation seulement si l'utilisateur l'a demandé pour le lot (`autoDelete`, `VR.autoDeleteCandidates`) : publication **vue** (jamais un doute), une à la fois, premier échec = arrêt et `deleteError` noté, jamais retenté.
+6. **Rien n'est publié automatiquement** tant que la requête de publication n'a pas été relevée dans un HAR. Une suppression n'est permise que si la nouvelle annonce est vue en ligne. Sans confirmation seulement si l'utilisateur l'a demandé pour le lot (`autoDelete`, `VR.autoDeleteCandidates`) : publication **vue** (jamais un doute), une à la fois, premier échec = arrêt et `deleteError` noté, jamais retenté. « Accepter » dans le panel (`acceptDraft` → onglet inactif → `runPublish` dans content.js) publie le brouillon puis supprime l'ancienne si la publication est confirmée (`{item:{id}, code:0}`) et si l'ancienne est simplement en ligne. Note : depuis décembre 2026, le site appelle l'API sur `core.vinted.fr` avec un en-tête `siid` ; l'extension reste sur `www.vinted.fr/api/v2` (qui fonctionne) et ne fabrique jamais `siid`. Trois chemins : la page de la nouvelle annonce, le profil (`autoSweep`) et le panel à chaque actualisation (`autoDeleteOld` → `panelAutoDelete` dans `background.js`, seule requête POST du panel, jamais sur une ancienne vendue ou réservée).
 7. **Liste fermée de requêtes pour le panel** : `PANEL_PATHS` dans `background.js`. Pour ajouter une requête, l'ajouter à cette liste **et** au README, avec sa source. Le panel peut aussi lancer un lot (`startQueue` avec `origin`) : le service worker le force en mode onglet de travail, avec les mêmes délais et limites que le profil.
 8. **Ne jamais committer** de capture HAR, de page enregistrée, de cookie, de jeton ni de données personnelles (le dépôt est **public**). Les tests utilisent des données inventées (`tests/fixture.js`).
 
@@ -107,7 +110,8 @@ Plusieurs agents (ChatGPT/Codex, Claude…) travaillent sur ce dépôt. Les PR o
 | Page `/items/{id}/edit` | flux `self.__next_f` : `itemEditModel`, `photos`, `uploadSessionId`, `CSRF_TOKEN` |
 | `POST /api/v2/photos` (multipart) | envoi d'une photo |
 | `POST /api/v2/item_upload/drafts` | création du brouillon (format exact dans `lib.js` → `buildDraft`) |
-| `POST /api/v2/items/{id}/delete` | suppression (vue dans le JS du site, pas encore dans un HAR : double confirmation) |
+| `POST /api/v2/item_upload/drafts/{id}/completion` | publication d'un brouillon (HAR du 18/12 ; `lib.js` → `buildCompletion`), **seulement sur clic « Accepter » dans le panel** |
+| `POST /api/v2/items/{id}/delete` | suppression de l'ancienne (HAR du 18/12, corps vide, réponse `{code:0}`) |
 
 En-têtes : `x-csrf-token` (meta `csrf-token` ou `CSRF_TOKEN` du flux Next), `x-anon-id` (cookie `anon_id`), `locale`.
 
@@ -118,6 +122,8 @@ En-têtes : `x-csrf-token` (meta `csrf-token` ou `CSRF_TOKEN` du flux Next), `x-
 ```bash
 npm test                 # tests unitaires + service worker simulé (≈ 3 s)
 npm run test:e2e-panel   # panel dans Chromium, faux vinted.fr (≈ 20 s)
+npm run test:e2e-autodelete   # suppression auto de l'ancienne depuis le panel (≈ 15 s)
+npm run test:e2e-accept       # « Accepter » un brouillon depuis le panel : publication puis suppression (≈ 20 s)
 npm run test:e2e         # republication de bout en bout (≈ 5 min)
 ```
 
@@ -129,11 +135,19 @@ npm run test:e2e         # republication de bout en bout (≈ 5 min)
 
 - JavaScript simple, aucune dépendance, aucun bundler. Les fichiers `*-lib.js` sont purs (pas de DOM, pas de `chrome.*`) et chargés à la fois par le navigateur et par Node (motif UMD en bas de fichier).
 - Service worker : toute écriture de la file passe par `locked()`. Tout état qui doit survivre va dans `chrome.storage` (le worker s'endort).
-- Préfixes de stockage : `vr_` (republication), `vp_` (panel). Un futur module Leboncoin : `lbc_`. Clés du panel : `vp_cache` (dernière lecture), `vp_ui` (réglages d'affichage), `vp_seen` (premier jour où une annonce est vue), `vp_snaps` (une photo vues/favoris par jour, 45 j), `vp_purchase_costs`, `vp_stock_records`, `vp_stock_moves`, `vp_sales`, `vp_customer_crm`, `vp_pricing_settings`, `vp_pricing_history`, `vp_sales_goals`, `vp_expenses`, `vp_checklist`, `vp_listing_categories`, `vp_reminder_settings`, `vp_listing_tags`, `vp_ai_suggestions`, `vp_restore_point`. Toute nouvelle clé s'ajoute ici **et** dans `SECTIONS` de `backup-lib.js`.
+- Préfixes de stockage : `vr_` (republication), `vp_` (panel). Un futur module Leboncoin : `lbc_`. Clés du panel : `vp_cache` (dernière lecture), `vp_ui` (réglages d'affichage), `vp_seen` (premier jour où une annonce est vue), `vp_snaps` (une photo vues/favoris par jour, 45 j), `vp_purchase_costs`, `vp_stock_records`, `vp_stock_moves`, `vp_sales`, `vp_customer_crm`, `vp_pricing_settings`, `vp_pricing_history`, `vp_sales_goals`, `vp_expenses`, `vp_checklist`, `vp_listing_categories`, `vp_reminder_settings`, `vp_listing_tags`, `vp_ai_suggestions`, `vp_procurement`, `vp_ops_state`, `vp_restore_point`. Toute nouvelle clé s'ajoute ici **et** dans `SECTIONS` de `backup-lib.js`.
 - CSS du panel : couleurs uniquement par variables (`--card`, `--text`, `--line`, `--tint`…) pour que le mode sombre (`body.dark`) marche ; `[hidden]` est forcé en `display:none`.
 - MV3 : pas de script en ligne ni de `onclick=""` dans les pages de l'extension (CSP).
 - Toujours échapper le texte venu du site avant de l'insérer en HTML (`esc()`).
 - Monter la `version` du manifest et mettre à jour le README à chaque livraison.
+
+### Centre de contrôle des opérations (v1.14.0)
+
+- Onglet dédié distinct de l’Accueil et d’Analyse : uniquement les interventions, pas de duplication des tableaux de bord.
+- Alertes calculées depuis `vp_cache`, `vp_seen`, `vp_snaps`, `vp_stock_records`, `vp_listing_tags`, `vp_sales` et `vp_pricing_history`.
+- Tâches manuelles, clôture explicite et historique dans `vp_ops_state`, inclus dans la sauvegarde complète.
+- Les alertes de performance exigent deux relevés réels ; les alertes de prix exigent une recommandation enregistrée par l’utilisateur. Aucune donnée absente n’est extrapolée.
+- La clôture est une action locale uniquement. Aucun bouton d’action Vinted ni mutation distante n’est ajouté.
 
 ## Feuille de route
 
@@ -149,7 +163,7 @@ En cas de doute sur une règle, **s'arrêter et demander** plutôt que deviner.
 
 Cette section est la **mémoire produit du projet**. Les agents doivent conserver ces idées même lorsqu'elles ne sont pas traitées dans la PR en cours. Ne pas les supprimer ni les remplacer par une roadmap plus courte sans accord explicite du propriétaire. Avant chaque nouvelle PR, vérifier si une idée ci-dessous existe déjà partiellement dans le code ou dans une PR ouverte afin d'éviter les doublons.
 
-### État actuel du dépôt (v1.12.0, 17/12/2026) — déjà fait, ne pas refaire
+### État actuel du dépôt (v1.13.0, 19/12/2026) — déjà fait, ne pas refaire
 
 | Brique | Où | Statut |
 |---|---|---|
@@ -172,6 +186,7 @@ Cette section est la **mémoire produit du projet**. Les agents doivent conserve
 | CRM acheteurs : fiches manuelles, ventes liées, interactions et export CSV | `customer-crm-*` | fait (v1.14.0) |
 | Registre des dépenses, résultat net, export CSV filtré | `expenses-*` | fait (idée 35, sans pièce jointe) |
 | Liste de contrôle de préparation d'annonce | `checklist-*` | fait (idée 37) |
+| Approvisionnement : fournisseurs, lots, associations, ROI et export CSV | `procurement-*` | fait (v1.13.0) |
 | Rapport mensuel imprimable et CSV | `report-*` | fait (v1.10.0, idée 28) |
 | Republication depuis le panel avec suppression automatique de l'ancienne une fois la nouvelle vue en ligne | `panel.js`, `content.js` (`autoSweep`), `lib.js` | fait (v1.11.0) ; la publication du brouillon reste manuelle (pas de HAR de publication) |
 | Export pour une IA (Claude, ChatGPT) et import de ses suggestions, appliquées au nouveau brouillon à la republication | `ai-lib.js`, `ai-ui.js`, `lib.js` (`applyEdits`) | fait (v1.12.0) ; l'utilisateur transmet le fichier lui-même, la publication reste manuelle |

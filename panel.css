@@ -3140,3 +3140,267 @@ body.manage .grid.list .card .body > .checklist { flex: 1 1 200px; margin: 0; }
 .dash-actions { margin-top: var(--space-4); }
 .dash-todo ul { gap: var(--space-2); }
 .dash-todo-row { padding-block: var(--space-2); }
+
+/* Centre de contrôle des opérations */
+.operations-app { display: grid; gap: var(--space-4); }
+.ops-header { display:flex; justify-content:space-between; align-items:flex-start; gap:var(--space-3); }
+.ops-header h2 { margin:2px 0 4px; font-size:var(--text-xl); }
+.ops-header p { margin:0; }
+.ops-summary { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--space-2); }
+.ops-summary > div { display:grid; gap:2px; padding:var(--space-3); border:1px solid var(--line); border-radius:var(--radius); background:var(--card); }
+.ops-summary b { font-size:var(--text-xl); font-variant-numeric:tabular-nums; }
+.ops-summary span,.ops-type,.ops-priority,.ops-footnote { color:var(--muted); font-size:var(--text-xs); }
+.ops-compose { padding:var(--space-3); border:1px solid var(--line); border-radius:var(--radius); background:var(--card); }
+#ops-task-form { display:grid; grid-template-columns:2fr 2fr 1fr auto; align-items:end; gap:var(--space-2); }
+#ops-task-form label { display:grid; gap:4px; color:var(--muted); font-size:var(--text-xs); }
+#ops-task-form input,#ops-task-form select { min-width:0; width:100%; }
+.ops-toolbar { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:var(--space-2); }
+.ops-toolbar h3 { margin:0; font-size:var(--text-md); }
+.ops-toolbar h3 span,.ops-history summary span { color:var(--muted); font-weight:var(--weight-normal); }
+.ops-filters { display:flex; gap:var(--space-1); flex-wrap:wrap; }
+.ops-row { display:grid; grid-template-columns:110px minmax(0,1fr) auto; gap:var(--space-3); align-items:center; padding:var(--space-3); border:1px solid var(--line); border-left:3px solid var(--line); border-radius:var(--radius); background:var(--card); }
+.ops-critical { border-left-color:var(--red); }
+.ops-high { border-left-color:var(--orange); }
+.ops-normal { border-left-color:var(--line); }
+.ops-priority { display:flex; align-items:center; gap:7px; }
+.ops-dot { width:7px; height:7px; border-radius:50%; background:var(--muted); }
+.ops-critical .ops-dot { background:var(--red); }
+.ops-high .ops-dot { background:var(--orange); }
+.ops-main { min-width:0; }
+.ops-heading { display:flex; flex-wrap:wrap; gap:var(--space-2); align-items:center; font-weight:var(--weight-semibold); }
+.ops-type { padding:2px 6px; border-radius:var(--radius); background:var(--surface-2); }
+.ops-main p { margin:4px 0; color:var(--muted); font-size:var(--text-sm); overflow-wrap:anywhere; }
+.ops-main a { font-size:var(--text-xs); color:var(--accent-text); }
+.ops-actions { display:flex; gap:var(--space-1); }
+.ops-empty { padding:var(--space-5); text-align:center; border:1px dashed var(--line); border-radius:var(--radius); color:var(--muted); }
+.ops-history { border-top:1px solid var(--line); padding-top:var(--space-3); }
+.ops-history summary { cursor:pointer; font-weight:var(--weight-semibold); }
+.ops-history ol { display:grid; gap:var(--space-2); padding-left:20px; }
+.ops-history li { display:grid; grid-template-columns:110px minmax(0,1fr) auto; gap:var(--space-2); font-size:var(--text-xs); }
+.ops-history li span,.ops-history time { color:var(--muted); }
+.ops-footnote { margin:0; }
+@media(max-width:760px) {
+  .ops-summary { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  #ops-task-form { grid-template-columns:1fr 1fr; }
+  .ops-row { grid-template-columns:1fr auto; }
+  .ops-priority { grid-column:1/-1; }
+  .ops-history li { grid-template-columns:1fr; gap:2px; }
+}
+/* ==========================================================================
+   Direction artistique — édition sobre et éditoriale
+   Objectif : une interface métier lisible, stable et sans effets décoratifs.
+   ========================================================================== */
+
+/* Les composants partagent une géométrie constante : pas de rayons gonflés. */
+:root {
+  --radius-sm: 5px;
+  --radius: 7px;
+  --radius-lg: 10px;
+  --shadow-sm: 0 1px 2px rgba(16, 24, 28, .035);
+  --shadow: 0 1px 3px rgba(16, 24, 28, .045);
+  --shadow-md: 0 4px 12px rgba(16, 24, 28, .09);
+  --duration: .12s;
+}
+
+body.dark {
+  --shadow-sm: none;
+  --shadow: none;
+  --shadow-md: 0 4px 14px rgba(0, 0, 0, .28);
+}
+
+/* En-tête et navigation : surfaces franches, séparation par les filets. */
+.top {
+  min-height: 60px;
+  background: var(--card);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
+}
+
+.brand {
+  gap: 10px;
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -.035em;
+}
+
+.brand img { border-radius: 4px; }
+
+.tabs {
+  position: sticky;
+  top: 60px;
+  z-index: 9;
+  background: var(--card);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-bottom: 1px solid var(--line);
+}
+
+.tab {
+  min-height: 44px;
+  border-bottom-width: 2px;
+  transition: color var(--duration) ease, border-color var(--duration) ease;
+}
+
+.tab:not(.on):hover { background: transparent; color: var(--text); }
+.tab.on { background: transparent; }
+
+/* Le contenu respire par le rythme et l'alignement, pas par des effets. */
+.page { gap: 18px; }
+
+.pane { min-width: 0; }
+.pane-title {
+  margin-top: 6px;
+  font-size: 11px;
+  letter-spacing: .08em;
+  font-weight: 650;
+}
+
+.dash-grid {
+  align-items: start;
+  gap: 16px;
+}
+
+.dash-card {
+  gap: 16px;
+  border-radius: var(--radius-lg);
+  box-shadow: none;
+}
+
+.dash-card h2 {
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -.015em;
+}
+
+.dash-tiles { gap: 10px; }
+
+.dash-tile {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.dash-tile:hover {
+  border-color: var(--line);
+  background: var(--surface-2);
+  transform: none;
+}
+
+.dash-tile b {
+  font-size: 23px;
+  font-weight: 650;
+  letter-spacing: -.04em;
+}
+
+.dash-tile span { font-size: 12px; }
+
+.dash-todo-row {
+  border-radius: var(--radius);
+  transition: border-color var(--duration) ease, background-color var(--duration) ease;
+}
+
+.dash-todo-row:hover {
+  transform: none;
+  border-color: var(--line-strong);
+  background: var(--surface-2);
+}
+
+/* Actions : un primaire identifiable, les secondaires restent discrets. */
+.btn {
+  min-height: 34px;
+  border-radius: var(--radius);
+  font-size: 13px;
+  font-weight: 550;
+  box-shadow: none;
+  transition: background-color var(--duration) ease, border-color var(--duration) ease, color var(--duration) ease;
+}
+
+.btn:active:not(:disabled) { transform: none; }
+
+.btn.primary,
+.btn.toggle.on { box-shadow: none; }
+
+.btn.primary:hover:not(:disabled),
+.btn.toggle.on:hover:not(:disabled) {
+  box-shadow: none;
+  transform: none;
+}
+
+/* Champs : bordure visible au repos, focus net sans halo décoratif. */
+:where(input:not([type="checkbox"], [type="radio"], [type="file"]), select, textarea) {
+  border-radius: var(--radius);
+  transition: border-color var(--duration) ease, background-color var(--duration) ease;
+}
+
+:where(input:not([type="checkbox"], [type="radio"], [type="file"]), select, textarea):focus-visible {
+  box-shadow: none;
+}
+
+/* Les annonces sont des lignes de catalogue, pas des cartes flottantes. */
+.card {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: none;
+  transition: border-color var(--duration) ease;
+}
+
+.card:hover {
+  border-color: var(--line-strong);
+  box-shadow: none;
+  transform: none;
+}
+
+.card .photo { overflow: hidden; }
+.card .photo img { transition: none; }
+.card:hover .photo img { transform: none; }
+.card .body { padding: 10px 12px 12px; }
+.card .price { font-weight: 700; font-variant-numeric: tabular-nums; }
+.card .title { line-height: 1.4; }
+
+.menu-pop,
+.dialog,
+.modal,
+[role="dialog"] { border-radius: var(--radius-lg); }
+
+.menu-pop { box-shadow: var(--shadow-md); }
+
+:where(button, a, summary) { -webkit-tap-highlight-color: transparent; }
+
+:where(button, a, summary):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+::selection { background: var(--tint); color: var(--text); }
+
+@media (max-width: 700px) {
+  .top { min-height: 56px; gap: var(--space-2); }
+  .tabs { top: 56px; }
+  .page { padding-top: var(--space-4); gap: var(--space-3); }
+  .dash-card { padding: var(--space-4); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
+/* Brouillons à valider (Accepter = publier puis supprimer l’ancienne) */
+.pending { margin: 0; padding: 12px 14px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; display: grid; gap: 8px; }
+.pending h2 { margin: 0 0 2px; font-size: 14px; }
+.pend { display: flex; align-items: center; gap: 12px; padding: 6px 0; border-top: 1px solid var(--line); }
+.pend:first-of-type { border-top: 0; }
+.pend img, .pend .ph { width: 44px; height: 44px; object-fit: cover; border-radius: 6px; background: var(--ph, #e5e7eb); flex: none; }
+.pend-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pend-main b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pend-state { font-size: 12px; font-weight: 600; }
+.pend.ok .pend-state { color: var(--teal, #007782); }
+
+/* « Vérifier ↗ » est un lien présenté en bouton : pas de soulignement. */
+.pend a.btn { text-decoration: none; }

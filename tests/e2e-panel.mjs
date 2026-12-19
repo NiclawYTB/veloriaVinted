@@ -118,6 +118,10 @@ try {
   await panel.selectOption('#analytics-category', 'Jeux vidéo');
   await panel.waitForFunction(() => document.querySelectorAll('[data-category-id]').length === 1);
   check('filtre de catégorie privée', await panel.locator('[data-category-id="1001"]').count() === 1);
+  await panel.click('[data-tab="operations"]');
+  const opsOk = await panel.waitForSelector('#operations-app .ops-summary', { timeout: 5000 }).then(() => true, () => false);
+  const opsTxt = await panel.textContent('#operations-app');
+  check('onglet Opérations : la file s’affiche avec les annonces endormies', opsOk && /Opérations à traiter/.test(opsTxt) && /en stock depuis longtemps/.test(opsTxt), opsTxt.slice(0, 120));
   await panel.click('[data-tab="home"]');
   check('Accueil : courbes historiques vues et favoris', await panel.locator('.dash-history-series svg[aria-label^="Vues"]').count() === 1 && await panel.locator('.dash-history-series svg[aria-label^="Favoris"]').count() === 1);
   check('Accueil : progression depuis le premier relevé', /\+80 depuis le \d{2}\/\d{2}/.test(await panel.textContent('#dash')) && /\+10 depuis le \d{2}\/\d{2}/.test(await panel.textContent('#dash')));
@@ -273,6 +277,34 @@ try {
   await panel.click('#dash [data-go*="expenses"]');
   check('Accueil : « + Noter une dépense » ouvre l’onglet Dépenses', await panel.locator('#expense-form').isVisible());
 
+  // ---- Approvisionnement : fournisseurs, lots, attribution du bénéfice et sauvegarde
+  const procurementDate = new Date().toISOString().slice(0, 10);
+  await sw.evaluate(async (date) => {
+    const stored = await chrome.storage.local.get('vp_sales');
+    const sales = Array.isArray(stored.vp_sales) ? stored.vp_sales : [];
+    sales.push({ id: 'procurement-profit-test', itemId: '1002', title: 'Article source test', soldAt: date, financialStatus: 'received', receivedAmount: 50, actualFees: 5, purchaseCost: 20 });
+    await chrome.storage.local.set({ vp_sales: sales });
+  }, procurementDate);
+  const costsBeforeProcurement = await sw.evaluate(() => chrome.storage.local.get('vp_purchase_costs').then((x) => JSON.stringify(x.vp_purchase_costs || {})));
+  await panel.click('[data-tab="procurement"]');
+  check('approvisionnement : nouvel onglet et espace dédiés', await panel.locator('#procurement-app').isVisible());
+  await panel.locator('#procurement-supplier-form [name="name"]').fill('Brocante test');
+  await panel.locator('#procurement-supplier-form [name="contact"]').fill('Contact test');
+  await panel.locator('#procurement-supplier-form [name="notes"]').fill('Fournisseur local');
+  await panel.locator('#procurement-supplier-form button[type="submit"]').click();
+  await panel.waitForFunction(() => /Brocante test/.test(document.querySelector('#procurement-app').textContent));
+  await panel.locator('#procurement-lot-form [name="date"]').fill(procurementDate);
+  await panel.locator('#procurement-lot-form [name="totalCost"]').fill('40,50');
+  await panel.locator('#procurement-lot-form [name="itemIds"]').selectOption(['1002']);
+  await panel.locator('#procurement-lot-form button[type="submit"]').click();
+  await panel.waitForFunction(() => /40,50/.test(document.querySelector('#procurement-app').textContent));
+  check('approvisionnement : lot créé et articles liés automatiquement', await sw.evaluate(() => chrome.storage.local.get('vp_procurement').then(x => x.vp_procurement.lots.length === 1 && x.vp_procurement.links['1002'].supplierId === x.vp_procurement.suppliers[0].id && x.vp_procurement.links['1002'].lotId === x.vp_procurement.lots[0].id)));
+  check('approvisionnement : bénéfice réel et ROI calculés depuis les ventes', /25,00/.test(await panel.textContent('#procurement-app')) && /61,73/.test(await panel.textContent('#procurement-app')));
+  check('approvisionnement : coûts d’achat existants non modifiés', await sw.evaluate(() => chrome.storage.local.get('vp_purchase_costs').then((x) => JSON.stringify(x.vp_purchase_costs || {}))) === costsBeforeProcurement);
+  const [procurementDl] = await Promise.all([panel.waitForEvent('download'), panel.click('#procurement-export')]);
+  const procurementCsv = await (await import('node:fs/promises')).readFile(await procurementDl.path(), 'utf8');
+  check('approvisionnement : export CSV des fournisseurs et lots', /Brocante test/.test(procurementCsv) && /40,50/.test(procurementCsv));
+
   await panel.click('[data-tab="pricing"]');
   check('onglet Prix : assistant ouvert directement', await panel.locator('#pricing-item').isVisible());
   await panel.selectOption('#pricing-item', '1001');
@@ -348,16 +380,16 @@ try {
   const [backupDl] = await Promise.all([panel.waitForEvent('download'), panel.click('#export-full-backup')]);
   const backupText = await (await import('node:fs/promises')).readFile(await backupDl.path(), 'utf8');
   const backupJson = JSON.parse(backupText);
-  check('sauvegarde complète : ventes, stock et coûts présents, sans le cache Vinted', backupJson.kind === 'full' && backupJson.data.vp_sales.length >= 2 && backupJson.data.vp_customer_crm.customers.length === 1 && backupJson.data.vp_customer_crm.saleLinks['sale-1'] && backupJson.data.vp_customer_crm.interactions.length === 1 && backupJson.data.vp_stock_records['1001'] && backupJson.data.vp_purchase_costs['1001'] === 9 && !('vp_cache' in backupJson.data) && backupJson.data.vp_listing_categories['1001'] === 'Jeux vidéo' && !/vr_/.test(backupText));
-  await sw.evaluate(() => chrome.storage.local.set({ vp_sales: [], vp_purchase_costs: {}, vp_customer_crm: { schemaVersion: 1, customers: [], saleLinks: {}, interactions: [] } }));
+  check('sauvegarde complète : ventes, stock et coûts présents, sans le cache Vinted', backupJson.kind === 'full' && backupJson.data.vp_sales.length >= 2 && backupJson.data.vp_customer_crm.customers.length === 1 && backupJson.data.vp_customer_crm.saleLinks['sale-1'] && backupJson.data.vp_customer_crm.interactions.length === 1 && backupJson.data.vp_stock_records['1001'] && backupJson.data.vp_purchase_costs['1001'] === 9 && backupJson.data.vp_procurement.suppliers.length === 1 && backupJson.data.vp_procurement.lots.length === 1 && !('vp_cache' in backupJson.data) && backupJson.data.vp_listing_categories['1001'] === 'Jeux vidéo' && !/vr_/.test(backupText));
+  await sw.evaluate(() => chrome.storage.local.set({ vp_sales: [], vp_purchase_costs: {}, vp_procurement: { schemaVersion: 1, suppliers: [], lots: [], links: {} }, vp_customer_crm: { schemaVersion: 1, customers: [], saleLinks: {}, interactions: [] } }));
   await panel.reload(); await panel.waitForSelector('.card', { state: 'attached' }); await panel.click('[data-tab="listings"]');
   await panel.setInputFiles('#full-backup-file', { name: 'sauvegarde.json', mimeType: 'application/json', buffer: Buffer.from(backupText) });
   await panel.waitForSelector('#backup-dialog[open]');
   check('restauration : aperçu avant écriture', /Ventes enregistrées : 0 → \d/.test(await panel.textContent('#backup-preview')) && (await sw.evaluate(() => chrome.storage.local.get('vp_sales').then((x) => x.vp_sales.length))) === 0);
   await Promise.all([panel.waitForEvent('load'), panel.click('#backup-confirm')]);
   await panel.waitForSelector('.card', { state: 'attached' }); await panel.click('[data-tab="listings"]');
-  const restored = await sw.evaluate(() => chrome.storage.local.get(['vp_sales', 'vp_purchase_costs', 'vp_customer_crm', 'vp_restore_point']));
-  check('restauration : données remises et point de restauration créé', restored.vp_sales.length >= 2 && restored.vp_purchase_costs['1001'] === 9 && restored.vp_customer_crm.customers.length === 1 && restored.vp_customer_crm.saleLinks['sale-1'] && restored.vp_customer_crm.interactions.length === 1 && restored.vp_restore_point && restored.vp_restore_point.data.vp_sales.length === 0);
+  const restored = await sw.evaluate(() => chrome.storage.local.get(['vp_sales', 'vp_purchase_costs', 'vp_customer_crm', 'vp_procurement', 'vp_restore_point']));
+  check('restauration : données remises et point de restauration créé', restored.vp_sales.length >= 2 && restored.vp_purchase_costs['1001'] === 9 && restored.vp_procurement.suppliers.length === 1 && restored.vp_procurement.lots.length === 1 && restored.vp_customer_crm.customers.length === 1 && restored.vp_customer_crm.saleLinks['sale-1'] && restored.vp_customer_crm.interactions.length === 1 && restored.vp_restore_point && restored.vp_restore_point.data.vp_sales.length === 0);
   await panel.click('#tools-menu summary');
   check('« Annuler le dernier import » proposé après un import', await panel.locator('#undo-import').isVisible());
   panel.once('dialog', (d) => d.accept());
@@ -476,6 +508,7 @@ try {
   await panel.click('[data-tab="home"]');
   await panel.screenshot({ path: path.join(extDir, 'docs', '4-panel.png') });
   await panel.click('[data-tab="listings"]');
+  await panel.mouse.move(5,700); await panel.waitForTimeout(400);
   await panel.screenshot({ path: path.join(extDir, 'docs', '7-panel-annonces.png') });
 
   // ---- Rapport mensuel : lien depuis l'Accueil, page locale, export CSV, aucune requête

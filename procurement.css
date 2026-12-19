@@ -1,0 +1,47 @@
+/* Approvisionnement — styles dédiés, alignés sur les variables du panel. */
+.procurement-app { display: grid; gap: var(--space-4); }
+.procurement-header, .procurement-card-head, .procurement-supplier, .procurement-lot { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
+.procurement-header { flex-wrap: wrap; align-items: center; }
+.procurement-header h2 { margin: 0 0 var(--space-1); }
+.procurement-header p { margin: 0; }
+.procurement-header .eyebrow { color: var(--muted); font-size: var(--text-xs); font-weight: var(--weight-semibold); letter-spacing: .08em; }
+.procurement-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); }
+.procurement-metric, .procurement-card { min-width: 0; padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--card); box-shadow: var(--shadow); }
+.procurement-metric { display: grid; gap: var(--space-2); }
+.procurement-metric span, .procurement-supplier small, .procurement-lot small { color: var(--muted); font-size: var(--text-xs); }
+.procurement-metric strong { font-size: var(--text-xl); font-weight: var(--weight-semibold); }
+.procurement-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-3); align-items: start; }
+.procurement-card h3 { margin: 0 0 var(--space-2); font-size: var(--text-lg); }
+.procurement-card > .muted, .procurement-card-head p { margin: 0 0 var(--space-3); }
+.procurement-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); margin: var(--space-3) 0; }
+.procurement-form label { display: grid; gap: var(--space-1); min-width: 0; font-size: var(--text-sm); font-weight: var(--weight-medium); }
+.procurement-form input, .procurement-form textarea, .procurement-form select, .procurement-table select { width: 100%; min-width: 0; }
+.procurement-form .wide { grid-column: 1 / -1; }
+.procurement-form button { justify-self: start; }
+.procurement-list, .procurement-lots { display: grid; gap: var(--space-2); margin-top: var(--space-3); }
+.procurement-supplier, .procurement-lot { padding: var(--space-3) 0; border-top: 1px solid var(--line); }
+.procurement-supplier-main { display: grid; gap: var(--space-1); min-width: 0; }
+.procurement-supplier-main p, .procurement-lot p { margin: var(--space-1) 0 0; color: var(--muted); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.procurement-result { display: grid; gap: var(--space-1); text-align: right; white-space: nowrap; }
+.procurement-result > strong { font-size: var(--text-lg); }
+.procurement-result > b { color: var(--accent-text); font-size: var(--text-sm); }
+.procurement-table-wrap { overflow-x: auto; }
+.procurement-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+.procurement-table th, .procurement-table td { padding: var(--space-2); border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+.procurement-table th { color: var(--muted); font-weight: var(--weight-semibold); white-space: nowrap; }
+.procurement-table td:first-child { min-width: 180px; }
+.procurement-table td:first-child strong, .procurement-table td:first-child small { display: block; }
+.procurement-table td:first-child small { color: var(--muted); }
+.procurement-table td:last-child { white-space: nowrap; }
+.procurement-lot { align-items: center; }
+.procurement-lot > div { display: grid; gap: var(--space-1); }
+@media (max-width: 760px) {
+  .procurement-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .procurement-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 480px) {
+  .procurement-form { grid-template-columns: 1fr; }
+  .procurement-form .wide { grid-column: auto; }
+  .procurement-supplier { flex-wrap: wrap; }
+  .procurement-result { text-align: left; }
+}

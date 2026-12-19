@@ -7,6 +7,7 @@
   <link rel="icon" href="icons/icon32.png">
   <link rel="stylesheet" href="panel.css">
   <link rel="stylesheet" href="customer-crm.css">
+  <link rel="stylesheet" href="procurement.css">
 </head>
 <body>
   <!-- En-tête : marque, plateformes, compte et actions globales -->
@@ -63,9 +64,11 @@
     <button class="tab on" role="tab" data-tab="home" aria-selected="true">🏠 Accueil</button>
     <button class="tab" role="tab" data-tab="listings" aria-selected="false">📦 Annonces</button>
     <button class="tab" role="tab" data-tab="analytics" aria-selected="false">📊 Analyse</button>
+    <button class="tab" role="tab" data-tab="operations" aria-selected="false">🎯 Opérations</button>
     <button id="sales-toggle" class="tab" role="tab" data-tab="sales" aria-selected="false">💶 Ventes</button>
     <button class="tab" role="tab" data-tab="customers" aria-selected="false">👥 Acheteurs</button>
     <button class="tab" role="tab" data-tab="expenses" aria-selected="false">🧾 Dépenses</button>
+    <button class="tab" role="tab" data-tab="procurement" aria-selected="false">📦 Approvisionnement</button>
     <button class="tab" role="tab" data-tab="pricing" aria-selected="false">🏷️ Prix</button>
   </nav>
 
@@ -73,6 +76,7 @@
     <!-- Bandeaux communs à toutes les rubriques -->
     <div id="queue" class="queue" hidden></div>
     <div id="msg" class="msg" hidden></div>
+    <section id="pending" class="pending" hidden aria-label="Brouillons à valider"></section>
 
     <!-- 🏠 Accueil : tableau de bord -->
     <div class="pane on" data-pane="home">
@@ -84,6 +88,11 @@
     <!-- 📊 Analyse des performances -->
     <div class="pane" data-pane="analytics">
       <section id="analytics-app" class="analytics-app" aria-label="Analyse des performances des annonces"></section>
+    </div>
+
+    <!-- 🎯 Centre de contrôle : interventions uniquement, sans recopier les tableaux de bord -->
+    <div class="pane" data-pane="operations">
+      <section id="operations-app" class="operations-app" aria-label="Centre de contrôle des opérations"></section>
     </div>
 
     <!-- 💶 Ventes -->
@@ -99,6 +108,11 @@
     <!-- 🧾 Dépenses -->
     <div class="pane" data-pane="expenses">
       <section id="expenses-app" class="sales-app expenses-app" hidden aria-label="Registre des dépenses"></section>
+    </div>
+
+    <!-- 📦 Approvisionnement -->
+    <div class="pane" data-pane="procurement">
+      <section id="procurement-app" class="procurement-app" aria-label="Gestion des fournisseurs et approvisionnements"></section>
     </div>
 
     <!-- 🏷️ Prix -->
@@ -233,6 +247,7 @@
         <label>Limite par jour : <input type="number" name="dailyCap" min="1" max="50"> <span id="relist-today" class="muted"></span></label>
         <label><input type="checkbox" name="windowOn"> Seulement de <input type="time" name="windowStart"> à <input type="time" name="windowEnd"></label>
         <label><input type="checkbox" name="shuffle"> Ordre aléatoire</label>
+        <label><input type="checkbox" name="pauseAfterEach"> Me demander de vérifier chaque brouillon avant le suivant</label>
         <label><input type="checkbox" name="autoDelete"> Supprimer l’ancienne annonce dès que la nouvelle est en ligne</label>
         <label id="relist-ai-row" hidden><input type="checkbox" name="applyAi"> <span id="relist-ai-label">Mettre les suggestions de l’IA dans les nouveaux brouillons</span></label>
       </div>
@@ -314,6 +329,8 @@
   <script src="sales-lifecycle-ui.js"></script>
   <script src="customer-crm-lib.js"></script>
   <script src="customer-crm-ui.js"></script>
+  <script src="operations-lib.js"></script> <!-- après sales-lib (VPSales), avant backup-lib -->
+  <script src="operations-ui.js"></script>
   <script src="pricing-lib.js"></script>
   <script src="pricing-ui.js"></script>
   <script src="checklist-lib.js"></script>
@@ -323,6 +340,8 @@
   <script src="ai-lib.js"></script>
   <script src="backup-lib.js"></script>
   <script src="backup-ui.js"></script>
+  <script src="procurement-lib.js"></script>
+  <script src="procurement-ui.js"></script>
   <script src="dashboard-lib.js"></script>
   <script src="dashboard-ui.js"></script>
   <script src="ai-ui.js"></script>
