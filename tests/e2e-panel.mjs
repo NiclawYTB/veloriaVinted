@@ -285,6 +285,7 @@ try {
     sales.push({ id: 'procurement-profit-test', itemId: '1002', title: 'Article source test', soldAt: date, financialStatus: 'received', receivedAmount: 50, actualFees: 5, purchaseCost: 20 });
     await chrome.storage.local.set({ vp_sales: sales });
   }, procurementDate);
+  const costsBeforeProcurement = await sw.evaluate(() => chrome.storage.local.get('vp_purchase_costs').then((x) => JSON.stringify(x.vp_purchase_costs || {})));
   await panel.click('[data-tab="procurement"]');
   check('approvisionnement : nouvel onglet et espace dédiés', await panel.locator('#procurement-app').isVisible());
   await panel.locator('#procurement-supplier-form [name="name"]').fill('Brocante test');
@@ -299,7 +300,7 @@ try {
   await panel.waitForFunction(() => /40,50/.test(document.querySelector('#procurement-app').textContent));
   check('approvisionnement : lot créé et articles liés automatiquement', await sw.evaluate(() => chrome.storage.local.get('vp_procurement').then(x => x.vp_procurement.lots.length === 1 && x.vp_procurement.links['1002'].supplierId === x.vp_procurement.suppliers[0].id && x.vp_procurement.links['1002'].lotId === x.vp_procurement.lots[0].id)));
   check('approvisionnement : bénéfice réel et ROI calculés depuis les ventes', /25,00/.test(await panel.textContent('#procurement-app')) && /61,73/.test(await panel.textContent('#procurement-app')));
-  check('approvisionnement : coûts d’achat existants non modifiés', await sw.evaluate(() => chrome.storage.local.get('vp_purchase_costs').then(x => x.vp_purchase_costs['1001'] === 9)));
+  check('approvisionnement : coûts d’achat existants non modifiés', await sw.evaluate(() => chrome.storage.local.get('vp_purchase_costs').then((x) => JSON.stringify(x.vp_purchase_costs || {}))) === costsBeforeProcurement);
   const [procurementDl] = await Promise.all([panel.waitForEvent('download'), panel.click('#procurement-export')]);
   const procurementCsv = await (await import('node:fs/promises')).readFile(await procurementDl.path(), 'utf8');
   check('approvisionnement : export CSV des fournisseurs et lots', /Brocante test/.test(procurementCsv) && /40,50/.test(procurementCsv));

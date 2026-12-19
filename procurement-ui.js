@@ -5,6 +5,7 @@
   const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const eur = v => Number(v || 0).toLocaleString('fr-FR',{style:'currency',currency:'EUR'});
   let data = P.normalizeData(null), sales = [], items = [], costs = {}, stock = {};
+  let lastSupplier = ''; // présélectionné dans « Enregistrer un lot » (sinon le formulaire était bloqué sans message)
   async function load() {
     const s = await chrome.storage.local.get([KEY,'vp_sales','vp_cache','vp_purchase_costs','vp_stock_records']);
     data = P.normalizeData(s[KEY]); sales = Array.isArray(s.vp_sales) ? s.vp_sales : [];
@@ -44,7 +45,7 @@
         </section>
         <section class="procurement-card"><h3>Enregistrer un lot</h3><p class="muted">Un achat groupé, associé à un fournisseur et aux articles concernés. Le prix d’achat par article reste dans le stock existant.</p>
           <form id="procurement-lot-form" class="procurement-form">
-            <label>Fournisseur<select name="supplierId" required>${supplierOptions()}</select></label>
+            <label>Fournisseur<select name="supplierId" required>${supplierOptions(data.suppliers.some((x) => x.id === lastSupplier) ? lastSupplier : data.suppliers.length === 1 ? data.suppliers[0].id : '')}</select></label>
             <label>Date d’achat<input name="date" type="date" required value="${new Date().toISOString().slice(0,10)}"></label>
             <label>Montant total du lot (€)<input name="totalCost" inputmode="decimal" required placeholder="Ex. 85,00"></label>
             <label>Articles du lot<select name="itemIds" multiple required size="5">${itemOptions()}</select><small class="muted">Maintiens Ctrl / Cmd pour sélectionner plusieurs articles.</small></label>
@@ -67,7 +68,7 @@
   function supplierOptions(selected='') { return '<option value="">Choisir…</option>'+data.suppliers.map(s=>'<option value="'+esc(s.id)+'" '+(s.id===selected?'selected':'')+'>'+esc(s.name)+'</option>').join(''); }
   function itemOptions() { return itemMap().map(x=>'<option value="'+esc(x.id)+'">'+esc((stock[String(x.id)]||{}).sku||'VL-'+x.id)+' · '+esc(x.title||'Article')+'</option>').join(''); }
   async function persist() { await chrome.storage.local.set({[KEY]:P.normalizeData(data)}); data=P.normalizeData(data); render(); }
-  async function addSupplier(e) { e.preventDefault();const f=e.currentTarget,d=Object.fromEntries(new FormData(f).entries());try{data.suppliers.push(P.createSupplier(d,crypto.randomUUID()));await persist();}catch(err){show(err.message,true);} }
+  async function addSupplier(e) { e.preventDefault();const f=e.currentTarget,d=Object.fromEntries(new FormData(f).entries());try{const sup=P.createSupplier(d,crypto.randomUUID());data.suppliers.push(sup);lastSupplier=sup.id;await persist();}catch(err){show(err.message,true);} }
   async function addLot(e) { e.preventDefault();const f=e.currentTarget,d=Object.fromEntries(new FormData(f).entries());d.itemIds=[...f.elements.itemIds.selectedOptions].map(x=>x.value);try{const lot=P.createLot(d,crypto.randomUUID());if(data.lots.some(x=>x.id===lot.id))throw Error('Identifiant de lot déjà utilisé.');for(const itemId of lot.itemIds){const existing=data.links[itemId];if(existing&&(existing.supplierId!==lot.supplierId||existing.lotId)){throw Error('Un article est déjà rattaché à une autre source ou à un autre lot. Modifie son attribution dans « Sources des articles » avant de continuer.');}}data.lots.push(lot);for(const itemId of lot.itemIds)data.links[itemId]={supplierId:lot.supplierId,lotId:lot.id};await persist();}catch(err){show(err.message,true);} }
   async function saveLink(e) { const row=e.currentTarget.closest('tr'),itemId=row.dataset.procurementItem,supplierId=row.querySelector('[data-link-supplier]').value,lotId=row.querySelector('[data-link-lot]').value;try{if(!supplierId){delete data.links[itemId];await persist();return;}data=P.assignItem(data,itemId,supplierId,lotId||null);await persist();show('Source d’approvisionnement enregistrée.');}catch(err){show(err.message,true);} }
   async function removeSupplier(e) { const id=e.currentTarget.dataset.removeSupplier;if(Object.values(data.links).some(x=>x.supplierId===id)){show('Réattribue ou détache les articles avant de supprimer ce fournisseur.',true);return;}if(data.lots.some(x=>x.supplierId===id)){show('Supprime ou archive les lots associés avant de supprimer ce fournisseur.',true);return;}if(!confirm('Supprimer ce fournisseur ?'))return;data.suppliers=data.suppliers.filter(x=>x.id!==id);await persist(); }
