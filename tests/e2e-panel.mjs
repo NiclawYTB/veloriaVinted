@@ -108,8 +108,18 @@ try {
   await panel.locator('[data-dashboard-reset]').click();
   await panel.waitForFunction(async () => !(await chrome.storage.local.get('vp_ui')).vp_ui.dashboardWidgets);
   check('personnalisation : réinitialisation des blocs', await sw.evaluate(() => chrome.storage.local.get('vp_ui').then((x) => !x.vp_ui.dashboardWidgets)));
+  await sw.evaluate(async () => {
+    const data = await chrome.storage.local.get(['vp_cache', 'vp_seen']);
+    const cache = data.vp_cache;
+    const entries = cache.items.slice(0, 4);
+    entries.forEach((entry, index) => { entry.brand = 'Marque test'; entry.status = 'online'; entry.views = (index + 1) * 30; });
+    const seen = { ...(data.vp_seen || {}) };
+    entries.forEach((entry) => { seen[String(entry.id)] = Date.now() - 30 * 864e5; });
+    await chrome.storage.local.set({ vp_cache: cache, vp_seen: seen });
+  });
   await panel.click('[data-tab="analytics"]');
   await panel.waitForSelector('#analytics-app .analytics-kpis');
+  check('indice de visibilité : référence par marque et annonces évaluées', /Indice de visibilité/.test(await panel.textContent('#analytics-app')) && /évaluée\(s\)/.test(await panel.textContent('#analytics-app')));
   check('onglet Analyse : classements et alertes', /Classement des annonces/.test(await panel.textContent('#analytics-app')) && /Signaux à examiner/.test(await panel.textContent('#analytics-app')));
   check('analyse : évolution issue des snapshots réels', await panel.locator('.analytics-period-note').count() === 1 && /Vues gagnées/.test(await panel.textContent('#analytics-app')));
   await panel.selectOption('[data-category-id="1001"]', 'Jeux vidéo');
