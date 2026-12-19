@@ -3459,3 +3459,4 @@ body.dark .btn.danger { color: #ff8a7a; border-color: #7a2e26; }
 .studio-keep { display: inline-flex; gap: 6px; align-items: center; font-weight: 600; }
 .studio-acts { display: flex; gap: 6px; flex-wrap: wrap; }
 .studio-acts .btn { padding: 4px 10px; font-size: 12px; }
+.studio-dlg.solo .studio-keep { display: none !important; }

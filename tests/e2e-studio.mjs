@@ -122,6 +122,17 @@ try {
   const q = await sw.evaluate(() => chrome.storage.local.get('vr_queue').then((x) => x.vr_queue));
   check('lot lancé : l’annonce part avec sa couverture studio', q && q.items.length === 1 && q.items[0].id === '601' && q.items[0].studio === true);
   await sw.evaluate(() => chrome.storage.local.get('vr_queue').then(() => chrome.runtime.sendMessage({ type: 'control', action: 'stop' }).catch(() => {})));
+  // « ✨ Studio » sur une carte : aperçu avec les derniers réglages, téléchargeable, rien de gardé ni republié.
+  await sw.evaluate(() => chrome.storage.local.set({ vr_studio_602: { dataUrl: 'data:image/jpeg;base64,AAAA', at: 1 } }));
+  const nSolo = log.predictions.length;
+  await panel.click('[data-studio-one="602"]');
+  await panel.waitForFunction(() => document.querySelector('#studio').open && !document.querySelector('#studio-go').disabled, null, { timeout: 30000 });
+  const soloPred = log.predictions[nSolo];
+  check('✨ Studio (carte) : derniers réglages (Max, mannequin), bouton Terminé, pas de case Garder',
+    soloPred && /flux-kontext-max/.test(soloPred.url) && /ghost\) mannequin/.test(soloPred.body.input.prompt) && /Terminé/.test(await panel.textContent('#studio-go')) && !(await panel.isVisible('[data-keep="602"]')) && await panel.isVisible('[data-dl="602"]'));
+  await panel.click('#studio-go');
+  const kept602 = await sw.evaluate(() => chrome.storage.local.get('vr_studio_602').then((x) => x.vr_studio_602 && x.vr_studio_602.dataUrl));
+  check('✨ Studio (carte) : ne remplace pas une couverture en attente', kept602 === 'data:image/jpeg;base64,AAAA' && !(await panel.evaluate(() => document.querySelector('#studio').open)));
 } finally {
   await context.close();
   rmSync(userDataDir, { recursive: true, force: true });

@@ -818,7 +818,8 @@ async function studioCover(msg, sender) {
     if (up.ok) { blob = up.blob; sharpened = true; await noteStudioUsage('sharpen'); } else warning = `Netteté + non appliquée : ${up.error}`;
   }
   const dataUrl = await blobToDataUrl(await toListingJpeg(blob));
-  await chrome.storage.local.set({ [STUDIO_PREFIX + itemId]: { dataUrl, at: Date.now(), background: String(msg.background || ''), model, sharpened } });
+  // save:false (« ✨ Studio » d'une carte) : juste à voir et télécharger, ne remplace pas une couverture en attente.
+  if (msg.save !== false) await chrome.storage.local.set({ [STUDIO_PREFIX + itemId]: { dataUrl, at: Date.now(), background: String(msg.background || ''), model, sharpened } });
   return { ok: true, dataUrl, sharpened, warning, note: VR.studioNote(msg.background, msg.title) };
 }
 HANDLERS.studioCover = (msg, sender) => studioCover(msg, sender);
