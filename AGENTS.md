@@ -130,6 +130,17 @@ npm run test:e2e         # republication de bout en bout (≈ 5 min)
 - Les e2e ont besoin de `playwright-core` et d'un Chromium : variables `PLAYWRIGHT_CORE` et `CHROME_PATH` (valeurs par défaut adaptées au PC du propriétaire). Le DNS des vrais sites est bloqué dans les e2e : **aucun test ne doit toucher le vrai Vinted ou Leboncoin**.
 - Tout nouveau comportement a son test. Une correction de bug a un test qui échoue sans la correction.
 - Pour une page simulée, s'inspirer de `tests/e2e-panel.mjs` (`context.route`). Un onglet créé par `chrome.tabs.create` n'est pas intercepté par Playwright : ouvrir d'abord l'onglet du site avec `context.newPage()`.
+- **Lancer les 5 commandes, pas seulement `npm test`**, et après avoir fusionné `main` dans ta branche : la plupart des bugs trouvés en revue n'apparaissaient qu'en e2e ou après fusion. N'écrire dans la PR que les résultats réellement obtenus (nombre de vérifications).
+
+### Pièges déjà rencontrés en revue (19/12/2026)
+
+- **Variable lue avant sa déclaration** (`const`/`let`, « Cannot access 'x' before initialization ») : l'onglet Opérations plantait dès qu'il y avait des annonces. Déclarer en haut du module tout état lu par une fonction de rendu.
+- **Ordre des `<script>` dans `panel.html`** : une lib qui lit `root.VPSales` (ou autre) à son chargement doit venir **après** cette lib, sinon elle garde `undefined`. Vérifier l'ordre à chaque nouveau module.
+- **Formulaire bloqué sans message** : un `<select required>` sans valeur empêche l'envoi en silence. Présélectionner une valeur sensée, ou afficher l'erreur.
+- **`vp_ui` réécrit en entier** par l'onglet Annonces (`saveUi` fusionne désormais) : pour un nouveau réglage, préférer une clé à part (ex. `vp_modules`) et l'ajouter à la sauvegarde complète (`backup-lib.js`).
+- **Captures d'écran des tests** prises pendant une transition CSS : attendre ~400 ms et éloigner la souris avant `screenshot`.
+- **Version du manifest** : partir de celle de `main` au moment de la fusion (deux PR parallèles ne doivent pas annoncer le même numéro).
+- **Nouvel onglet** : l'ajouter à `TABS` (`nav-ui.js`), et s'il ne concerne pas un vendeur particulier, le rattacher à une case « Mon activité » (`MODULES` dans `dashboard-lib.js`) pour qu'il soit masqué par défaut.
 
 ## Conventions de code
 
