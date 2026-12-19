@@ -39,7 +39,7 @@ Réglages du formulaire (mémorisés) :
 
 ![Formulaire](docs/3-formulaire.png)
 
-## Le panel en détail (v1.16.0)
+## Le panel en détail (v1.17.0)
 
 **Brouillons à valider** (en haut du panel) : chaque brouillon créé par une republication, avec « Vérifier ↗ » (ouvre le brouillon sur Vinted) et **« Accepter »**. Accepter publie le brouillon en arrière-plan puis, une fois la publication confirmée par Vinted, supprime définitivement l'ancienne annonce (jamais si elle est vendue ou réservée). Une confirmation est demandée, une publication à la fois, et rien n'est publié sans ton clic.
 
@@ -47,6 +47,7 @@ Refonte visuelle (v1.1.0) : interface type tableau de bord, système de design u
 
 | Fonction | Ce qu'elle fait |
 |---|---|
+| **Mon activité** (Accueil) | Cases « Je suis en micro-entreprise » (onglet Dépenses, résultat net après dépenses, partie Dépenses du rapport), « J’achète auprès de fournisseurs » (Approvisionnement), « Je suis mes acheteurs » (Acheteurs), « Centre de contrôle » (Opérations). Décochées, ces rubriques sont masquées, rien n’est effacé. Par défaut : l’essentiel Vinted seulement (un module qui contient déjà des données reste affiché tant qu’il n’est pas réglé). |
 | **Onglets** | Une rubrique à la fois : 🏠 **Accueil** · 📦 **Annonces** · 📊 **Analyse** · 🎯 **Opérations** · 💶 **Ventes** · 👥 **Acheteurs** · 🧾 **Dépenses** · 🚚 **Approvisionnement** · 🏷️ **Prix**. Flèches ← → pour passer d'un onglet à l'autre. Le panel s'ouvre sur l'Accueil. |
 | **🏠 Accueil** | Tableau de bord : **Ce mois-ci** (ventes, encaissé, bénéfice des ventes, résultat net après dépenses, barres d'objectifs, raccourcis « + Noter une vente / dépense ») ; **À faire** (réservées à expédier, endormies, brouillons, fiches à compléter, annonces sans prix d'achat, stock à 0, ventes en attente de versement, ventes au bénéfice inconnu) : un clic ouvre le bon onglet avec le bon filtre ; **Évolution des annonces** (courbes vues / favoris sur les 45 dernières lectures) ; puis les chiffres des annonces Vinted. « Personnaliser l’accueil » affiche ou masque chaque bloc (mémorisé, réinitialisable). |
 | **🎯 Opérations** | Centre de contrôle des interventions : annonces à vérifier/photographier, annonces anciennes, vues sans nouveaux favoris (uniquement si deux relevés existent), prix à réexaminer d'après une estimation enregistrée, incohérences de stock et ventes à suivre. Priorités, tâches manuelles, clôture et historique. Les signaux reposent sur les données locales disponibles ; aucune statistique ou référence de marché n'est inventée. Marquer une tâche comme terminée ne modifie jamais Vinted. |

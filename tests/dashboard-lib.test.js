@@ -102,3 +102,18 @@ test('historique des lectures : limite maximale de 45 points', () => {
   assert.equal(result.at(-1).at, 60);
 });
 test('À faire : ventes conclues et paiements en attente comptés comme versements à recevoir',()=>{const rows=D.todo({sales:[{id:'a',soldAt:'2026-12-01',financialStatus:'concluded'},{id:'b',soldAt:'2026-12-02',financialStatus:'pending'},{id:'c',soldAt:'2026-12-03',financialStatus:'received',receivedAmount:4}]});const row=rows.find(x=>x.key==='pendingPayments');assert.equal(row.count,2);assert.equal(row.label,'ventes en attente de versement');assert.deepEqual(row.go,{tab:'sales'})});
+
+test('Mon activité : par défaut, seulement l’essentiel Vinted', () => {
+  const m = D.modules(undefined, {});
+  assert.deepEqual(m, { pro: false, procurement: false, customers: false, operations: false });
+  assert.deepEqual(D.hiddenTabs(m).sort(), ['customers', 'expenses', 'operations', 'procurement']);
+});
+
+test('Mon activité : un module déjà rempli reste visible tant qu’il n’a pas été réglé', () => {
+  const data = { vp_expenses: [{ id: 'e1' }], vp_procurement: { suppliers: [{ id: 's' }], lots: [] }, vp_customer_crm: { customers: [] }, vp_ops_state: { tasks: [] } };
+  assert.deepEqual(D.modules(null, data), { pro: true, procurement: true, customers: false, operations: false });
+  // Le choix enregistré l'emporte, dans les deux sens.
+  assert.deepEqual(D.modules({ pro: false, customers: true }, data), { pro: false, procurement: true, customers: true, operations: false });
+  assert.deepEqual(D.hiddenTabs(D.modules({ pro: true, procurement: true, customers: true, operations: true })), []);
+  assert.deepEqual(D.modules(['x'], {}).pro, false);
+});

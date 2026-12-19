@@ -71,7 +71,35 @@
       }));
   }
 
-  const api = { monthBounds, monthSummary, todo, snapshotHistory };
+  // « Mon activité » (Accueil) : le panel de base ne montre que l'essentiel Vinted (annonces, analyse,
+  // ventes, prix). Le reste relève d'une activité de revente déclarée et s'active par une case.
+  // Stocké dans vp_modules (jamais dans vp_ui, que l'onglet Annonces réécrit).
+  const MODULES = [
+    { key: 'pro', label: 'Je suis en micro-entreprise', hint: 'onglet Dépenses et résultat net après dépenses', tabs: ['expenses'] },
+    { key: 'procurement', label: 'J’achète auprès de fournisseurs', hint: 'onglet Approvisionnement : fournisseurs et lots', tabs: ['procurement'] },
+    { key: 'customers', label: 'Je suis mes acheteurs', hint: 'onglet Acheteurs : fiches et notes privées', tabs: ['customers'] },
+    { key: 'operations', label: 'Centre de contrôle', hint: 'onglet Opérations : tâches et alertes', tabs: ['operations'] },
+  ];
+  const filled = (v) => Array.isArray(v) && v.length > 0;
+  // Un module jamais réglé reste visible s'il contient déjà des données : rien ne disparaît sans prévenir.
+  function modules(saved, data = {}) {
+    const s = saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
+    const has = {
+      pro: filled(data.vp_expenses),
+      procurement: !!data.vp_procurement && (filled(data.vp_procurement.suppliers) || filled(data.vp_procurement.lots)),
+      customers: !!data.vp_customer_crm && filled(data.vp_customer_crm.customers),
+      operations: !!data.vp_ops_state && filled(data.vp_ops_state.tasks),
+    };
+    const out = {};
+    for (const m of MODULES) out[m.key] = typeof s[m.key] === 'boolean' ? s[m.key] : has[m.key];
+    return out;
+  }
+  const MODULE_KEYS = ['vp_modules', 'vp_expenses', 'vp_procurement', 'vp_customer_crm', 'vp_ops_state'];
+  function hiddenTabs(mods) {
+    return MODULES.filter((m) => !(mods && mods[m.key])).flatMap((m) => m.tabs);
+  }
+
+  const api = { monthBounds, monthSummary, todo, snapshotHistory, MODULES, MODULE_KEYS, modules, hiddenTabs };
   if (isNode) module.exports = api;
   else root.VPDashboard = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
