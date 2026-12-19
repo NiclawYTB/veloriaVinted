@@ -64,6 +64,41 @@
     })).sort((a, b) => b.viewsGain - a.viewsGain || b.count - a.count);
   }
 
+  // Indice relatif de visibilité, comparé à la médiane des annonces de même marque.
+  // L'âge repose sur l'observation locale ou la dernière republication connue, pas sur une date officielle Vinted.
+  function visibilityScores({ items = [], seen = {}, relistAt = {}, now = Date.now(), minAgeDays = 3, minPeers = 3 } = {}) {
+    const groups = new Map();
+    const rows = (Array.isArray(items) ? items : []).filter((it) => it && String(it.status) === 'online').map((it) => {
+      const id = String(it.id);
+      const brand = String(it.brand || '').trim();
+      const seenAt = seen && Number.isFinite(seen[id]) ? seen[id] : null;
+      const relistedAt = relistAt && Number.isFinite(relistAt[id]) ? relistAt[id] : null;
+      const since = Math.max(seenAt || 0, relistedAt || 0);
+      const ageDays = since > 0 && since <= now ? (now - since) / DAY : null;
+      const views = typeof it.views === 'number' && Number.isFinite(it.views) && it.views >= 0 ? it.views : null;
+      const viewsPerDay = ageDays != null && ageDays >= minAgeDays && views != null ? views / ageDays : null;
+      const row = { id, title: String(it.title || 'Annonce sans titre'), brand, ageDays, views, viewsPerDay, score: null, band: 'insufficient', peerCount: 0, medianViewsPerDay: null };
+      if (brand && viewsPerDay != null) { if (!groups.has(brand)) groups.set(brand, []); groups.get(brand).push(row); }
+      return row;
+    });
+    for (const row of rows) {
+      if (!row.brand || row.viewsPerDay == null) continue;
+      const peers = groups.get(row.brand) || [];
+      row.peerCount = Math.max(0, peers.length - 1);
+      if (row.peerCount < minPeers) continue;
+      const rates = peers.map((peer) => peer.viewsPerDay).sort((a, b) => a - b);
+      const middle = Math.floor(rates.length / 2);
+      const median = rates.length % 2 ? rates[middle] : (rates[middle - 1] + rates[middle]) / 2;
+      if (!(median > 0)) continue;
+      row.medianViewsPerDay = round(median);
+      const ratio = row.viewsPerDay / median;
+      row.score = Math.max(0, Math.min(100, Math.round(50 + 25 * Math.log2(Math.max(ratio, 0.0001)))));
+      row.band = ratio < 0.75 ? 'low' : ratio > 1.25 ? 'high' : 'typical';
+    }
+    rows.sort((a, b) => a.score == null && b.score != null ? 1 : a.score != null && b.score == null ? -1 : (a.score ?? 0) - (b.score ?? 0) || a.title.localeCompare(b.title, 'fr'));
+    return { rows, measured: rows.filter((row) => row.score != null).length, insufficient: rows.filter((row) => row.score == null).length };
+  }
+
   function analyze({ items = [], snaps = [], sales = [], categories = {}, days = 7 } = {}) {
     const period = Math.max(1, Math.min(45, Number(days) || 7));
     const { latest, baseline, previous } = selectBaselines(snaps, period);
@@ -121,7 +156,7 @@
     };
   }
 
-  const api = { DAY, CATEGORIES, normalizeCategories, selectBaselines, analyze };
+  const api = { DAY, CATEGORIES, normalizeCategories, selectBaselines, visibilityScores, analyze };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.VPAnalytics = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
