@@ -92,15 +92,24 @@ try {
 
   // Génération réussie : aperçu avant/après, « Garder », lot lancé avec la couverture.
   replicateStatus = 201;
+  const n0 = log.predictions.length;
+  await panel.selectOption('#relist-form [name="studioBg"]', 'mannequin_invisible');
+  await panel.selectOption('#relist-form [name="studioQuality"]', 'max');
+  await panel.check('#relist-form [name="studioSharpen"]');
+  await panel.fill('#relist-form [name="studioExtra"]', 'lumière plus chaude');
   await panel.click('#relist-go');
   await panel.waitForFunction(() => document.querySelector('#studio').open && !document.querySelector('#studio-go').disabled, null, { timeout: 30000 });
-  const pred = log.predictions[log.predictions.length - 1];
-  check('requête Replicate : modèle flux-kontext-pro, photo d’origine, consigne qui garde l’article, fond choisi',
-    /models\/black-forest-labs\/flux-kontext-pro\/predictions$/.test(pred.url) && /^data:image\//.test(pred.body.input.input_image) && /100% identical/.test(pred.body.input.prompt) && /wood/.test(pred.body.input.prompt));
+  const [pred, up] = log.predictions.slice(n0);
+  check('requête Replicate : Kontext Max, photo d’origine, PNG, consigne qui garde l’article, mannequin, titre et consigne perso',
+    /models\/black-forest-labs\/flux-kontext-max\/predictions$/.test(pred.url) && /^data:image\//.test(pred.body.input.input_image) && pred.body.input.output_format === 'png'
+      && /100% identical/.test(pred.body.input.prompt) && /ghost\) mannequin/.test(pred.body.input.prompt) && /\(a "Article 601"\)/.test(pred.body.input.prompt) && /lumière plus chaude/.test(pred.body.input.prompt));
+  check('Netteté + : le résultat passe par recraft-crisp-upscale', up && /models\/recraft-ai\/recraft-crisp-upscale\/predictions$/.test(up.url) && /^data:image\//.test(up.body.input.image));
   check('aperçu : avant et après affichés, « Garder » coché', await panel.locator('#studio-list .after img').count() === 1 && await panel.locator('[data-keep="601"]:checked').count() === 1 && /1 couverture IA/.test(await panel.textContent('#studio-go')));
-  check('résultat gardé sur ce PC jusqu’au brouillon', await sw.evaluate(() => chrome.storage.local.get('vr_studio_601').then((x) => /^data:image\//.test(x.vr_studio_601 && x.vr_studio_601.dataUrl))));
+  check('résultat gardé sur ce PC jusqu’au brouillon, en JPEG, marqué net', await sw.evaluate(() => chrome.storage.local.get('vr_studio_601').then((x) => /^data:image\/jpeg/.test(x.vr_studio_601 && x.vr_studio_601.dataUrl) && x.vr_studio_601.sharpened === true)));
   await panel.click('#studio-go');
   await panel.waitForFunction(() => !document.querySelector('#studio').open && !document.querySelector('#relist').open, null, { timeout: 10000 });
+  const prefs = await sw.evaluate(() => chrome.storage.local.get('vp_studio_prefs').then((x) => x.vp_studio_prefs));
+  check('réglages studio retenus pour la prochaine fois', prefs && prefs.background === 'mannequin_invisible' && prefs.quality === 'max' && prefs.sharpen === true && prefs.extra === 'lumière plus chaude');
   const q = await sw.evaluate(() => chrome.storage.local.get('vr_queue').then((x) => x.vr_queue));
   check('lot lancé : l’annonce part avec sa couverture studio', q && q.items.length === 1 && q.items[0].id === '601' && q.items[0].studio === true);
   await sw.evaluate(() => chrome.storage.local.get('vr_queue').then(() => chrome.runtime.sendMessage({ type: 'control', action: 'stop' }).catch(() => {})));

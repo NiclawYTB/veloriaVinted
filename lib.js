@@ -462,24 +462,48 @@
   }
 
   // Couverture « studio » par IA (Replicate, avec TA clé, à ta demande) : seule la photo de couverture
-  // est refaite, les vraies photos restent derrière. Consignes reprises de Photo Studio AI
-  // (NiclawYTB/photo-studio-ai, lib/promptOptions.js) : l'article ne doit pas changer, seulement le décor.
-  const STUDIO_MODEL = 'black-forest-labs/flux-kontext-pro';
+  // est refaite, les vraies photos restent derrière. Décors repris de Photo Studio AI
+  // (NiclawYTB/photo-studio-ai, lib/promptOptions.js). Consignes écrites selon les conseils FLUX Kontext
+  // (replicate.com/black-forest-labs/flux-kontext-pro) : une instruction directe (« Change… while keeping… »),
+  // l'objet nommé précisément (le titre de l'annonce), et la liste explicite de ce qui ne doit pas bouger.
+  const STUDIO_MODELS = { standard: 'black-forest-labs/flux-kontext-pro', max: 'black-forest-labs/flux-kontext-max' };
+  const STUDIO_MODEL = STUDIO_MODELS.standard;
+  const STUDIO_UPSCALE = 'recraft-ai/recraft-crisp-upscale'; // « Netteté + » : agrandit et rend net le résultat
+  const SAME_VIEW = 'Keep the item in the exact same position, angle, framing and proportions as in the source photo; maintain the original composition.';
   const STUDIO_BACKGROUNDS = [
-    { id: 'blanc', label: 'Fond blanc studio', prompt: 'a seamless pure white studio backdrop' },
-    { id: 'gris', label: 'Fond gris clair', prompt: 'a seamless light grey studio backdrop with a subtle gradient' },
-    { id: 'bois', label: 'Table en bois clair', prompt: 'a light natural wood surface against a soft off-white wall' },
+    { id: 'blanc', group: 'Fond', label: 'Fond blanc studio', scene: 'a seamless pure white studio backdrop (#FFFFFF), with a soft natural contact shadow under the item', support: SAME_VIEW },
+    { id: 'gris', group: 'Fond', label: 'Fond gris clair', scene: 'a seamless light grey studio backdrop with a subtle vertical gradient and a soft natural shadow', support: SAME_VIEW },
+    { id: 'bois', group: 'Fond', label: 'Table en bois clair', scene: 'a light natural oak table top against a soft off-white wall, with a gentle natural shadow', support: SAME_VIEW },
+    { id: 'tapis', group: 'À plat', label: 'À plat sur tapis crème', worn: true, scene: 'a soft cream-coloured woven rug seen from directly above',
+      support: 'Present the item laid flat, neatly smoothed and symmetrical, photographed straight from directly above (top-down flat lay), filling most of the frame with a little even margin.' },
+    { id: 'cintre', group: 'Suspendu', label: 'Sur cintre, mur blanc', worn: true, scene: 'a plain warm-white wall, the item hanging on a simple light wooden hanger',
+      support: 'Present the item hanging naturally on the wooden hanger, straight and centred, photographed from the front at eye level, with natural folds and a soft shadow on the wall.' },
+    { id: 'mannequin_invisible', group: 'Mannequin', label: 'Mannequin invisible', worn: true, scene: 'a clean seamless pure white studio background',
+      support: 'Present the garment WORN on an invisible (ghost) mannequin: filled out in a natural 3D body shape, standing upright and vertical, photographed straight from the front at eye level. NOT laid flat, NOT a top-down view, no visible mannequin, person or support.' },
+    { id: 'mannequin_buste', group: 'Mannequin', label: 'Buste de couture', worn: true, scene: 'a clean seamless light studio background',
+      support: 'Present the garment WORN on a neutral matte light-grey dressmaker bust mannequin, standing upright, photographed straight from the front at eye level. NOT laid flat, NOT a top-down view.' },
+    { id: 'mannequin_complet', group: 'Mannequin', label: 'Mannequin complet', worn: true, scene: 'a clean seamless light studio background',
+      support: 'Present the garment WORN on a full neutral matte mannequin without a face, standing upright, photographed straight from the front, whole mannequin in frame. NOT laid flat, NOT a top-down view.' },
   ];
-  function studioPrompt(bgId) {
-    const bg = STUDIO_BACKGROUNDS.find((b) => b.id === bgId) || STUDIO_BACKGROUNDS[0];
+  const studioBackground = (id) => STUDIO_BACKGROUNDS.find((b) => b.id === id) || STUDIO_BACKGROUNDS[0];
+  // Titre de l'annonce → nom de l'objet pour l'IA (pas de guillemets, pas de retours à la ligne, court).
+  const studioSubject = (title) => String(title || '').replace(/["“”«»\r\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
+  function studioPrompt(bgId, opts = {}) {
+    const bg = studioBackground(bgId);
+    const name = studioSubject(opts.title);
+    const item = name ? `the item (a "${name}")` : 'the item';
+    const extra = String(opts.extra || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 300);
     return [
-      'Turn this photo into a professional, photorealistic product listing image for online resale (Vinted style).',
-      'CRITICAL — keep the item itself 100% identical to the source photo: exact same shape, proportions, colours, materials, fabric and texture, prints, patterns, logos, labels, text, stitching and any wear, marks or defects. Do NOT recolour, restyle, redesign, add or remove any part of it. You may ONLY replace the background and setting, adjust the lighting, remove dust, lint and hair, and add a soft natural shadow.',
-      `Scene: ${bg.prompt}.`,
-      'Composition: the whole item centred and fully visible, same viewpoint as the source photo.',
-      'Lighting: soft, even, diffused studio light with true-to-life colours.',
-      'Final image: ultra-sharp focus on the item, realistic, no added text, no watermark, no hands, no people, clean marketplace aesthetic.',
-    ].join(' ');
+      `Change the background and presentation of this product photo to ${bg.scene}, while keeping ${item} exactly the same.`,
+      'CRITICAL — the item must stay 100% identical to the source photo: exact same shape, size and proportions, exact same colours and shades, materials, fabric, knit and texture, prints and patterns, every logo, label, tag and piece of text (same letters, same position), buttons, zips, seams and stitching, and any wear, pilling, marks or defects. Do NOT recolour, restyle, redesign, add, remove or "improve" any part of it.'
+        + (bg.worn ? ' Only its presentation may change, as described below; its design stays exactly the same.' : ''),
+      bg.support,
+      'Lighting: soft, even, diffused professional studio light from the front and above, true-to-life colours with neutral white balance, no colour cast, no harsh glare.',
+      'Image quality: tack-sharp focus across the whole item, crisp fine details — fabric weave, knit, stitching and edges clearly visible — high resolution, natural photographic texture. No blur, no motion blur, no soft focus, no depth-of-field blur on the item, no over-smoothing, no plastic or CGI look, no noise.',
+      'Clean the scene only: remove dust, lint, hair and stray threads from the background and surface.',
+      'Do not add any text, watermark, logo, frame, border, hands, people, props or extra objects.',
+      extra ? `Additional request from the seller (only if it does not change the item itself): ${extra}` : '',
+    ].filter(Boolean).join(' ');
   }
   // Message clair pour une réponse de l'API Replicate (https://replicate.com/docs/reference/http).
   function replicateError(status, json) {
@@ -492,7 +516,7 @@
   }
 
   const api = {
-    STUDIO_MODEL, STUDIO_BACKGROUNDS, studioPrompt, replicateError,
+    STUDIO_MODEL, STUDIO_MODELS, STUDIO_UPSCALE, STUDIO_BACKGROUNDS, studioPrompt, studioSubject, replicateError,
     REFUSED_403, noteRefusal, refusalSummary,
     flightFromScripts, jsonAfter, parseRows, clean, readEditPage, buildDraft, buildCompletion, pickPhotoUrl,
     isFatalStatus, isTransientStatus, retry, apiHeaders, countToday, guardInfo,
