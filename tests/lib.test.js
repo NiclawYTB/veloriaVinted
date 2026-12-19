@@ -455,3 +455,28 @@ test('compteur studio : par mois, remis à zéro le mois suivant, texte clair', 
   assert.equal(VR.studioUsageText(u, jan), 'Aucune génération ce mois-ci.');
   assert.deepEqual(VR.studioUsage(u, 'standard', jan), { month: '2027-01', standard: 1, max: 0, sharpen: 0 });
 });
+
+test('studio : type d’objet deviné au titre, consignes adaptées, pas de mannequin pour un objet', () => {
+  assert.equal(VR.studioKind('Manette PS5 DualSense'), 'electronique');
+  assert.equal(VR.studioKind('Écouteurs sans fil'), 'electronique');
+  assert.equal(VR.studioKind('Jeu Pokémon Switch'), 'electronique');
+  assert.equal(VR.studioKind('Nike Air Max 90 T42'), 'chaussures');
+  assert.equal(VR.studioKind('Vansy pull'), 'vetement', 'mot entier seulement');
+  assert.equal(VR.studioKind(''), 'vetement');
+  const c = VR.studioPrompt('mannequin_invisible', { title: 'Console PS4 Slim 500 Go' });
+  assert.match(c, /pure white studio backdrop/, 'mannequin → fond blanc pour un objet');
+  assert.doesNotMatch(c, /mannequin/);
+  assert.match(c, /every button, port, slot and connector, screen content/);
+  assert.match(c, /buttons, ports and printed text clearly visible/);
+  const s = VR.studioPrompt('bois', { title: 'Baskets Adidas Samba' });
+  assert.match(s, /sole and its pattern/);
+  assert.match(VR.studioPrompt('bureau', { title: 'Manette Xbox' }), /tidy modern desk/);
+  assert.match(VR.studioPrompt('noir', { title: 'Game Boy Color' }), /matte-black/);
+  assert.match(VR.studioPrompt('mannequin_buste', { title: 'Pull Zara' }), /dressmaker bust/, 'vêtement : mannequin gardé');
+});
+
+test('studio : note d’aperçu (type détecté, décor remplacé)', () => {
+  assert.equal(VR.studioNote('mannequin_invisible', 'Console PS4'), '🎮 Objet / électronique détecté : fond blanc à la place de « Mannequin invisible ».');
+  assert.equal(VR.studioNote('blanc', 'Nike Dunk Low'), '👟 Chaussures détectées.');
+  assert.equal(VR.studioNote('cintre', 'Chemise lin'), '👕 Vêtement détecté.');
+});

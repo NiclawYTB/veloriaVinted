@@ -108,6 +108,7 @@ try {
   check('résultat gardé sur ce PC jusqu’au brouillon, en JPEG, marqué net', await sw.evaluate(() => chrome.storage.local.get('vr_studio_601').then((x) => /^data:image\/jpeg/.test(x.vr_studio_601 && x.vr_studio_601.dataUrl) && x.vr_studio_601.sharpened === true)));
   // Refaire : nouvelle génération pour cette annonce, l'image est remplacée, « Garder » reste coché.
   const nRedo = log.predictions.length;
+  check('aperçu : type d’objet détecté affiché', /👕 Vêtement détecté/.test(await panel.textContent('[data-studio-id="601"] .studio-state')));
   check('boutons Refaire et Télécharger affichés', await panel.isVisible('[data-redo="601"]') && /^data:image\/jpeg/.test(await panel.getAttribute('[data-dl="601"]', 'href')));
   await panel.click('[data-redo="601"]');
   await panel.waitForFunction(() => !document.querySelector('#studio-go').disabled, null, { timeout: 30000 });
