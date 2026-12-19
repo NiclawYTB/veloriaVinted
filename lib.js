@@ -474,6 +474,11 @@
     { id: 'blanc', group: 'Fond', label: 'Fond blanc studio', scene: 'a seamless pure white studio backdrop (#FFFFFF), with a soft natural contact shadow under the item', support: SAME_VIEW },
     { id: 'gris', group: 'Fond', label: 'Fond gris clair', scene: 'a seamless light grey studio backdrop with a subtle vertical gradient and a soft natural shadow', support: SAME_VIEW },
     { id: 'bois', group: 'Fond', label: 'Table en bois clair', scene: 'a light natural oak table top against a soft off-white wall, with a gentle natural shadow', support: SAME_VIEW },
+    { id: 'noir', group: 'Objet', label: 'Fond noir premium', scene: 'a deep matte-black seamless studio backdrop, perfectly even, with a subtle soft reflection under the item for a premium look', support: SAME_VIEW },
+    { id: 'bureau', group: 'Objet', label: 'Sur un bureau', scene: 'a tidy modern desk with a few minimal, tasteful decorative objects softly blurred in the background; warm, cosy lifestyle ambiance',
+      support: 'Place the item upright and stable on the desk surface, shown from a flattering eye-level three-quarter angle (NOT a flat top-down view), with a subtle soft reflection or shadow below it.' },
+    { id: 'vegetal', group: 'Objet', label: 'Devant des plantes', scene: 'a dense wall of green foliage (ferns, monstera leaves) softly out of focus with creamy bokeh',
+      support: 'Place the item on a small smooth pedestal in front of the foliage, upright and stable, shown from an eye-level three-quarter angle, with a subtle soft reflection just below it.' },
     { id: 'tapis', group: 'À plat', label: 'À plat sur tapis crème', worn: true, scene: 'a soft cream-coloured woven rug seen from directly above',
       support: 'Present the item laid flat, neatly smoothed and symmetrical, photographed straight from directly above (top-down flat lay), filling most of the frame with a little even margin.' },
     { id: 'cintre', group: 'Suspendu', label: 'Sur cintre, mur blanc', worn: true, scene: 'a plain warm-white wall, the item hanging on a simple light wooden hanger',
@@ -485,21 +490,41 @@
     { id: 'mannequin_complet', group: 'Mannequin', label: 'Mannequin complet', worn: true, scene: 'a clean seamless light studio background',
       support: 'Present the garment WORN on a full neutral matte mannequin without a face, standing upright, photographed straight from the front, whole mannequin in frame. NOT laid flat, NOT a top-down view.' },
   ];
+  // Type d'objet deviné au titre, pour protéger ce qui compte (écran et ports d'une console, semelle d'une basket…).
+  const KIND_RULES = [
+    ['electronique', /(?<![\p{L}\d])(console|playstation|ps[1-5]|psp|ps vita|xbox|nintendo|switch|wii|game ?boy|gameboy|3?ds|sega|manette|joy-?con|iphone|smartphone|samsung galaxy|pixel|tablette|ipad|kindle|casque|airpods|écouteurs|ecouteurs|enceinte|macbook|pc portable|ordinateur|clavier|souris|montre connectée|apple watch|appareil photo|canon|nikon|sony alpha|gopro|drone|jeu vidéo|jeu video|jeux vidéo|cartouche|lego)(?![\p{L}\d])/iu],
+    ['chaussures', /(?<![\p{L}\d])(baskets?|sneakers?|chaussures?|bottes?|bottines?|boots|escarpins?|sandales?|mocassins?|derbies|jordan|air max|air force|dunk|yeezy|new balance|converse|vans|tongs)(?![\p{L}\d])/iu],
+  ];
+  const studioKind = (title) => (KIND_RULES.find(([, re]) => re.test(String(title || ''))) || ['vetement'])[0];
+  const KIND_RULE_TEXT = {
+    vetement: 'CRITICAL — the garment must stay 100% identical to the source photo: exact same shape, size and proportions, exact same colours and shades, fabric, knit and texture, prints and patterns, every logo, label, tag and piece of text (same letters, same position), buttons, zips, seams and stitching, and any wear, pilling, marks or defects.',
+    chaussures: 'CRITICAL — the shoes must stay 100% identical to the source photo: exact same model, shape and proportions, exact same colours, materials (leather, suede, mesh, rubber), laces, sole and its pattern, stitching, every logo, label and piece of text, and any creases, scuffs, dirt or wear.',
+    electronique: 'CRITICAL — the product must stay 100% identical to the source photo: exact same model, shape and proportions, colours, materials and finish, every button, port, slot and connector, screen content, logos, labels, stickers and printed text (same letters, same position), and any scratches, scuffs, dents or wear. If it is boxed or a game, keep the box art and every printed text exactly as is.',
+  };
   const studioBackground = (id) => STUDIO_BACKGROUNDS.find((b) => b.id === id) || STUDIO_BACKGROUNDS[0];
   // Titre de l'annonce → nom de l'objet pour l'IA (pas de guillemets, pas de retours à la ligne, court).
   const studioSubject = (title) => String(title || '').replace(/["“”«»\r\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
+  // Ce que l'aperçu dit à l'utilisateur sur le type détecté et le décor réellement utilisé.
+  function studioNote(bgId, title) {
+    const kind = studioKind(title);
+    const asked = studioBackground(bgId);
+    const label = { electronique: '🎮 Objet / électronique détecté', chaussures: '👟 Chaussures détectées', vetement: '👕 Vêtement détecté' }[kind];
+    return kind === 'electronique' && asked.worn ? `${label} : fond blanc à la place de « ${asked.label} ».` : `${label}.`;
+  }
   function studioPrompt(bgId, opts = {}) {
-    const bg = studioBackground(bgId);
+    const kind = studioKind(opts.title);
+    // Un mannequin, un cintre ou un tapis n'a pas de sens pour un objet : fond blanc à la place.
+    const bg = kind === 'electronique' && studioBackground(bgId).worn ? STUDIO_BACKGROUNDS[0] : studioBackground(bgId);
     const name = studioSubject(opts.title);
     const item = name ? `the item (a "${name}")` : 'the item';
     const extra = String(opts.extra || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 300);
     return [
       `Change the background and presentation of this product photo to ${bg.scene}, while keeping ${item} exactly the same.`,
-      'CRITICAL — the item must stay 100% identical to the source photo: exact same shape, size and proportions, exact same colours and shades, materials, fabric, knit and texture, prints and patterns, every logo, label, tag and piece of text (same letters, same position), buttons, zips, seams and stitching, and any wear, pilling, marks or defects. Do NOT recolour, restyle, redesign, add, remove or "improve" any part of it.'
+      KIND_RULE_TEXT[kind] + ' Do NOT recolour, restyle, redesign, add, remove or "improve" any part of it.'
         + (bg.worn ? ' Only its presentation may change, as described below; its design stays exactly the same.' : ''),
       bg.support,
       'Lighting: soft, even, diffused professional studio light from the front and above, true-to-life colours with neutral white balance, no colour cast, no harsh glare.',
-      'Image quality: tack-sharp focus across the whole item, crisp fine details — fabric weave, knit, stitching and edges clearly visible — high resolution, natural photographic texture. No blur, no motion blur, no soft focus, no depth-of-field blur on the item, no over-smoothing, no plastic or CGI look, no noise.',
+      'Image quality: tack-sharp focus across the whole item, crisp fine details — ' + (kind === 'electronique' ? 'edges, buttons, ports and printed text' : kind === 'chaussures' ? 'materials, stitching, laces and sole' : 'fabric weave, knit, stitching and edges') + ' clearly visible — high resolution, natural photographic texture. No blur, no motion blur, no soft focus, no depth-of-field blur on the item, no over-smoothing, no plastic or CGI look, no noise.',
       'Clean the scene only: remove dust, lint, hair and stray threads from the background and surface.',
       'Do not add any text, watermark, logo, frame, border, hands, people, props or extra objects.',
       extra ? `Additional request from the seller (only if it does not change the item itself): ${extra}` : '',
@@ -534,7 +559,7 @@
   }
 
   const api = {
-    STUDIO_MODEL, STUDIO_MODELS, STUDIO_UPSCALE, STUDIO_BACKGROUNDS, studioPrompt, studioSubject, studioUsage, studioUsageText, replicateError,
+    STUDIO_MODEL, STUDIO_MODELS, STUDIO_UPSCALE, STUDIO_BACKGROUNDS, studioPrompt, studioSubject, studioKind, studioNote, studioUsage, studioUsageText, replicateError,
     REFUSED_403, noteRefusal, refusalSummary,
     flightFromScripts, jsonAfter, parseRows, clean, readEditPage, buildDraft, buildCompletion, pickPhotoUrl,
     isFatalStatus, isTransientStatus, retry, apiHeaders, countToday, guardInfo,

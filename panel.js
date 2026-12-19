@@ -325,7 +325,7 @@
           const after = row.querySelector('.after img, .after .ph');
           after.outerHTML = `<img src="${esc(r.dataUrl)}" alt="Couverture studio IA">`;
           row.querySelector('[data-dl]').href = r.dataUrl;
-          state.textContent = (r.warning ? `⚠ ${r.warning} — ` : '') + 'Compare avec l’original : l’article doit être identique (logos, couleurs, défauts).';
+          state.textContent = (r.note ? r.note + ' ' : '') + (r.warning ? `⚠ ${r.warning} — ` : '') + 'Compare avec l’original : l’article doit être identique (logos, couleurs, défauts).';
           row.querySelector('.studio-keep').hidden = false;
           row.querySelector('[data-keep]').checked = true;
           acts.hidden = false;

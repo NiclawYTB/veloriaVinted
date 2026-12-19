@@ -819,7 +819,7 @@ async function studioCover(msg, sender) {
   }
   const dataUrl = await blobToDataUrl(await toListingJpeg(blob));
   await chrome.storage.local.set({ [STUDIO_PREFIX + itemId]: { dataUrl, at: Date.now(), background: String(msg.background || ''), model, sharpened } });
-  return { ok: true, dataUrl, sharpened, warning };
+  return { ok: true, dataUrl, sharpened, warning, note: VR.studioNote(msg.background, msg.title) };
 }
 HANDLERS.studioCover = (msg, sender) => studioCover(msg, sender);
 // Couverture refusée dans l'aperçu, ou lot annulé : on l'oublie.
