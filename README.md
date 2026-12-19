@@ -39,7 +39,7 @@ Réglages du formulaire (mémorisés) :
 
 ![Formulaire](docs/3-formulaire.png)
 
-## Le panel en détail (v1.16.0)
+## Le panel en détail (v1.18.0)
 
 **Brouillons à valider** (en haut du panel) : chaque brouillon créé par une republication, avec « Vérifier ↗ » (ouvre le brouillon sur Vinted) et **« Accepter »**. Accepter publie le brouillon en arrière-plan puis, une fois la publication confirmée par Vinted, supprime définitivement l'ancienne annonce (jamais si elle est vendue ou réservée). Une confirmation est demandée, une publication à la fois, et rien n'est publié sans ton clic.
 
