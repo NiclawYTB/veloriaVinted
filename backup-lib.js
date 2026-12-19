@@ -6,6 +6,7 @@
   const Stock = isNode ? require('./stock-lib.js') : root.VPStock;
   const StockMoves = isNode ? require('./stock-movements-lib.js') : root.VPStockMoves;
   const Sales = isNode ? require('./sales-lib.js') : root.VPSales;
+  const CustomerCRM = isNode ? require('./customer-crm-lib.js') : root.VPCustomerCRM;
   const Expenses = isNode ? require('./expenses-lib.js') : root.VPExpenses;
   const Checklist = isNode ? require('./checklist-lib.js') : root.VPChecklist;
   const ListingTags = isNode ? require('./listing-tags-lib.js') : root.VPListingTags;
@@ -54,6 +55,14 @@
     if (!Array.isArray(value)) return { value: [], skipped: 0, invalid: value != null };
     const out = Sales.normalizeCollection(value);
     return { value: out, skipped: value.length - out.length };
+  }
+
+  function cleanCustomerCRM(value) {
+    if (!isPlainObject(value)) return { value: { schemaVersion: 1, customers: [], saleLinks: {}, interactions: [] }, skipped: 0, invalid: value != null };
+    const cleaned = CustomerCRM.normalizeState(value);
+    const before = (Array.isArray(value.customers) ? value.customers.length : 0) + (Array.isArray(value.interactions) ? value.interactions.length : 0) + (isPlainObject(value.saleLinks) ? Object.keys(value.saleLinks).length : 0);
+    const after = cleaned.customers.length + cleaned.interactions.length + Object.keys(cleaned.saleLinks).length;
+    return { value: cleaned, skipped: Math.max(0, before - after) };
   }
 
   function cleanExpenses(value) {
@@ -180,6 +189,7 @@
     { key: 'vp_stock_moves', label: 'Journal des mouvements de stock', clean: cleanStockMoves },
     { key: 'vp_procurement', label: 'Fournisseurs et approvisionnements', clean: cleanProcurement },
     { key: 'vp_sales', label: 'Ventes enregistrées', clean: cleanSales },
+    { key: 'vp_customer_crm', label: 'CRM acheteurs et historique commercial', clean: cleanCustomerCRM },
     { key: 'vp_sales_goals', label: 'Objectifs mensuels', clean: cleanGoals },
     { key: 'vp_expenses', label: 'Dépenses', clean: cleanExpenses },
     { key: 'vp_checklist', label: 'Listes de contrôle des annonces', clean: (v) => Checklist.normalizeManual(v) },
