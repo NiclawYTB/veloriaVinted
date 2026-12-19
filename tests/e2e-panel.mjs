@@ -506,6 +506,7 @@ try {
   check('429 : une seule requête de penderie, aucun nouvel essai', hits.filter((h) => h.path.startsWith('/api/v2/wardrobe')).length === 3);
   check('429 : les annonces restent affichées', await panel.locator('.card').count() === N);
   await panel.click('[data-tab="home"]');
+  await panel.mouse.move(5, 700); await panel.waitForTimeout(400); // fin des transitions d’onglet
   await panel.screenshot({ path: path.join(extDir, 'docs', '4-panel.png') });
   await panel.click('[data-tab="listings"]');
   await panel.mouse.move(5,700); await panel.waitForTimeout(400);

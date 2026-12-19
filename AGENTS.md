@@ -14,7 +14,7 @@ Extension Opera/Chrome **Manifest V3**, sans aucune dépendance ni étape de bui
   - 💶 **Ventes** : historique des ventes réelles, versements et après-vente (retours, remboursements), bénéfice, objectifs, temps avant vente, export CSV ;
   - 👥 **Acheteurs** : fiches manuelles, ventes associées et journal privé des interactions ;
   - 🧾 **Dépenses** : registre des dépenses et résultat net ;
-  - 📦 **Approvisionnement** : fournisseurs, lots et rentabilité des sources d’achat ;
+  - 🚚 **Approvisionnement** : fournisseurs, lots et rentabilité des sources d’achat ;
   - 🏷️ **Prix** : assistant de prix.
   - Menu **Outils** (exports, sauvegarde complète, rappel quotidien), mode sombre.
 - **Prochaine étape** : Leboncoin dans le même panel (lecture des annonces, puis publication croisée Vinted + Leboncoin). Voir « Feuille de route ».

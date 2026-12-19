@@ -3404,3 +3404,6 @@ body.dark {
 
 /* « Vérifier ↗ » est un lien présenté en bouton : pas de soulignement. */
 .pend a.btn { text-decoration: none; }
+
+/* Liens présentés en bouton (« Rapport du mois », « Vérifier ↗ »…) : jamais soulignés. */
+a.btn { text-decoration: none; }
