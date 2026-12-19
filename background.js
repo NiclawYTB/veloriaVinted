@@ -790,6 +790,12 @@ async function toListingJpeg(blob) {
   } catch (_) { return blob; }
 }
 
+// Chaque génération réussie est comptée (vr_studio_usage) pour suivre la dépense du mois.
+async function noteStudioUsage(kind) {
+  const cur = (await chrome.storage.local.get('vr_studio_usage')).vr_studio_usage;
+  await chrome.storage.local.set({ vr_studio_usage: VR.studioUsage(cur, kind, Date.now()) });
+}
+
 async function studioCover(msg, sender) {
   if (!sender || !sender.tab || sender.url !== chrome.runtime.getURL('panel.html')) return { ok: false, error: 'réservé au panel' };
   const itemId = String(msg.itemId || '');
@@ -805,10 +811,11 @@ async function studioCover(msg, sender) {
     input_image: src.dataUrl, aspect_ratio: 'match_input_image', output_format: 'png', safety_tolerance: 2,
   });
   if (!gen.ok) return gen;
+  await noteStudioUsage(msg.quality === 'max' ? 'max' : 'standard');
   let blob = gen.blob, sharpened = false, warning = null;
   if (msg.sharpen) {
     const up = await replicateRun(key, VR.STUDIO_UPSCALE, { image: await blobToDataUrl(blob) });
-    if (up.ok) { blob = up.blob; sharpened = true; } else warning = `Netteté + non appliquée : ${up.error}`;
+    if (up.ok) { blob = up.blob; sharpened = true; await noteStudioUsage('sharpen'); } else warning = `Netteté + non appliquée : ${up.error}`;
   }
   const dataUrl = await blobToDataUrl(await toListingJpeg(blob));
   await chrome.storage.local.set({ [STUDIO_PREFIX + itemId]: { dataUrl, at: Date.now(), background: String(msg.background || ''), model, sharpened } });
