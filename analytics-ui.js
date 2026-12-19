@@ -3,7 +3,7 @@
   const A = self.VPAnalytics;
   const root = document.getElementById('analytics-app');
   if (!root || !A) return;
-  const KEYS = ['vp_cache', 'vp_snaps', 'vp_sales', 'vp_listing_categories'];
+  const KEYS = ['vp_cache', 'vp_snaps', 'vp_sales', 'vp_listing_categories', 'vp_seen', 'vr_history'];
   const state = { days: 7, category: 'all', status: 'online', ranking: 'views' };
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const number = (v) => Number(v || 0).toLocaleString('fr-FR');
@@ -30,6 +30,12 @@
     const data = await chrome.storage.local.get(KEYS);
     const items = data.vp_cache && Array.isArray(data.vp_cache.items) ? data.vp_cache.items : [];
     const result = A.analyze({ items, snaps: data.vp_snaps || [], sales: data.vp_sales || [], categories: data.vp_listing_categories || {}, days: state.days });
+    const relistAt = self.VPLib && typeof self.VPLib.lastRelist === 'function' ? self.VPLib.lastRelist(data.vr_history || []) : {};
+    const visibility = A.visibilityScores({ items, seen: data.vp_seen || {}, relistAt, now: Date.now() });
+    const filteredIds = new Set(result.rows.filter((r) => (state.status === 'all' || r.status === state.status) && (state.category === 'all' || r.category === state.category)).map((r) => r.id));
+    const visibilityRows = visibility.rows.filter((r) => filteredIds.has(r.id));
+    const visibilityMeasured = visibilityRows.filter((r) => r.score != null);
+    const visibilityInsufficient = visibilityRows.length - visibilityMeasured.length;
     const matches = (r) => (state.status === 'all' || r.status === state.status) &&
       (state.category === 'all' || r.category === state.category);
     const filtered = result.rows.filter(matches);
@@ -51,6 +57,11 @@
       card(signed(result.summary.favouritesGain), 'Favoris gagnés', pct(result.summary.favouritesChangePercent) + ' · ' + result.summary.measuredFavouritesCount + ' annonces suivies') + '</div>' +
       '<section class="analytics-section"><h3>Classement des annonces</h3><div class="analytics-tabs"><button class="btn ' + (state.ranking === 'views' ? 'primary' : '') + '" data-ranking="views">Plus de vues</button><button class="btn ' + (state.ranking === 'favourites' ? 'primary' : '') + '" data-ranking="favourites">Plus de favoris</button></div>' +
       table(rankRows, state.ranking === 'views' ? 'views' : 'favourites', state.ranking === 'views' ? 'Vues' : 'Favoris') + '</section>' +
+      '<section class="analytics-section visibility-section"><h3>Indice de visibilité</h3>' +
+      '<p class="muted">Vues par jour comparées à la médiane des annonces de la même marque. L’âge commence à la première observation locale ou à la dernière republication connue : ce n’est pas une date de mise en ligne officielle, ni une probabilité de vente. 50 correspond à la médiane ; 75 représente environ deux fois ce rythme et 25 environ la moitié.</p>' +
+      '<div class="visibility-summary"><strong>' + visibilityMeasured.length + ' évaluée(s)</strong><span>' + visibilityInsufficient + ' sans référence suffisante</span></div>' +
+      (visibilityMeasured.length ? '<div class="visibility-list">' + visibilityMeasured.slice(0, 15).map((r) => '<div class="visibility-row"><span class="visibility-name"><b>' + esc(r.title) + '</b><small>' + esc(r.brand) + ' · ' + number(r.viewsPerDay) + ' vues/j · médiane ' + number(r.medianViewsPerDay) + '</small></span><span class="visibility-status ' + esc(r.band) + '">' + r.score + '/100 · ' + (r.band === 'low' ? 'À surveiller' : r.band === 'high' ? 'Au-dessus' : 'Dans la référence') + '</span></div>').join('') + '</div>' : '<p class="analytics-empty">Pas encore assez d’annonces comparables avec un historique d’observation suffisant.</p>') +
+      '<p class="analytics-footnote">La comparaison exige au moins 3 annonces comparables de la même marque et 3 jours d’observation. Les annonces sans données fiables ne reçoivent aucun score.</p></section>' +
       '<section class="analytics-section"><h3>Signaux à examiner</h3>' +
       '<div class="analytics-alert-grid"><article><h4>Peu ou pas de nouvelles vues</h4><p>' + lowGrowth.length + ' annonce(s) sans progression de vues sur la période.</p><p>À tester : vérifier le titre, la catégorie renseignée sur Vinted, le prix et la qualité de la première photo.</p>' + (lowGrowth.length ? '<ul>' + lowGrowth.slice(0, 8).map((r) => '<li>' + esc(r.title) + ' · ' + signed(r.viewsGain) + ' vues</li>').join('') + '</ul>' : '') + '</article>' +
       '<article><h4>Des vues, peu de favoris</h4><p>' + viewsNoFavourites.length + ' annonce(s) ont gagné des vues sans nouveau favori.</p><p>À tester : améliorer la photo principale, rendre le titre plus précis et comparer le prix demandé aux annonces similaires.</p>' + (viewsNoFavourites.length ? '<ul>' + viewsNoFavourites.slice(0, 8).map((r) => '<li>' + esc(r.title) + ' · +' + number(r.viewsGain) + ' vues</li>').join('') + '</ul>' : '') + '</article>' +

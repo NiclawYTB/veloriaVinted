@@ -25,7 +25,7 @@ Sources : [VintedCRM](https://vintedcrm.com/fonctionnalites/), [avis VintedCRM](
 ## Prochaines idées, par ordre d'intérêt
 
 ### Sans nouvelle requête (on peut les faire tout de suite)
-1. **Score de visibilité** : vues par jour depuis la mise en ligne connue, comparées à la médiane de la même marque. Le tri « annonces qui sous-performent » serait plus fin que le seul critère d'âge.
+1. **Score de visibilité** : réalisé dans l’onglet Analyse. Vues par jour depuis la première observation locale ou la dernière republication connue, comparées à la médiane de la même marque ; au moins 3 annonces comparables et 3 jours d’observation sont exigés. Aucun score si l’échantillon est insuffisant. Il ne s’agit ni d’une date officielle de mise en ligne ni d’une probabilité de vente.
 2. **Rappel quotidien** (`chrome.alarms` + notification) : « 5 annonces endormies, en relancer 3 aujourd'hui ? ». Un clic ouvre le panel pré-filtré. Jamais de lancement automatique.
 3. **Prix ronds et prix psychologiques** : signaler 20,00 € quand 19 € convertirait peut-être mieux. C'est une simple aide visuelle, sans promesse.
 4. **Photos** : alerte sur les annonces avec une seule photo (le panel connaît `photoCount`).
