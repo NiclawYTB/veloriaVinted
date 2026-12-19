@@ -461,7 +461,38 @@
     return { count: recent.length, since: Math.min(...recent.map((r) => r.at)), what: [...new Set(recent.map((r) => r.what))].slice(0, 4) };
   }
 
+  // Couverture « studio » par IA (Replicate, avec TA clé, à ta demande) : seule la photo de couverture
+  // est refaite, les vraies photos restent derrière. Consignes reprises de Photo Studio AI
+  // (NiclawYTB/photo-studio-ai, lib/promptOptions.js) : l'article ne doit pas changer, seulement le décor.
+  const STUDIO_MODEL = 'black-forest-labs/flux-kontext-pro';
+  const STUDIO_BACKGROUNDS = [
+    { id: 'blanc', label: 'Fond blanc studio', prompt: 'a seamless pure white studio backdrop' },
+    { id: 'gris', label: 'Fond gris clair', prompt: 'a seamless light grey studio backdrop with a subtle gradient' },
+    { id: 'bois', label: 'Table en bois clair', prompt: 'a light natural wood surface against a soft off-white wall' },
+  ];
+  function studioPrompt(bgId) {
+    const bg = STUDIO_BACKGROUNDS.find((b) => b.id === bgId) || STUDIO_BACKGROUNDS[0];
+    return [
+      'Turn this photo into a professional, photorealistic product listing image for online resale (Vinted style).',
+      'CRITICAL — keep the item itself 100% identical to the source photo: exact same shape, proportions, colours, materials, fabric and texture, prints, patterns, logos, labels, text, stitching and any wear, marks or defects. Do NOT recolour, restyle, redesign, add or remove any part of it. You may ONLY replace the background and setting, adjust the lighting, remove dust, lint and hair, and add a soft natural shadow.',
+      `Scene: ${bg.prompt}.`,
+      'Composition: the whole item centred and fully visible, same viewpoint as the source photo.',
+      'Lighting: soft, even, diffused studio light with true-to-life colours.',
+      'Final image: ultra-sharp focus on the item, realistic, no added text, no watermark, no hands, no people, clean marketplace aesthetic.',
+    ].join(' ');
+  }
+  // Message clair pour une réponse de l'API Replicate (https://replicate.com/docs/reference/http).
+  function replicateError(status, json) {
+    const detail = json && (json.detail || json.error || json.title);
+    if (status === 401 || status === 403) return 'Clé Replicate refusée : vérifie-la sur replicate.com/account/api-tokens.';
+    if (status === 402) return 'Crédit Replicate épuisé : ajoute du crédit sur replicate.com/account/billing.';
+    if (status === 429) return 'Replicate demande de ralentir (429) : réessaie dans une minute.';
+    if (status === 422) return `Photo refusée par le modèle${detail ? ' (' + String(detail).slice(0, 120) + ')' : ''}.`;
+    return `Replicate : échec${status ? ' HTTP ' + status : ' réseau'}${detail ? ' (' + String(detail).slice(0, 120) + ')' : ''}.`;
+  }
+
   const api = {
+    STUDIO_MODEL, STUDIO_BACKGROUNDS, studioPrompt, replicateError,
     REFUSED_403, noteRefusal, refusalSummary,
     flightFromScripts, jsonAfter, parseRows, clean, readEditPage, buildDraft, buildCompletion, pickPhotoUrl,
     isFatalStatus, isTransientStatus, retry, apiHeaders, countToday, guardInfo,

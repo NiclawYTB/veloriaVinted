@@ -250,6 +250,12 @@
         <label><input type="checkbox" name="shuffle"> Ordre aléatoire</label>
         <label><input type="checkbox" name="pauseAfterEach"> Me demander de vérifier chaque brouillon avant le suivant</label>
         <label><input type="checkbox" name="autoDelete"> Supprimer l’ancienne annonce dès que la nouvelle est en ligne</label>
+        <label><input type="checkbox" name="studio"> ✨ Couverture studio IA : refaire la photo de couverture (fond propre, belle lumière) ; tes vraies photos restent derrière</label>
+        <div id="studio-opts" class="studio-opts" hidden>
+          <label>Fond <select name="studioBg"><option value="blanc">Fond blanc studio</option><option value="gris">Fond gris clair</option><option value="bois">Table en bois clair</option></select></label>
+          <label>Clé Replicate <input type="password" name="replicateKey" autocomplete="off" spellcheck="false" placeholder="r8_…"></label>
+          <small class="muted">Environ 0,04 € par annonce, sur ton compte Replicate. La clé reste sur ce PC (jamais dans la sauvegarde). Tu vois chaque photo avant/après et tu choisis lesquelles garder.</small>
+        </div>
         <label id="relist-ai-row" hidden><input type="checkbox" name="applyAi"> <span id="relist-ai-label">Mettre les suggestions de l’IA dans les nouveaux brouillons</span></label>
       </div>
       <p class="muted">Ensuite, ouvre chaque brouillon sur Vinted et clique sur « Publier ». Dès que la nouvelle annonce est vue en ligne (sur sa page ou sur ton profil), l’ancienne est supprimée, une à la fois. En cas de doute, rien n’est supprimé.</p>
@@ -259,6 +265,18 @@
         <button id="relist-go" value="go" class="btn primary">Lancer</button>
       </div>
     </form>
+  </dialog>
+
+  <!-- Aperçu des couvertures studio IA : rien ne part sans ton choix -->
+  <dialog id="studio" class="studio-dlg">
+    <h2>Couvertures studio IA</h2>
+    <p class="muted">Vérifie que l’article est <b>exactement</b> le même (couleurs, logos, défauts) : Vinted demande des photos fidèles. Garde seulement celles qui le sont.</p>
+    <p id="studio-status" class="muted"></p>
+    <div id="studio-list" class="studio-list"></div>
+    <div class="dlg-acts">
+      <button id="studio-cancel" class="btn" type="button">Annuler</button>
+      <button id="studio-go" class="btn primary" type="button" disabled>Lancer la republication</button>
+    </div>
   </dialog>
 
   <!-- Échange avec une IA : export des annonces, import de ses propositions -->

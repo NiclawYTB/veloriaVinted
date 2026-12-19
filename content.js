@@ -354,13 +354,24 @@
       if (!page.photos.length) return await fail('aucune photo trouvée dans l’annonce.');
 
       // 2. Photos : la principale reste en tête, le reste est mélangé.
-      const photos = page.photos.slice(0, MAX_PHOTOS);
+      // Couverture studio IA acceptée dans le panel : en tête, les vraies photos derrière (toutes gardées).
+      const studioKey = 'vr_studio_' + job.itemId;
+      const studio = job.studio ? (await chrome.storage.local.get(studioKey))[studioKey] : null;
+      const studioUrl = studio && typeof studio.dataUrl === 'string' && studio.dataUrl.startsWith('data:image/') ? studio.dataUrl : null;
+      const photos = page.photos.slice(0, MAX_PHOTOS - (studioUrl ? 1 : 0));
       const rest = photos.slice(1);
       for (let i = rest.length - 1; i > 0; i--) { const j = randInt(i + 1); [rest[i], rest[j]] = [rest[j], rest[i]]; }
       const ordered = [photos[0], ...rest];
       const csrf = page.csrfToken || (await pageCsrf());
       const headers = () => VR.apiHeaders(capturedHeaders, csrf, readCookie('anon_id'));
       const photoIds = [];
+      if (studioUrl) {
+        await step('Couverture studio IA : envoi…');
+        const sblob = await (await fetch(studioUrl)).blob();
+        const up = await VR.retry(() => uploadPhoto(sblob, 0, page.uploadSessionId, headers()));
+        if (!up.ok) return await fail(httpMessage('Couverture studio', up), { fatal: !!up.fatal });
+        photoIds.push(up.value);
+      }
       for (let i = 0; i < ordered.length; i++) {
         const n = `Photo ${i + 1}/${ordered.length}`;
         await step(`${n} : téléchargement…`);
@@ -371,7 +382,7 @@
         if (!img.ok) return await fail(httpMessage(`${n} (téléchargement)`, img), { fatal: !!img.fatal });
         const blob = await processPhoto(img.value);
         await step(`${n} : envoi…`);
-        const up = await VR.retry(() => uploadPhoto(blob, i, page.uploadSessionId, headers()));
+        const up = await VR.retry(() => uploadPhoto(blob, photoIds.length, page.uploadSessionId, headers()));
         if (!up.ok) return await fail(httpMessage(n, up), { fatal: !!up.fatal });
         photoIds.push(up.value);
         ui.progress(i + 1, ordered.length + 1);
@@ -396,6 +407,7 @@
 
       ui.progress(1, 1);
       ui.status(`Brouillon créé ✓ (${plural(photoIds.length, 'photo')}).`);
+      if (studioUrl) chrome.storage.local.remove(studioKey); // utilisée : on ne la garde pas
       const r = await report({ ok: true, draftId, photos: photoIds.length, carried: carriedSummary(model), title: model.title });
       if (r && r.openDraft) {
         busy = false;

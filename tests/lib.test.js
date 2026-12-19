@@ -419,3 +419,15 @@ test('refus 403 : journal borné et bandeau des dernières 24 h non lues', () =>
   assert.equal(VR.refusalSummary([{ at: now - 3600e3, what: 'x' }], now - 60e3, now), null, 'déjà lu');
   assert.match(VR.REFUSED_403, /captcha/);
 });
+
+test('couverture studio : consigne qui garde l’article intact, fond choisi, erreurs Replicate claires', () => {
+  const p = VR.studioPrompt('bois');
+  assert.match(p, /100% identical/);
+  assert.match(p, /light natural wood/);
+  assert.match(VR.studioPrompt('inconnu'), /pure white/, 'fond inconnu : blanc');
+  assert.equal(VR.STUDIO_MODEL, 'black-forest-labs/flux-kontext-pro');
+  assert.match(VR.replicateError(401), /Clé Replicate refusée/);
+  assert.match(VR.replicateError(402), /Crédit Replicate épuisé/);
+  assert.match(VR.replicateError(422, { detail: 'NSFW' }), /NSFW/);
+  assert.match(VR.replicateError(0), /réseau/);
+});

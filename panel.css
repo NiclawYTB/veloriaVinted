@@ -3445,3 +3445,15 @@ body.dark .btn.danger { color: #ff8a7a; border-color: #7a2e26; }
 .msg.refusal { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
 .msg.refusal[hidden] { display: none; }
 .msg.refusal span { flex-basis: 100%; }
+
+/* Couverture studio IA : options dans Republier, aperçu avant/après. */
+.studio-opts { display: grid; gap: 6px; margin: 4px 0 8px 24px; }
+.studio-opts input[type="password"] { width: 100%; max-width: 340px; }
+.studio-dlg { width: min(760px, 94vw); }
+.studio-list { display: grid; gap: 10px; max-height: 60vh; overflow: auto; margin: 8px 0; }
+.studio-row { display: grid; grid-template-columns: 120px 120px 1fr; gap: 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+.studio-row figure { margin: 0; display: grid; gap: 4px; justify-items: center; }
+.studio-row img, .studio-row .ph { width: 120px; height: 150px; object-fit: cover; border-radius: 6px; background: var(--ph, #e5e7eb); display: block; }
+.studio-row figcaption { font-size: 11px; color: var(--muted); }
+.studio-main { display: grid; gap: 6px; }
+.studio-keep { display: inline-flex; gap: 6px; align-items: center; font-weight: 600; }
