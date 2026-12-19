@@ -270,6 +270,15 @@ try {
   await modal.locator('[name=shuffle]').uncheck();
   await modal.locator('[data-vr=go]').click();
   const started = await waitFor(async () => { const t = await text(page, '#vr-side'); return /Republication/.test(t) ? t : null; }, 10000);
+  // 11. Couverture studio IA préparée (et gardée) dans le panel pour la 1re annonce du lot :
+  // envoyée telle quelle en photo 1, puis toutes les vraies photos. (On la pose pendant l'attente du délai.)
+  const STUDIO_JPG = Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=', 'base64');
+  const studioPhotos0 = log.photos.length;
+  await sw.evaluate(async ({ id, dataUrl }) => {
+    const q = (await chrome.storage.local.get('vr_queue')).vr_queue;
+    q.items[0].studio = true;
+    await chrome.storage.local.set({ vr_queue: q, ['vr_studio_' + id]: { dataUrl, at: Date.now() } });
+  }, { id: String(B1), dataUrl: 'data:image/jpeg;base64,' + STUDIO_JPG.toString('base64') });
   check('7. lot lancé : panneau de suivi sur le profil', started && (await page.locator('.vr-modal').count()) === 0, oneLine(started));
   // Le lot attend le délai réglé depuis la dernière republication (la simple du scénario 4).
   const lastSingle = log.drafts[before.drafts - 1];
@@ -277,6 +286,12 @@ try {
   const gap1 = first && lastSingle ? Math.round((first.at - lastSingle.at) / 1000) : null;
   check('7. 1re annonce : brouillon créé dans un onglet de travail', first && context.pages().length === before.pages + 1);
   check('7. 1re annonce pas avant le délai depuis la dernière republication', gap1 >= 55, `écart : ${gap1} s`);
+  const sBatch = log.photos.slice(studioPhotos0).filter((x) => x.id && x.at <= first.at);
+  const sFile = sBatch[0] && multipart(sBatch[0].body, 'photo[file]');
+  check('11. couverture studio IA : envoyée telle quelle en photo 1, puis toutes les vraies photos, dans le brouillon en tête',
+    sFile && sFile.value === STUDIO_JPG.toString('latin1') && sFile.filename === 'photo_1.jpg' && sBatch.length === PHOTOS.length + 1
+      && first.body.draft.assigned_photos.length === PHOTOS.length + 1 && first.body.draft.assigned_photos[0].id === sBatch[0].id, `${sBatch.length} photos`);
+  check('11. couverture studio utilisée : effacée de ce PC', !(await storage())['vr_studio_' + B1]);
   st = await storage();
   check('7. réglages enregistrés et appliqués (1 min, ordre conservé)', st.vr_settings?.minDelayMin === 1 && st.vr_queue?.items.map((i) => Number(i.id)).join() === [B1, B2, B3].join());
   const countdown = await waitFor(async () => { const t = await text(page, '#vr-side'); return /Prochaine dans/.test(t) ? t : null; }, 15000);

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Vinted Relist",
-  "version": "1.19.0",
+  "version": "1.20.0",
   "description": "Extension Opera/Chrome pour gérer et republier ses annonces Vinted, analyser leur visibilité, suivre ses ventes, acheteurs, versements, retours, dépenses et approvisionnements, et estimer ses prix de vente (estimateur Cote).",
   "icons": {
     "16": "icons/icon16.png",
@@ -21,7 +21,8 @@
     "alarms",
     "scripting",
     "notifications",
-    "tabs"
+    "tabs",
+    "unlimitedStorage"
   ],
   "host_permissions": [
     "https://www.vinted.fr/*",
@@ -39,7 +40,10 @@
     "https://www.vinted.cz/*",
     "https://www.vinted.sk/*",
     "https://www.vinted.lt/*",
-    "https://*.vinted.net/*"
+    "https://*.vinted.net/*",
+    "https://api.replicate.com/*",
+    "https://replicate.delivery/*",
+    "https://*.replicate.delivery/*"
   ],
   "background": {
     "service_worker": "background.js"

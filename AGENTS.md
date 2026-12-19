@@ -124,13 +124,18 @@ npm test                 # tests unitaires + service worker simulé (≈ 3 s)
 npm run test:e2e-panel   # panel dans Chromium, faux vinted.fr (≈ 20 s)
 npm run test:e2e-autodelete   # suppression auto de l'ancienne depuis le panel (≈ 15 s)
 npm run test:e2e-accept       # « Accepter » un brouillon depuis le panel : publication puis suppression (≈ 20 s)
+npm run test:e2e-studio       # couverture studio IA : Replicate simulé, aperçu, lot (≈ 15 s)
 npm run test:e2e         # republication de bout en bout (≈ 5 min)
 ```
 
 - Les e2e ont besoin de `playwright-core` et d'un Chromium : variables `PLAYWRIGHT_CORE` et `CHROME_PATH` (valeurs par défaut adaptées au PC du propriétaire). Le DNS des vrais sites est bloqué dans les e2e : **aucun test ne doit toucher le vrai Vinted ou Leboncoin**.
 - Tout nouveau comportement a son test. Une correction de bug a un test qui échoue sans la correction.
 - Pour une page simulée, s'inspirer de `tests/e2e-panel.mjs` (`context.route`). Un onglet créé par `chrome.tabs.create` n'est pas intercepté par Playwright : ouvrir d'abord l'onglet du site avec `context.newPage()`.
-- **Lancer les 5 commandes, pas seulement `npm test`**, et après avoir fusionné `main` dans ta branche : la plupart des bugs trouvés en revue n'apparaissaient qu'en e2e ou après fusion. N'écrire dans la PR que les résultats réellement obtenus (nombre de vérifications).
+- **Lancer les 6 commandes, pas seulement `npm test`**, et après avoir fusionné `main` dans ta branche : la plupart des bugs trouvés en revue n'apparaissaient qu'en e2e ou après fusion. N'écrire dans la PR que les résultats réellement obtenus (nombre de vérifications).
+
+### Couverture studio IA (Replicate)
+
+Seul appel hors Vinted : `api.replicate.com` (API publique documentée), **seulement** quand l’utilisateur coche « Couverture studio IA » et avec **sa** clé. Une seule photo (la couverture) est envoyée ; il valide chaque résultat avant qu’il parte dans un brouillon ; les vraies photos sont toujours gardées. Ne jamais l’activer par défaut ni l’étendre à d’autres photos sans son accord. Tests : Replicate toujours simulé (`npm run test:e2e-studio`), aucune vraie clé.
 
 ### Pièges déjà rencontrés en revue (19/12/2026)
 
@@ -146,7 +151,7 @@ npm run test:e2e         # republication de bout en bout (≈ 5 min)
 
 - JavaScript simple, aucune dépendance, aucun bundler. Les fichiers `*-lib.js` sont purs (pas de DOM, pas de `chrome.*`) et chargés à la fois par le navigateur et par Node (motif UMD en bas de fichier).
 - Service worker : toute écriture de la file passe par `locked()`. Tout état qui doit survivre va dans `chrome.storage` (le worker s'endort).
-- Préfixes de stockage : `vr_` (republication), `vp_` (panel). Un futur module Leboncoin : `lbc_`. Clés du panel : `vp_cache` (dernière lecture), `vp_ui` (réglages d'affichage), `vp_seen` (premier jour où une annonce est vue), `vp_snaps` (une photo vues/favoris par jour, 45 j), `vp_purchase_costs`, `vp_stock_records`, `vp_stock_moves`, `vp_sales`, `vp_customer_crm`, `vp_pricing_settings`, `vp_pricing_history`, `vp_sales_goals`, `vp_expenses`, `vp_checklist`, `vp_listing_categories`, `vp_reminder_settings`, `vp_listing_tags`, `vp_ai_suggestions`, `vp_procurement`, `vp_ops_state`, `vr_refusals` / `vr_refusals_seen` (refus 403 des dernières actions, bandeau du panel ; `VR.noteRefusal`, `VR.refusalSummary`, message commun `VR.REFUSED_403`), `vp_modules` (cases « Mon activité » de l’Accueil : modules affichés, voir `VPDashboard.modules` ; jamais dans `vp_ui`, que l’onglet Annonces réécrit), `vp_restore_point`. Toute nouvelle clé s'ajoute ici **et** dans `SECTIONS` de `backup-lib.js`.
+- Préfixes de stockage : `vr_` (republication), `vp_` (panel). Un futur module Leboncoin : `lbc_`. Clés du panel : `vp_cache` (dernière lecture), `vp_ui` (réglages d'affichage), `vp_seen` (premier jour où une annonce est vue), `vp_snaps` (une photo vues/favoris par jour, 45 j), `vp_purchase_costs`, `vp_stock_records`, `vp_stock_moves`, `vp_sales`, `vp_customer_crm`, `vp_pricing_settings`, `vp_pricing_history`, `vp_sales_goals`, `vp_expenses`, `vp_checklist`, `vp_listing_categories`, `vp_reminder_settings`, `vp_listing_tags`, `vp_ai_suggestions`, `vp_procurement`, `vp_ops_state`, `vp_replicate_key` (clé Replicate de l’utilisateur : JAMAIS dans la sauvegarde, un log, un test ou le dépôt), `vr_studio_{id}` (couverture studio IA acceptée, effacée une fois le brouillon créé), `vr_refusals` / `vr_refusals_seen` (refus 403 des dernières actions, bandeau du panel ; `VR.noteRefusal`, `VR.refusalSummary`, message commun `VR.REFUSED_403`), `vp_modules` (cases « Mon activité » de l’Accueil : modules affichés, voir `VPDashboard.modules` ; jamais dans `vp_ui`, que l’onglet Annonces réécrit), `vp_restore_point`. Toute nouvelle clé s'ajoute ici **et** dans `SECTIONS` de `backup-lib.js`.
 - CSS du panel : couleurs uniquement par variables (`--card`, `--text`, `--line`, `--tint`…) pour que le mode sombre (`body.dark`) marche ; `[hidden]` est forcé en `display:none`.
 - MV3 : pas de script en ligne ni de `onclick=""` dans les pages de l'extension (CSP).
 - Toujours échapper le texte venu du site avant de l'insérer en HTML (`esc()`).

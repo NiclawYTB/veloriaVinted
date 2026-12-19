@@ -264,7 +264,70 @@
     f.elements.applyAi.checked = !!withAi;
     $('#relist-ai-label').textContent = `Mettre les suggestions de l’IA dans les nouveaux brouillons (${withAi} annonce${withAi > 1 ? 's' : ''})`;
     $('#relist-err').hidden = true;
+    f.elements.studio.checked = false;
+    $('#studio-opts').hidden = true;
+    f.elements.replicateKey.placeholder = (await chrome.storage.local.get('vp_replicate_key')).vp_replicate_key ? 'Clé enregistrée ✓ (colle une autre clé pour la remplacer)' : 'r8_…';
     $('#relist').showModal();
+  }
+
+  // ------------------------------------------------------------------ couverture studio IA
+  // Sur ta demande seulement : la couverture de chaque annonce est refaite par l'IA (ta clé Replicate),
+  // tu compares avant/après et tu gardes celles qui sont fidèles. Une génération à la fois.
+  const coverUrl = (it) => Object.values(it.fullSize || {})[0] || it.thumb || '';
+  function studioPreview(list, bg) {
+    const dlg = $('#studio'), box = $('#studio-list'), go = $('#studio-go'), st = $('#studio-status');
+    box.innerHTML = list.map((it) => `<div class="studio-row" data-studio-id="${esc(it.id)}">
+      <figure>${coverUrl(it) ? `<img src="${esc(coverUrl(it))}" alt="" referrerpolicy="no-referrer">` : '<span class="ph"></span>'}<figcaption>Avant</figcaption></figure>
+      <figure class="after"><span class="ph"></span><figcaption>Studio IA</figcaption></figure>
+      <div class="studio-main"><b>${esc(it.title)}</b><span class="studio-state muted">En attente…</span>
+        <label class="studio-keep" hidden><input type="checkbox" data-keep="${esc(it.id)}" checked> Garder cette couverture</label></div></div>`).join('');
+    go.disabled = true;
+    go.textContent = 'Lancer la republication';
+    st.textContent = `0/${list.length} générée(s)…`;
+    dlg.showModal();
+    return new Promise((resolve) => {
+      let over = false;
+      const made = new Set();
+      const finish = (value) => { over = true; dlg.close(); resolve(value); };
+      const drop = (ids) => ids.forEach((itemId) => send({ type: 'dropStudioCover', itemId }));
+      $('#studio-cancel').onclick = () => { drop([...made]); finish(null); };
+      dlg.oncancel = (e) => { e.preventDefault(); $('#studio-cancel').click(); };
+      const keepCount = () => [...box.querySelectorAll('[data-keep]:checked')].length;
+      const label = () => { const n = keepCount(); go.textContent = n ? `Lancer la republication (${n} couverture${n > 1 ? 's' : ''} IA)` : 'Lancer sans couverture IA'; };
+      box.onchange = label;
+      go.onclick = () => {
+        const kept = new Set([...box.querySelectorAll('[data-keep]:checked')].map((b) => b.dataset.keep));
+        drop([...made].filter((itemId) => !kept.has(itemId)));
+        finish(kept);
+      };
+      (async () => {
+        let n = 0;
+        for (const it of list) {
+          if (over) return;
+          const row = box.querySelector(`[data-studio-id="${CSS.escape(String(it.id))}"]`);
+          const state = row.querySelector('.studio-state');
+          state.textContent = 'Génération… (jusqu’à 1 min)';
+          const r = await send({ type: 'studioCover', itemId: it.id, url: coverUrl(it), background: bg });
+          if (over) { if (r && r.ok) drop([String(it.id)]); return; }
+          if (r && r.ok) {
+            made.add(String(it.id));
+            row.querySelector('.after .ph').outerHTML = `<img src="${esc(r.dataUrl)}" alt="Couverture studio IA">`;
+            state.textContent = 'Compare avec l’original : l’article doit être identique.';
+            row.querySelector('.studio-keep').hidden = false;
+          } else {
+            const err = (r && r.error) || 'pas de réponse de l’extension';
+            state.textContent = `⚠ ${err}`;
+            row.querySelector('[data-keep]').checked = false;
+            if (/Clé Replicate|Crédit Replicate|clé Replicate/.test(err)) { st.textContent = `Arrêt : ${err}`; break; } // inutile d'insister
+          }
+          n++;
+          st.textContent = `${n}/${list.length} traitée(s).`;
+        }
+        if (over) return;
+        go.disabled = false;
+        label();
+      })();
+    });
   }
 
   async function launchRelist() {
@@ -278,7 +341,17 @@
     const settings = VR.normalizeSettings(raw);
     await chrome.storage.local.set({ [SETTINGS_KEY]: settings });
     const ai = f.elements.applyAi.checked ? (await chrome.storage.local.get('vp_ai_suggestions')).vp_ai_suggestions || {} : {};
-    const items = data.items.filter((it) => selected.has(it.id)).map((it) => ({ ...P.relistPayload(it), edits: VPAi.editsFor(ai[String(it.id)]) }));
+    let items = data.items.filter((it) => selected.has(it.id)).map((it) => ({ ...P.relistPayload(it), edits: VPAi.editsFor(ai[String(it.id)]) }));
+    if (f.elements.studio.checked) {
+      const typed = f.elements.replicateKey.value.trim();
+      if (typed) { await chrome.storage.local.set({ vp_replicate_key: typed }); f.elements.replicateKey.value = ''; }
+      if (!typed && !(await chrome.storage.local.get('vp_replicate_key')).vp_replicate_key) {
+        const e = $('#relist-err'); e.hidden = false; e.textContent = 'Colle ta clé Replicate (replicate.com/account/api-tokens) pour la couverture studio IA.'; return;
+      }
+      const kept = await studioPreview(data.items.filter((it) => selected.has(it.id)), f.elements.studioBg.value);
+      if (!kept) return; // annulé : rien n'est lancé
+      items = items.map((it) => ({ ...it, studio: kept.has(String(it.id)) }));
+    }
     const r = await send({ type: 'startQueue', mode: 'worker', items, settings, origin: data.origin });
     if (!r || !r.ok) {
       const e = $('#relist-err');
@@ -470,6 +543,7 @@
     render();
   };
   $('#sel-go').onclick = openRelist;
+  $('#relist-form').addEventListener('change', (e) => { if (e.target.name === 'studio') $('#studio-opts').hidden = !e.target.checked; });
   $('#relist-form').addEventListener('submit', (e) => {
     if (e.submitter && e.submitter.value === 'go') { e.preventDefault(); launchRelist(); }
   });

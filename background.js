@@ -301,6 +301,7 @@ const HANDLERS = {
       fullSize: it.fullSize && typeof it.fullSize === 'object' ? it.fullSize : {},
       stats: it.stats && typeof it.stats === 'object' ? { views: Number(it.stats.views) || 0, favourites: Number(it.stats.favourites) || 0 } : null,
       edits: VR.cleanEdits(it.edits),
+      studio: it.studio === true, // couverture studio IA acceptée dans l’aperçu du panel
     }));
     if (!items.length) return { ok: false, error: 'aucune annonce valide' };
     const mode = msg.mode === 'tab' ? 'tab' : 'worker';
@@ -333,7 +334,7 @@ const HANDLERS = {
     const item = q.items.find((i) => i.id === c.itemId) || {};
     return {
       job: {
-        runId: q.runId, itemId: c.itemId, title: item.title, fullSize: item.fullSize || {}, edits: item.edits || null, reloaded: c.reloaded,
+        runId: q.runId, itemId: c.itemId, title: item.title, fullSize: item.fullSize || {}, edits: item.edits || null, studio: !!item.studio, reloaded: c.reloaded,
         mode: q.mode, index: q.items.findIndex((i) => i.id === c.itemId) + 1, total: q.items.length,
       },
     };
@@ -735,3 +736,53 @@ async function blobToDataUrl(blob) {
   }
   return `data:${blob.type || 'image/jpeg'};base64,${btoa(bin)}`;
 }
+
+// ------------------------------------------------------------------ couverture studio IA (panel)
+// À ta demande (case « Couverture studio IA » du panel), avec TA clé Replicate gardée sur ce PC
+// (vp_replicate_key, jamais dans la sauvegarde ni ailleurs). API publique documentée :
+// POST https://api.replicate.com/v1/models/{modèle}/predictions, puis GET urls.get jusqu'à la fin.
+// Le résultat (JPEG) est gardé dans vr_studio_{id} jusqu'à la création du brouillon.
+const STUDIO_PREFIX = 'vr_studio_';
+async function studioCover(msg, sender) {
+  if (!sender || !sender.tab || sender.url !== chrome.runtime.getURL('panel.html')) return { ok: false, error: 'réservé au panel' };
+  const itemId = String(msg.itemId || '');
+  if (!/^\d+$/.test(itemId)) return { ok: false, error: 'annonce invalide' };
+  const key = String((await chrome.storage.local.get('vp_replicate_key')).vp_replicate_key || '').trim();
+  if (!key) return { ok: false, error: 'Ajoute ta clé Replicate dans la fenêtre Republier.' };
+  const src = await HANDLERS.fetchImage({ url: String(msg.url || '') });
+  if (!src.ok) return { ok: false, error: `photo de couverture introuvable (${src.error || src.status})` };
+  const auth = { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' };
+  let pred, r;
+  try {
+    r = await fetch(`https://api.replicate.com/v1/models/${VR.STUDIO_MODEL}/predictions`, {
+      method: 'POST', headers: { ...auth, Prefer: 'wait=55' },
+      body: JSON.stringify({ input: { prompt: VR.studioPrompt(msg.background), input_image: src.dataUrl, aspect_ratio: 'match_input_image', output_format: 'jpg' } }),
+    });
+    pred = await r.json().catch(() => null);
+  } catch (e) { return { ok: false, error: VR.replicateError(0) }; }
+  if (!r.ok || !pred) return { ok: false, error: VR.replicateError(r.status, pred) };
+  for (let i = 0; i < 45 && pred && !['succeeded', 'failed', 'canceled'].includes(pred.status); i++) {
+    await new Promise((res) => setTimeout(res, 2000));
+    try {
+      const g = await fetch(pred.urls && pred.urls.get, { headers: auth });
+      if (!g.ok) return { ok: false, error: VR.replicateError(g.status, await g.json().catch(() => null)) };
+      pred = await g.json();
+    } catch (e) { return { ok: false, error: VR.replicateError(0) }; }
+  }
+  if (!pred || pred.status !== 'succeeded') return { ok: false, error: pred && pred.error ? `Replicate : ${String(pred.error).slice(0, 160)}` : 'Replicate : pas de résultat à temps.' };
+  const out = Array.isArray(pred.output) ? pred.output[0] : pred.output;
+  let u;
+  try { u = new URL(String(out)); } catch (_) { return { ok: false, error: 'Replicate : résultat illisible.' }; }
+  if (u.protocol !== 'https:' || !/(^|\.)replicate\.delivery$/.test(u.hostname)) return { ok: false, error: 'Replicate : adresse du résultat inattendue.' };
+  let dataUrl;
+  try {
+    const img = await fetch(u.href);
+    if (!img.ok) return { ok: false, error: `Replicate : téléchargement du résultat (HTTP ${img.status}).` };
+    dataUrl = await blobToDataUrl(await img.blob());
+  } catch (e) { return { ok: false, error: 'Replicate : téléchargement du résultat impossible.' }; }
+  await chrome.storage.local.set({ [STUDIO_PREFIX + itemId]: { dataUrl, at: Date.now(), background: String(msg.background || '') } });
+  return { ok: true, dataUrl };
+}
+HANDLERS.studioCover = (msg, sender) => studioCover(msg, sender);
+// Couverture refusée dans l'aperçu, ou lot annulé : on l'oublie.
+HANDLERS.dropStudioCover = async (msg) => { if (/^\d+$/.test(String(msg.itemId || ''))) await chrome.storage.local.remove(STUDIO_PREFIX + String(msg.itemId)); return { ok: true }; };
