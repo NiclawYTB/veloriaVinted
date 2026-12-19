@@ -207,10 +207,23 @@
     });
   }
 
+  // Doublons : la nouvelle version est en ligne (publiée à la main sur Vinted, ou suppression auto
+  // refusée) mais l'ancienne l'est encore. Le panel propose alors « Supprimer l'ancienne » (sur clic).
+  // Jamais une ancienne vendue, réservée ou masquée : seulement « online ».
+  function oldStillOnline(drafts, items, now) {
+    const byId = new Map((Array.isArray(items) ? items : []).map((it) => [String(it.id), it]));
+    return (Array.isArray(drafts) ? drafts : []).filter((d) => {
+      if (!d || d.dismissed || d.deleted || !(d.at > now - 30 * 864e5)) return false;
+      if (d.autoDelete && !d.deleteError) return false; // le panel la supprime tout seul à l'actualisation
+      const neu = byId.get(String(d.draftId)), old = byId.get(String(d.oldId));
+      return !!neu && neu.status !== 'draft' && !!old && old.status === 'online';
+    });
+  }
+
   const money = (n) => (n == null ? '—' : `${n.toFixed(2).replace('.', ',')} €`);
 
   const api = { PER_PAGE, MAX_PAGES, wardrobeUrl, normalizeItem, hasNextPage, mergeItems, stats, filterSort, money, statusOf,
-    updateSeen, snapshot, pushSnapshot, baseline, gains, lastRelist, staleInfo, brandStats, relistPayload, pendingDrafts };
+    updateSeen, snapshot, pushSnapshot, baseline, gains, lastRelist, staleInfo, brandStats, relistPayload, pendingDrafts, oldStillOnline };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.VPLib = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
