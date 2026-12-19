@@ -477,7 +477,7 @@
 
   function pageStatusMessage(st) {
     if (st === 401) return 'session Vinted expirée (401) : reconnecte-toi.';
-    if (st === 403) return 'Vinted bloque la page (403, protection ou captcha). Arrêt, ne force pas.';
+    if (st === 403) { sw({ type: 'noteRefusal', what: 'Page Vinted', status: 403 }); return 'Vinted bloque la page (403, protection ou captcha). Arrêt, ne force pas : ouvre vinted.fr, résous un éventuel captcha et réessaie plus tard.'; }
     if (st === 429) return 'Vinted demande de ralentir (429). Arrêt.';
     if (st === 404 || st === 410) return `annonce introuvable (${st}) : vendue ou supprimée ?`;
     return `la page a répondu ${st}.`;
@@ -1061,7 +1061,7 @@
   function httpMessage(what, r) {
     const s = r.status;
     if (s === 401) return `${what} : session Vinted expirée (401). Reconnecte-toi.`;
-    if (s === 403) return `${what} : Vinted a refusé la requête (403). Arrêt, réessaie plus tard sans insister.`;
+    if (s === 403) { sw({ type: 'noteRefusal', what: String(what).replace(/ \(.*$/, ''), status: 403 }); return `${what} : ${VR.REFUSED_403}`; }
     if (s === 429) return `${what} : Vinted demande de ralentir (429). Arrêt, réessaie dans un moment.`;
     return `${what} : échec (${s ? 'HTTP ' + s : 'réseau'}${r.error ? ', ' + r.error : ''}).`;
   }

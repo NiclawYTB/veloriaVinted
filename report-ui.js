@@ -6,6 +6,7 @@
   const money = (n) => (Number.isFinite(n) ? n.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' }) : '—');
   const thisMonth = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
   let report = null;
+  let pro = false; // « Je suis en micro-entreprise » (Accueil) : dépenses et résultat net
 
   const tile = (v, label, cls = '') => '<div class="report-tile ' + cls + '"><b>' + esc(v) + '</b><span>' + esc(label) + '</span></div>';
   const diff = (a, b, isMoney) => (a == null || b == null ? '' : ' <small>(' + (a - b >= 0 ? '+' : '−') + (isMoney ? money(Math.abs(a - b)) : Math.abs(a - b)) + ' vs ' + esc(report.previous.label) + ')</small>');
@@ -20,15 +21,15 @@
       '<p class="report-note">Du ' + esc(r.from) + ' au ' + esc(r.to) + ' · d’après les ventes et dépenses que tu as notées dans l’extension. Ce n’est pas un document comptable.</p>' +
       '<section><h2>Ventes</h2><div class="report-tiles">' +
         tile(s.salesCount, 'Ventes') + tile(money(r.collected), 'Encaissé (versements reçus)') +
-        tile(money(s.knownProfit), 'Bénéfice des ventes connu') + tile(money(s.net), 'Résultat net après dépenses', s.net != null && s.net < 0 ? 'neg' : '') + '</div>' +
-        '<p class="report-note">Ventes' + diff(s.salesCount, p.salesCount, false) + ' · bénéfice' + diff(s.knownProfit, p.knownProfit, true) + ' · résultat net' + diff(s.net, p.net, true) + '</p>' +
+        tile(money(s.knownProfit), 'Bénéfice des ventes connu') + (pro ? tile(money(s.net), 'Résultat net après dépenses', s.net != null && s.net < 0 ? 'neg' : '') : '') + '</div>' +
+        '<p class="report-note">Ventes' + diff(s.salesCount, p.salesCount, false) + ' · bénéfice' + diff(s.knownProfit, p.knownProfit, true) + (pro ? ' · résultat net' + diff(s.net, p.net, true) : '') + '</p>' +
         '<ul class="report-list">' +
           (s.incompleteProfitCount ? '<li>' + s.incompleteProfitCount + ' vente(s) sans tous les coûts : bénéfice inconnu, non compté.</li>' : '') +
           (r.pendingCount ? '<li>' + r.pendingCount + ' versement(s) encore en attente.</li>' : '') +
           (r.refundedAmount ? '<li>Remboursements effectués : ' + money(r.refundedAmount) + '.</li>' : '') +
           (r.cancelledCount ? '<li>' + r.cancelledCount + ' vente(s) annulée(s), exclue(s) des chiffres.</li>' : '') +
         '</ul></section>' +
-      '<section><h2>Dépenses</h2><div class="report-tiles">' + tile(money(r.expenses.total), 'Total') + tile(money(r.expenses.operating), 'Fonctionnement') + tile(money(r.expenses.stockPurchases), 'Achats de stock') + '</div>' +
+      (!pro ? '' : '<section><h2>Dépenses</h2><div class="report-tiles">' + tile(money(r.expenses.total), 'Total') + tile(money(r.expenses.operating), 'Fonctionnement') + tile(money(r.expenses.stockPurchases), 'Achats de stock') + '</div>') +
         (r.expenses.byCategory.length ? '<table class="report-table"><tbody>' + r.expenses.byCategory.map((c) => '<tr><td>' + esc(c.label) + '</td><td>' + money(c.total) + '</td></tr>').join('') + '</tbody></table>' : '<p class="report-note">Aucune dépense notée ce mois-ci.</p>') + '</section>' +
       (goalRows ? '<section><h2>Objectifs</h2><ul class="report-list">' + goalRows + '</ul></section>' : '') +
       (r.best.length ? '<section><h2>Meilleures ventes</h2><ol class="report-list">' + r.best.map((b) => '<li>' + esc(b.title) + ' · ' + money(b.profit) + ' de bénéfice</li>').join('') + '</ol></section>' : '') +
@@ -39,7 +40,8 @@
 
   async function load() {
     const month = $('#report-month').value || thisMonth();
-    const d = await chrome.storage.local.get(['vp_sales', 'vp_expenses', 'vp_sales_goals', 'vp_cache', 'vp_ui']);
+    const d = await chrome.storage.local.get(['vp_sales', 'vp_expenses', 'vp_sales_goals', 'vp_cache', 'vp_ui', ...self.VPDashboard.MODULE_KEYS]);
+    pro = self.VPDashboard.modules(d.vp_modules, d).pro;
     document.body.classList.toggle('dark', !!(d.vp_ui && d.vp_ui.theme === 'dark'));
     report = R.monthlyReport({ month, sales: d.vp_sales || [], expenses: d.vp_expenses || [], goals: d.vp_sales_goals || {}, items: d.vp_cache && Array.isArray(d.vp_cache.items) ? d.vp_cache.items : [], generatedAt: new Date().toISOString() });
     document.title = 'Rapport ' + report.label;

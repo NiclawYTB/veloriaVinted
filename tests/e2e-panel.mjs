@@ -95,7 +95,7 @@ try {
   const todoText = await panel.textContent('#dash .dash-todo');
   check('À faire : endormies, brouillons et réservées comptés', /3\s*annonces endormies/.test(todoText) && /1\s*brouillon à publier/.test(todoText) && /1\s*annonce réservée/.test(todoText), todoText);
   check('À faire : annonces sans prix d’achat', /\d+\s*annonces en ligne sans prix d’achat/.test(todoText));
-  check('Accueil : chiffres du mois', /Ce mois-ci/.test(await panel.textContent('#dash')) && /Résultat net/.test(await panel.textContent('#dash')));
+  check('Accueil : chiffres du mois', /Ce mois-ci/.test(await panel.textContent('#dash')) && /Encaissé/.test(await panel.textContent('#dash'))); // résultat net : seulement en micro-entreprise (vérifié plus bas)
   await panel.locator('.dash-customize summary').click();
   await panel.locator('[data-dashboard-widget="month"]').uncheck();
   await panel.waitForFunction(() => !document.querySelector('#dash .dash-month'));
@@ -108,6 +108,16 @@ try {
   await panel.locator('[data-dashboard-reset]').click();
   await panel.waitForFunction(async () => !(await chrome.storage.local.get('vp_ui')).vp_ui.dashboardWidgets);
   check('personnalisation : réinitialisation des blocs', await sw.evaluate(() => chrome.storage.local.get('vp_ui').then((x) => !x.vp_ui.dashboardWidgets)));
+  // « Mon activité » : par défaut l'essentiel Vinted seulement ; les modules s'activent par une case.
+  const proTabs = ['operations', 'customers', 'expenses', 'procurement'];
+  const hiddenNow = () => panel.evaluate((tabs) => tabs.filter((t) => document.querySelector(`.tabs [data-tab="${t}"]`).offsetParent === null), proTabs);
+  check('Mon activité : sans activité déclarée, onglets avancés et résultat net masqués', (await hiddenNow()).length === 4 && !/Résultat net/.test(await panel.textContent('#dash')) && !/Noter une dépense/.test(await panel.textContent('#dash')), String(await hiddenNow()));
+  for (const key of ['pro', 'procurement', 'customers', 'operations']) {
+    await panel.locator(`[data-module="${key}"]`).check();
+    await panel.waitForFunction((k) => document.querySelector(`[data-module="${k}"]`)?.checked, key);
+  }
+  await panel.waitForFunction(() => document.querySelector('.tabs [data-tab="expenses"]').offsetParent !== null && /Résultat net/.test(document.querySelector('#dash').textContent));
+  check('Mon activité : cases cochées → onglets et résultat net affichés, choix enregistré', (await hiddenNow()).length === 0 && await sw.evaluate(() => chrome.storage.local.get('vp_modules').then((x) => x.vp_modules.pro && x.vp_modules.procurement && x.vp_modules.customers && x.vp_modules.operations)));
   await sw.evaluate(async () => {
     const data = await chrome.storage.local.get(['vp_cache', 'vp_seen']);
     const cache = data.vp_cache;

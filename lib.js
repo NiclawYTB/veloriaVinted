@@ -443,7 +443,26 @@
     return { queue: { ...q, nextAt }, action: 'next', nextAt };
   }
 
+  // Refus 403 de Vinted (publication, suppression, brouillon, lecture). Le site passe maintenant par
+  // core.vinted.fr avec un en-tête de sécurité que l'extension n'envoie pas (et ne fabrique pas) :
+  // si les refus se répètent alors que le site marche, c'est sans doute ça. On n'insiste jamais.
+  const REFUSED_403 = 'Vinted a refusé (403). Ouvre vinted.fr : s’il y a un captcha, résous-le et attends avant de réessayer. Si ça se répète alors que le site marche normalement, Vinted a sans doute changé sa protection : fais-le à la main sur Vinted et envoie une nouvelle capture HAR pour mettre l’extension à jour.';
+
+  // Journal des refus (vr_refusals) : 20 au plus, 7 jours au plus.
+  function noteRefusal(list, entry, now) {
+    const keep = (Array.isArray(list) ? list : []).filter((r) => r && r.at > now - 7 * 864e5);
+    keep.push({ at: now, what: String((entry && entry.what) || 'Requête').slice(0, 60), status: Number(entry && entry.status) || 403 });
+    return keep.slice(-20);
+  }
+  // Bandeau du panel : refus des dernières 24 h non encore lus (après « Compris »).
+  function refusalSummary(list, seenAt, now) {
+    const recent = (Array.isArray(list) ? list : []).filter((r) => r && r.at > now - 864e5 && r.at > (Number(seenAt) || 0));
+    if (!recent.length) return null;
+    return { count: recent.length, since: Math.min(...recent.map((r) => r.at)), what: [...new Set(recent.map((r) => r.what))].slice(0, 4) };
+  }
+
   const api = {
+    REFUSED_403, noteRefusal, refusalSummary,
     flightFromScripts, jsonAfter, parseRows, clean, readEditPage, buildDraft, buildCompletion, pickPhotoUrl,
     isFatalStatus, isTransientStatus, retry, apiHeaders, countToday, guardInfo,
     normalizeSettings, autoDeleteCandidates, cleanEdits, applyEdits, withinWindow, nextRunAt, startAt, resumeAt, createQueue, nextPending, startItem, applyResult,
