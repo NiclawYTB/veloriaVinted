@@ -360,7 +360,8 @@
   }
 
   // ------------------------------------------------------------------ événements
-  const saveUi = () => chrome.storage.local.set({ [UI_KEY]: { status: ui.status, sort: ui.sort, view: ui.view, theme: ui.theme, manage: ui.manage, staleDays: ui.staleDays } });
+  // Fusion avec l’existant : vp_ui porte aussi les blocs de l’Accueil (dashboardWidgets), qu’on effaçait.
+  const saveUi = async () => { const prev = (await chrome.storage.local.get(UI_KEY))[UI_KEY]; await chrome.storage.local.set({ [UI_KEY]: { ...(prev && typeof prev === 'object' ? prev : {}), status: ui.status, sort: ui.sort, view: ui.view, theme: ui.theme, manage: ui.manage, staleDays: ui.staleDays } }); };
   $('#refresh').onclick = load;
   $('#q').oninput = (e) => { ui.q = e.target.value; render(); };
   $('#sort').onchange = (e) => { ui.sort = e.target.value; saveUi(); render(); };

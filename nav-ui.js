@@ -3,9 +3,12 @@
 (() => {
   const TABS = ['home', 'listings', 'analytics', 'operations', 'sales', 'customers', 'expenses', 'procurement', 'pricing'];
   let current = null;
+  let hidden = new Set(); // onglets des modules non activés dans « Mon activité » (Accueil)
+  const D = self.VPDashboard;
+  const shown = () => TABS.filter((t) => !hidden.has(t));
 
   function setTab(tab) {
-    if (!TABS.includes(tab)) tab = 'home';
+    if (!TABS.includes(tab) || hidden.has(tab)) tab = 'home';
     if (tab === current) return;
     current = tab;
     document.body.dataset.tab = tab;
@@ -28,8 +31,9 @@
   // Flèches gauche / droite pour passer d'un onglet à l'autre au clavier.
   document.querySelector('.tabs')?.addEventListener('keydown', (e) => {
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-    const i = TABS.indexOf(current);
-    const next = TABS[(i + (e.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length];
+    const list = shown();
+    const i = list.indexOf(current);
+    const next = list[(i + (e.key === 'ArrowRight' ? 1 : list.length - 1)) % list.length];
     setTab(next);
     document.querySelector('.tabs [data-tab="' + next + '"]')?.focus();
   });
@@ -40,5 +44,15 @@
     if (go.status != null || go.manage != null) document.dispatchEvent(new CustomEvent('vp:filter', { detail: { status: go.status, manage: go.manage } }));
   });
 
+  async function applyModules() {
+    if (!D || !D.modules) return;
+    const d = await chrome.storage.local.get(D.MODULE_KEYS);
+    hidden = new Set(D.hiddenTabs(D.modules(d.vp_modules, d)));
+    document.querySelectorAll('.tabs [data-tab]').forEach((b) => { b.hidden = hidden.has(b.dataset.tab); });
+    if (hidden.has(current)) setTab('home');
+  }
+  chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && changes.vp_modules) applyModules(); });
+
   setTab('home');
+  applyModules();
 })();

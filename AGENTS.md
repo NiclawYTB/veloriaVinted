@@ -7,7 +7,7 @@
 Extension Opera/Chrome **Manifest V3**, sans aucune dépendance ni étape de build : du JavaScript simple, chargé tel quel (`opera://extensions` → « Charger l'extension non empaquetée »). Usage **personnel** : un revendeur qui gère ses annonces Vinted.
 
 - **Republier** une annonce, seule ou par lots : chaque annonce devient un **brouillon complet** (photos, catégorie, marque, taille, état…). C'est l'utilisateur qui publie.
-- **Panel « Mes annonces »** (v1.16.0), ouvert au clic sur l'icône, organisé en **9 onglets** :
+- **Panel « Mes annonces »** (v1.17.0), ouvert au clic sur l'icône, organisé en **9 onglets** :
   - 🏠 **Accueil** : tableau de bord personnalisable (chiffres du mois, objectifs, liste « À faire » cliquable, courbes vues / favoris, chiffres des annonces) ;
   - 📦 **Annonces** : toutes les annonces, marques, recherche, filtres, tri, mode Gestion (coûts, bouton Estimer, stock et journal des mouvements, étiquettes privées, liste de contrôle), sélection et **lot de republication** ;
   - 📊 **Analyse** : classements, évolution et signaux des annonces à partir de l’historique local ;
@@ -135,7 +135,7 @@ npm run test:e2e         # republication de bout en bout (≈ 5 min)
 
 - JavaScript simple, aucune dépendance, aucun bundler. Les fichiers `*-lib.js` sont purs (pas de DOM, pas de `chrome.*`) et chargés à la fois par le navigateur et par Node (motif UMD en bas de fichier).
 - Service worker : toute écriture de la file passe par `locked()`. Tout état qui doit survivre va dans `chrome.storage` (le worker s'endort).
-- Préfixes de stockage : `vr_` (republication), `vp_` (panel). Un futur module Leboncoin : `lbc_`. Clés du panel : `vp_cache` (dernière lecture), `vp_ui` (réglages d'affichage), `vp_seen` (premier jour où une annonce est vue), `vp_snaps` (une photo vues/favoris par jour, 45 j), `vp_purchase_costs`, `vp_stock_records`, `vp_stock_moves`, `vp_sales`, `vp_customer_crm`, `vp_pricing_settings`, `vp_pricing_history`, `vp_sales_goals`, `vp_expenses`, `vp_checklist`, `vp_listing_categories`, `vp_reminder_settings`, `vp_listing_tags`, `vp_ai_suggestions`, `vp_procurement`, `vp_ops_state`, `vp_restore_point`. Toute nouvelle clé s'ajoute ici **et** dans `SECTIONS` de `backup-lib.js`.
+- Préfixes de stockage : `vr_` (republication), `vp_` (panel). Un futur module Leboncoin : `lbc_`. Clés du panel : `vp_cache` (dernière lecture), `vp_ui` (réglages d'affichage), `vp_seen` (premier jour où une annonce est vue), `vp_snaps` (une photo vues/favoris par jour, 45 j), `vp_purchase_costs`, `vp_stock_records`, `vp_stock_moves`, `vp_sales`, `vp_customer_crm`, `vp_pricing_settings`, `vp_pricing_history`, `vp_sales_goals`, `vp_expenses`, `vp_checklist`, `vp_listing_categories`, `vp_reminder_settings`, `vp_listing_tags`, `vp_ai_suggestions`, `vp_procurement`, `vp_ops_state`, `vp_modules` (cases « Mon activité » de l’Accueil : modules affichés, voir `VPDashboard.modules` ; jamais dans `vp_ui`, que l’onglet Annonces réécrit), `vp_restore_point`. Toute nouvelle clé s'ajoute ici **et** dans `SECTIONS` de `backup-lib.js`.
 - CSS du panel : couleurs uniquement par variables (`--card`, `--text`, `--line`, `--tint`…) pour que le mode sombre (`body.dark`) marche ; `[hidden]` est forcé en `display:none`.
 - MV3 : pas de script en ligne ni de `onclick=""` dans les pages de l'extension (CSP).
 - Toujours échapper le texte venu du site avant de l'insérer en HTML (`esc()`).

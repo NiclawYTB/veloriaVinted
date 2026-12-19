@@ -3407,3 +3407,11 @@ body.dark {
 
 /* Liens présentés en bouton (« Rapport du mois », « Vérifier ↗ »…) : jamais soulignés. */
 a.btn { text-decoration: none; }
+
+/* Onglets des modules non activés (« Mon activité », Accueil). */
+.tabs [hidden] { display: none !important; }
+/* « Mon activité » : cases des modules, en haut de l'Accueil. */
+.dash-activity { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 12px 16px; margin-bottom: 14px; border: 1px solid var(--line); border-radius: var(--radius, 7px); background: var(--card); }
+.dash-activity b { font-size: 13px; }
+.dash-activity label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
+.dash-activity .dash-note { flex-basis: 100%; margin: 0; }

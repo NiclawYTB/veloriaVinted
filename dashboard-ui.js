@@ -4,7 +4,7 @@
   const P = self.VPLib;
   const root = document.getElementById('dash');
   if (!root) return;
-  const KEYS = ['vp_cache', 'vp_snaps', 'vp_sales', 'vp_sales_goals', 'vp_expenses', 'vp_purchase_costs', 'vp_stock_records', 'vp_checklist', 'vp_seen', 'vp_ui', 'vr_history'];
+  const KEYS = ['vp_cache', 'vp_snaps', 'vp_sales', 'vp_sales_goals', 'vp_expenses', 'vp_purchase_costs', 'vp_stock_records', 'vp_checklist', 'vp_seen', 'vp_ui', 'vr_history', 'vp_modules', 'vp_procurement', 'vp_customer_crm', 'vp_ops_state'];
   const money = (n) => (n == null ? '—' : new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(n));
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const thisMonth = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
@@ -24,6 +24,10 @@
     const todo = D.todo({ items, staleIds, costs: d.vp_purchase_costs || {}, stock: d.vp_stock_records || {}, manual: (self.VPChecklist.normalizeManual(d.vp_checklist).value), sales: d.vp_sales || [] });
 
     const ui = d.vp_ui || {};
+    const mods = D.modules(d.vp_modules, d);
+    const activity = '<section class="dash-activity" aria-label="Mon activité"><b>Mon activité</b>' +
+      D.MODULES.map((x) => '<label title="' + esc(x.hint) + '"><input type="checkbox" data-module="' + x.key + '" ' + (mods[x.key] ? 'checked' : '') + '> ' + esc(x.label) + '</label>').join('') +
+      '<span class="dash-note">Coche seulement ce qui te concerne : le reste n’est pas affiché (rien n’est effacé).</span></section>';
     const widgets = ui.dashboardWidgets || { month: true, todo: true };
     const showMonth = widgets.month !== false;
     const showTodo = widgets.todo !== false;
@@ -58,7 +62,7 @@
         '<div class="goal-track"><i style="width:' + pct + '%"></i></div></div>';
     }).join('');
 
-    root.innerHTML =
+    root.innerHTML = activity +
       '<div class="dash-customize"><details><summary>Personnaliser l’accueil</summary>' +
         '<p class="dash-note">Choisis les blocs à afficher. Ton choix est enregistré sur cet appareil.</p>' +
         '<label><input type="checkbox" data-dashboard-widget="month" ' + (showMonth ? 'checked' : '') + '> Ce mois-ci</label>' +
@@ -70,10 +74,10 @@
         (showMonth ? '<section class="dash-card dash-month"><h2>Ce mois-ci <small>' + esc(monthName(month)) + '</small></h2>' +
           '<div class="dash-tiles">' + tile(m.salesCount, 'Ventes') + tile(money(m.revenue), 'Encaissé') +
             tile(money(m.knownProfit), 'Bénéfice des ventes') +
-            tile(money(m.net), 'Résultat net (après dépenses)', m.net != null && m.net < 0 ? 'neg' : '') + '</div>' +
+            (mods.pro ? tile(money(m.net), 'Résultat net (après dépenses)', m.net != null && m.net < 0 ? 'neg' : '') : '') + '</div>' +
           (m.incompleteProfitCount ? '<p class="dash-note">' + m.incompleteProfitCount + ' vente(s) sans tous les coûts ne comptent pas dans le bénéfice.</p>' : '') +
           (goalBars ? '<div class="dash-goals">' + goalBars + '</div>' : '<button class="link dash-link" data-go=\'{"tab":"sales"}\'>Fixer des objectifs pour le mois →</button>') +
-          '<div class="dash-actions"><button class="btn" data-go=\'{"tab":"sales"}\'>+ Noter une vente</button><button class="btn" data-go=\'{"tab":"expenses"}\'>+ Noter une dépense</button><a class="btn" href="report.html?month=' + esc(month) + '" target="_blank" data-report-link>📄 Rapport du mois</a></div></section>' : '') +
+          '<div class="dash-actions"><button class="btn" data-go=\'{"tab":"sales"}\'>+ Noter une vente</button>' + (mods.pro ? '<button class="btn" data-go=\'{"tab":"expenses"}\'>+ Noter une dépense</button>' : '') + '<a class="btn" href="report.html?month=' + esc(month) + '" target="_blank" data-report-link>📄 Rapport du mois</a></div></section>' : '') +
         (showTodo ? '<section class="dash-card dash-todo"><h2>À faire</h2>' +
           (!items.length ? '<p class="dash-note">Clique sur « Actualiser » en haut à droite pour lire tes annonces Vinted.</p>' :
             todo.length ? '<ul>' + todo.map((t) => '<li><button class="dash-todo-row" data-todo="' + t.key + '" data-go=\'' + esc(JSON.stringify(t.go)) + '\'><b>' + t.count + '</b><span>' + esc(t.label) + '</span><i aria-hidden="true">→</i></button></li>').join('') + '</ul>' :
@@ -87,6 +91,12 @@
   }
 
   root.addEventListener('change', async (e) => {
+    const mod = e.target.closest('[data-module]');
+    if (mod) {
+      const d = await chrome.storage.local.get(D.MODULE_KEYS);
+      await chrome.storage.local.set({ vp_modules: { ...D.modules(d.vp_modules, d), [mod.dataset.module]: mod.checked } });
+      return;
+    }
     const input = e.target.closest('[data-dashboard-widget]');
     if (!input) return;
     const stored = await chrome.storage.local.get('vp_ui');

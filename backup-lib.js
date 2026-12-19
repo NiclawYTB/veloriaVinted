@@ -197,6 +197,7 @@
     { key: 'vp_pricing_settings', label: 'Réglages de l’assistant de prix', clean: cleanPricingSettings },
     { key: 'vp_pricing_history', label: 'Historique des estimations de prix', clean: cleanPricingHistory },
     { key: 'vp_ui', label: 'Préférences d’affichage', clean: cleanUi },
+    { key: 'vp_modules', label: 'Mon activité (modules affichés)', clean: (v) => { const out = {}; let skipped = 0; if (!isPlainObject(v)) return { value: out, skipped: 0, invalid: v != null }; for (const k of ['pro', 'procurement', 'customers', 'operations']) { if (v[k] === undefined) continue; if (typeof v[k] === 'boolean') out[k] = v[k]; else skipped++; } return { value: out, skipped }; } },
     { key: 'vp_reminder_settings', label: 'Rappels quotidiens', clean: cleanReminderSettings },
     { key: 'vp_seen', label: 'Dates de première observation des annonces', clean: cleanSeen },
     { key: 'vp_snaps', label: 'Historique des vues et favoris', clean: cleanSnaps },
