@@ -106,6 +106,14 @@ try {
   check('Netteté + : le résultat passe par recraft-crisp-upscale', up && /models\/recraft-ai\/recraft-crisp-upscale\/predictions$/.test(up.url) && /^data:image\//.test(up.body.input.image));
   check('aperçu : avant et après affichés, « Garder » coché', await panel.locator('#studio-list .after img').count() === 1 && await panel.locator('[data-keep="601"]:checked').count() === 1 && /1 couverture IA/.test(await panel.textContent('#studio-go')));
   check('résultat gardé sur ce PC jusqu’au brouillon, en JPEG, marqué net', await sw.evaluate(() => chrome.storage.local.get('vr_studio_601').then((x) => /^data:image\/jpeg/.test(x.vr_studio_601 && x.vr_studio_601.dataUrl) && x.vr_studio_601.sharpened === true)));
+  // Refaire : nouvelle génération pour cette annonce, l'image est remplacée, « Garder » reste coché.
+  const nRedo = log.predictions.length;
+  check('boutons Refaire et Télécharger affichés', await panel.isVisible('[data-redo="601"]') && /^data:image\/jpeg/.test(await panel.getAttribute('[data-dl="601"]', 'href')));
+  await panel.click('[data-redo="601"]');
+  await panel.waitForFunction(() => !document.querySelector('#studio-go').disabled, null, { timeout: 30000 });
+  check('Refaire : une nouvelle génération (+ Netteté +), toujours gardée', log.predictions.length === nRedo + 2 && await panel.locator('[data-keep="601"]:checked').count() === 1);
+  const usage = await sw.evaluate(() => chrome.storage.local.get('vr_studio_usage').then((x) => x.vr_studio_usage));
+  check('compteur du mois : 2 en Max, 2 Netteté + (les échecs ne comptent pas)', usage && usage.max === 2 && usage.sharpen === 2 && !usage.standard);
   await panel.click('#studio-go');
   await panel.waitForFunction(() => !document.querySelector('#studio').open && !document.querySelector('#relist').open, null, { timeout: 10000 });
   const prefs = await sw.evaluate(() => chrome.storage.local.get('vp_studio_prefs').then((x) => x.vp_studio_prefs));

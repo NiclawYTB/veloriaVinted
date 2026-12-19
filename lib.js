@@ -505,6 +505,24 @@
       extra ? `Additional request from the seller (only if it does not change the item itself): ${extra}` : '',
     ].filter(Boolean).join(' ');
   }
+  // Compteur des générations du mois (ce que tu paies chez Replicate) : remis à zéro chaque mois.
+  function studioUsage(usage, kind, now) {
+    const d = new Date(now);
+    const month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    const u = usage && usage.month === month ? { ...usage } : { month, standard: 0, max: 0, sharpen: 0 };
+    if (kind) u[kind] = (Number(u[kind]) || 0) + 1;
+    return u;
+  }
+  function studioUsageText(usage, now) {
+    const u = studioUsage(usage, null, now);
+    const covers = u.standard + u.max;
+    if (!covers && !u.sharpen) return 'Aucune génération ce mois-ci.';
+    const parts = [`${covers} couverture${covers > 1 ? 's' : ''} générée${covers > 1 ? 's' : ''} ce mois-ci`];
+    if (u.max) parts.push(`dont ${u.max} en qualité Max`);
+    if (u.sharpen) parts.push(`${u.sharpen} Netteté +`);
+    return parts.join(', ') + '.';
+  }
+
   // Message clair pour une réponse de l'API Replicate (https://replicate.com/docs/reference/http).
   function replicateError(status, json) {
     const detail = json && (json.detail || json.error || json.title);
@@ -516,7 +534,7 @@
   }
 
   const api = {
-    STUDIO_MODEL, STUDIO_MODELS, STUDIO_UPSCALE, STUDIO_BACKGROUNDS, studioPrompt, studioSubject, replicateError,
+    STUDIO_MODEL, STUDIO_MODELS, STUDIO_UPSCALE, STUDIO_BACKGROUNDS, studioPrompt, studioSubject, studioUsage, studioUsageText, replicateError,
     REFUSED_403, noteRefusal, refusalSummary,
     flightFromScripts, jsonAfter, parseRows, clean, readEditPage, buildDraft, buildCompletion, pickPhotoUrl,
     isFatalStatus, isTransientStatus, retry, apiHeaders, countToday, guardInfo,

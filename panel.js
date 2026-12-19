@@ -270,6 +270,7 @@
     f.elements.studioQuality.value = sp.quality === 'max' ? 'max' : 'standard';
     f.elements.studioSharpen.checked = !!sp.sharpen;
     f.elements.studioExtra.value = typeof sp.extra === 'string' ? sp.extra : '';
+    $('#studio-usage').textContent = '📊 ' + VR.studioUsageText((await chrome.storage.local.get('vr_studio_usage')).vr_studio_usage, Date.now());
     $('#studio-opts').hidden = true;
     f.elements.replicateKey.placeholder = (await chrome.storage.local.get('vp_replicate_key')).vp_replicate_key ? 'Clé enregistrée ✓ (colle une autre clé pour la remplacer)' : 'r8_…';
     $('#relist').showModal();
@@ -285,14 +286,16 @@
       <figure>${coverUrl(it) ? `<img src="${esc(coverUrl(it))}" alt="" referrerpolicy="no-referrer">` : '<span class="ph"></span>'}<figcaption>Avant</figcaption></figure>
       <figure class="after"><span class="ph"></span><figcaption>Studio IA</figcaption></figure>
       <div class="studio-main"><b>${esc(it.title)}</b><span class="studio-state muted">En attente…</span>
-        <label class="studio-keep" hidden><input type="checkbox" data-keep="${esc(it.id)}" checked> Garder cette couverture</label></div></div>`).join('');
+        <label class="studio-keep" hidden><input type="checkbox" data-keep="${esc(it.id)}" checked> Garder cette couverture</label>
+        <div class="studio-acts" hidden><button type="button" class="btn" data-redo="${esc(it.id)}" title="Nouvelle génération (payante) : l’IA donne un résultat différent à chaque fois">↻ Refaire</button><a class="btn" data-dl="${esc(it.id)}" download="couverture-${esc(it.id)}.jpg">⬇ Télécharger</a></div></div></div>`).join('');
     go.disabled = true;
     go.textContent = 'Lancer la republication';
     st.textContent = `0/${list.length} générée(s)…`;
     dlg.showModal();
     return new Promise((resolve) => {
-      let over = false;
+      let over = false, busy = 0;
       const made = new Set();
+      const byId = new Map(list.map((it) => [String(it.id), it]));
       const finish = (value) => { over = true; dlg.close(); resolve(value); };
       const drop = (ids) => ids.forEach((itemId) => send({ type: 'dropStudioCover', itemId }));
       $('#studio-cancel').onclick = () => { drop([...made]); finish(null); };
@@ -305,32 +308,56 @@
         drop([...made].filter((itemId) => !kept.has(itemId)));
         finish(kept);
       };
+      // Une génération pour une ligne ; renvoie false s'il est inutile d'insister (clé, crédit).
+      async function generate(it) {
+        const id = String(it.id);
+        const row = box.querySelector(`[data-studio-id="${CSS.escape(id)}"]`);
+        const state = row.querySelector('.studio-state');
+        const acts = row.querySelector('.studio-acts');
+        state.textContent = 'Génération… (jusqu’à 1 min)';
+        acts.hidden = true;
+        busy++; go.disabled = true;
+        const r = await send({ type: 'studioCover', itemId: it.id, url: coverUrl(it), title: it.title, ...opts });
+        busy--;
+        if (over) { if (r && r.ok) drop([id]); return false; }
+        if (r && r.ok) {
+          made.add(id);
+          const after = row.querySelector('.after img, .after .ph');
+          after.outerHTML = `<img src="${esc(r.dataUrl)}" alt="Couverture studio IA">`;
+          row.querySelector('[data-dl]').href = r.dataUrl;
+          state.textContent = (r.warning ? `⚠ ${r.warning} — ` : '') + 'Compare avec l’original : l’article doit être identique (logos, couleurs, défauts).';
+          row.querySelector('.studio-keep').hidden = false;
+          row.querySelector('[data-keep]').checked = true;
+          acts.hidden = false;
+          return true;
+        }
+        const err = (r && r.error) || 'pas de réponse de l’extension';
+        state.textContent = `⚠ ${err}`;
+        if (!made.has(id)) row.querySelector('[data-keep]').checked = false;
+        else acts.hidden = false; // l'ancienne couverture reste utilisable
+        row.querySelector('[data-dl]').hidden = !made.has(id);
+        if (/Clé Replicate|Crédit Replicate|clé Replicate/.test(err)) { st.textContent = `Arrêt : ${err}`; return false; }
+        acts.hidden = false;
+        return true;
+      }
+      const ready = () => { if (!over && !busy) { go.disabled = false; label(); } };
+      box.onclick = async (e) => {
+        const b = e.target.closest('[data-redo]');
+        if (!b || busy) return;
+        await generate(byId.get(b.dataset.redo));
+        ready();
+      };
       (async () => {
         let n = 0;
         for (const it of list) {
           if (over) return;
-          const row = box.querySelector(`[data-studio-id="${CSS.escape(String(it.id))}"]`);
-          const state = row.querySelector('.studio-state');
-          state.textContent = 'Génération… (jusqu’à 1 min)';
-          const r = await send({ type: 'studioCover', itemId: it.id, url: coverUrl(it), title: it.title, ...opts });
-          if (over) { if (r && r.ok) drop([String(it.id)]); return; }
-          if (r && r.ok) {
-            made.add(String(it.id));
-            row.querySelector('.after .ph').outerHTML = `<img src="${esc(r.dataUrl)}" alt="Couverture studio IA">`;
-            state.textContent = (r.warning ? `⚠ ${r.warning} — ` : '') + 'Compare avec l’original : l’article doit être identique (logos, couleurs, défauts).';
-            row.querySelector('.studio-keep').hidden = false;
-          } else {
-            const err = (r && r.error) || 'pas de réponse de l’extension';
-            state.textContent = `⚠ ${err}`;
-            row.querySelector('[data-keep]').checked = false;
-            if (/Clé Replicate|Crédit Replicate|clé Replicate/.test(err)) { st.textContent = `Arrêt : ${err}`; break; } // inutile d'insister
-          }
+          const goOn = await generate(it);
+          if (over) return;
           n++;
           st.textContent = `${n}/${list.length} traitée(s).`;
+          if (!goOn) break;
         }
-        if (over) return;
-        go.disabled = false;
-        label();
+        ready();
       })();
     });
   }

@@ -444,3 +444,14 @@ test('couverture studio : consigne directe qui garde l’article, décor choisi,
   assert.match(VR.replicateError(422, { detail: 'NSFW' }), /NSFW/);
   assert.match(VR.replicateError(0), /réseau/);
 });
+
+test('compteur studio : par mois, remis à zéro le mois suivant, texte clair', () => {
+  const dec = Date.UTC(2026, 11, 19, 12), jan = Date.UTC(2027, 0, 2, 12);
+  let u = VR.studioUsage(null, 'standard', dec);
+  u = VR.studioUsage(u, 'max', dec);
+  u = VR.studioUsage(u, 'sharpen', dec);
+  assert.deepEqual(u, { month: '2026-12', standard: 1, max: 1, sharpen: 1 });
+  assert.equal(VR.studioUsageText(u, dec), '2 couvertures générées ce mois-ci, dont 1 en qualité Max, 1 Netteté +.');
+  assert.equal(VR.studioUsageText(u, jan), 'Aucune génération ce mois-ci.');
+  assert.deepEqual(VR.studioUsage(u, 'standard', jan), { month: '2027-01', standard: 1, max: 0, sharpen: 0 });
+});
