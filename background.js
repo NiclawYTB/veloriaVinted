@@ -437,6 +437,12 @@ const HANDLERS = {
     return { ok: true };
   }),
 
+  // Refus 403 noté pour le bandeau du panel (« Vinted a refusé… »). Jamais de nouvel essai automatique.
+  noteRefusal: (msg) => locked(async () => {
+    await chrome.storage.local.set({ vr_refusals: VR.noteRefusal(await getList('vr_refusals'), { what: msg.what, status: msg.status }, Date.now()) });
+    return { ok: true };
+  }),
+
   dismissDraft: (msg) => locked(async () => {
     const drafts = await getList(DRAFTS_KEY);
     await chrome.storage.local.set({ [DRAFTS_KEY]: drafts.map((d) => (d.draftId === String(msg.draftId) ? { ...d, dismissed: true } : d)) });
@@ -452,7 +458,7 @@ const PANEL_TAB_KEY = 'vp_tab';
 const PANEL_PATHS = [/^\/api\/v2\/users\/current$/, /^\/api\/v2\/wardrobe\/\d+\/items\?page=\d+&per_page=\d+&order=relevance$/];
 const PANEL_ERRORS = {
   401: 'Session Vinted expirée : reconnecte-toi sur vinted.fr.',
-  403: 'Vinted refuse la requête (403) : ouvre vinted.fr et vérifie qu’il n’y a pas de captcha.',
+  403: VR.REFUSED_403,
   429: 'Trop de requêtes (429) : attends quelques minutes avant d’actualiser.',
 };
 
@@ -526,6 +532,7 @@ async function panelFetch(msg) {
   const r = (res && res.result) || { status: 0 };
   if (r.login) return { ok: false, status: 401, error: 'Tu n’es pas connecté à Vinted dans ce navigateur.', origin };
   if (r.status === 200 && r.json) return { ok: true, status: 200, json: r.json, origin };
+  if (r.status === 403) await HANDLERS.noteRefusal({ what: 'Lecture des annonces', status: 403 });
   return { ok: false, status: r.status, error: PANEL_ERRORS[r.status] || r.error || `Réponse inattendue de Vinted (${r.status}).`, origin };
 }
 HANDLERS.panelFetch = (msg) => panelFetch(msg);
@@ -539,7 +546,10 @@ async function panelAutoDelete(msg, sender) {
   const oldId = String(msg.oldId || '');
   if (!/^\d+$/.test(oldId)) return { ok: false, error: 'annonce invalide' };
   const rec = (await getList(DRAFTS_KEY)).find((d) => d.oldId === oldId);
-  if (!rec || !rec.autoDelete || rec.deleted || rec.deleteError || rec.dismissed) return { ok: false, error: 'suppression non demandée pour cette annonce' };
+  // manual : ton clic « Supprimer l'ancienne » dans le panel (après confirmation), même sans l'option du lot
+  // et même après un refus noté. Sinon (suppression automatique), un refus n'est jamais retenté seul.
+  const manual = msg.manual === true;
+  if (!rec || rec.deleted || rec.dismissed || (!manual && (!rec.autoDelete || rec.deleteError))) return { ok: false, error: 'suppression non demandée pour cette annonce' };
   let tab;
   try { tab = await panelTab(); } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
   let res;
@@ -553,6 +563,7 @@ async function panelAutoDelete(msg, sender) {
     await HANDLERS.markDeleted({ oldId });
     return { ok: true };
   }
+  if (r.status === 403) await HANDLERS.noteRefusal({ what: 'Suppression', status: 403 });
   const error = PANEL_ERRORS[r.status] || (r.status === 200 ? 'réponse inattendue, suppression non confirmée' : `échec HTTP ${r.status}`);
   await HANDLERS.markDeleteFailed({ oldId, error });
   return { ok: false, error, status: r.status };

@@ -406,3 +406,16 @@ test('suggestions de l’IA acceptées : titre, description et prix remplacés d
   assert.equal(VR.applyEdits(model, null), model, 'sans suggestion : brouillon identique à l’annonce');
   assert.deepEqual(VR.applyEdits(model, { title: 'x'.repeat(101), price: 0, description: '   ' }), model, 'valeurs invalides ignorées, jamais tronquées');
 });
+test('refus 403 : journal borné et bandeau des dernières 24 h non lues', () => {
+  const now = Date.now();
+  let l = [];
+  for (let i = 0; i < 25; i++) l = VR.noteRefusal(l, { what: 'Publication', status: 403 }, now - (25 - i) * 1000);
+  assert.equal(l.length, 20);
+  l = VR.noteRefusal([{ at: now - 8 * 864e5, what: 'vieux', status: 403 }], { what: 'Suppression' }, now);
+  assert.deepEqual(l.map((r) => r.what), ['Suppression']);
+  const s = VR.refusalSummary([{ at: now - 2 * 864e5, what: 'a' }, { at: now - 3600e3, what: 'Publication' }, { at: now - 60e3, what: 'Suppression' }], 0, now);
+  assert.equal(s.count, 2);
+  assert.deepEqual(s.what, ['Publication', 'Suppression']);
+  assert.equal(VR.refusalSummary([{ at: now - 3600e3, what: 'x' }], now - 60e3, now), null, 'déjà lu');
+  assert.match(VR.REFUSED_403, /captcha/);
+});

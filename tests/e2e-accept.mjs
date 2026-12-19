@@ -24,7 +24,8 @@ const check = (name, ok, detail = '') => { results.push(!!ok); console.log(`${ok
 const ME = 4242;
 // 501 ancienne en ligne → brouillon 777.  502 ancienne VENDUE → brouillon 778.
 // 503 ancienne en ligne → brouillon 779 déjà publié à la main sur Vinted : ne doit PAS être proposé.
-const st = { 501: {}, 777: { is_draft: true }, 502: { is_closed: true }, 778: { is_draft: true }, 503: {}, 779: {} };
+// 505 → 781 et 506 → 782 : deux brouillons de plus pour « Tout accepter ».
+const st = { 501: {}, 777: { is_draft: true }, 502: { is_closed: true }, 778: { is_draft: true }, 503: {}, 779: {}, 505: {}, 781: { is_draft: true }, 506: {}, 782: { is_draft: true } };
 const item = (i) => ({
   id: i, title: `Article ${i}`, url: `/items/${i}-article`, user_id: ME, can_edit: true, is_draft: false, is_closed: false, is_reserved: false,
   view_count: 1, favourite_count: 0, price: { amount: '15', currency_code: 'EUR' }, brand: 'Marque', size: 'M', status: 'Bon état',
@@ -78,14 +79,14 @@ try {
   await vt.goto('https://www.vinted.fr/');
   const now = Date.now();
   const rec = (oldId, draftId) => ({ oldId: String(oldId), draftId: String(draftId), title: `Article ${oldId}`, at: now - 3600e3, autoDelete: false, deleted: false });
-  await sw.evaluate((drafts) => chrome.storage.local.set({ vr_drafts: drafts }), [rec(501, 777), rec(502, 778), rec(503, 779)]);
+  await sw.evaluate((drafts) => chrome.storage.local.set({ vr_drafts: drafts }), [rec(501, 777), rec(502, 778), rec(503, 779), rec(505, 781), rec(506, 782)]);
 
   const panel = await context.newPage();
   await panel.goto(`chrome-extension://${extId}/panel.html`);
-  await panel.waitForFunction(() => !document.querySelector('#refresh').disabled && document.querySelectorAll('#pending [data-accept]').length === 2, null, { timeout: 30000 })
+  await panel.waitForFunction(() => !document.querySelector('#refresh').disabled && document.querySelectorAll('#pending [data-accept]').length === 4, null, { timeout: 30000 })
     .catch(async (e) => { console.log('MSG:', await panel.textContent('#msg'), 'PENDING:', await panel.textContent('#pending')); throw e; });
-  check('liste « Brouillons à valider » : les 2 brouillons, avec Accepter', true);
-  check('brouillon déjà publié à la main sur Vinted : pas proposé', !(await panel.textContent('#pending')).includes('Article 503') && (await panel.textContent('#pending')).includes('· 2'));
+  check('liste « Brouillons à valider » : les 4 brouillons, avec Accepter, et « Tout accepter »', await panel.locator('[data-accept-all]').count() === 1);
+  check('brouillon publié à la main : pas à « Accepter », mais doublon proposé (Supprimer l’ancienne)', await panel.locator('[data-accept="779"]').count() === 0 && await panel.locator('[data-dup-delete="503"]').count() === 1);
   const txt = await panel.textContent('#pending');
   check('on annonce ce qui arrivera à l’ancienne (supprimée / gardée car vendue)', /l’ancienne sera supprimée/.test(txt) && /ancienne vendue : elle sera gardée/.test(txt), txt.replace(/\s+/g, ' ').slice(0, 200));
   if (process.env.SHOT) await panel.locator('#pending').screenshot({ path: process.env.SHOT });
@@ -112,10 +113,37 @@ try {
   await panel.click('[data-accept="778"]');
   await panel.waitForFunction(() => /⚠/.test(document.querySelector('#pending').textContent), null, { timeout: 40000 });
   check('refus de Vinted (403) : erreur affichée, rien supprimé', /403/.test(await panel.textContent('#pending')) && log.deletes.join() === '501');
+  await panel.waitForFunction(() => !document.querySelector('#refusal').hidden, null, { timeout: 10000 }).catch(() => {});
+  check('refus 403 : bandeau clair dans le panel (captcha, protection changée, capture HAR)', /Vinted a refusé 1 action/.test(await panel.textContent('#refusal')) && /capture HAR/.test(await panel.textContent('#refusal')));
+  await panel.click('[data-refusal-ok]');
+  await panel.waitForFunction(() => document.querySelector('#refusal').hidden);
+  check('bandeau : « Compris » le ferme', true);
   completionStatus = 200;
   await panel.click('[data-accept="778"]');
-  await panel.waitForFunction(() => /✓ Publiée/.test([...document.querySelectorAll('#pending .pend')].pop().textContent), null, { timeout: 40000 });
+  await panel.waitForFunction(() => /✓ Publiée/.test([...document.querySelectorAll('#pending .pend')].find((x) => /Article 778/.test(x.textContent)).textContent), null, { timeout: 40000 });
   check('ancienne vendue : brouillon publié, ancienne JAMAIS supprimée', log.completions.filter((c) => c.id === '778').length === 2 && log.deletes.join() === '501');
+
+  // Doublon : nouvelle publiée à la main, ancienne encore en ligne → « Supprimer l'ancienne » sur clic.
+  await panel.click('[data-dup-delete="503"]');
+  await panel.waitForFunction(() => !document.querySelector('[data-dup-delete="503"]'), null, { timeout: 20000 });
+  check('doublon : l’ancienne (503) supprimée sur clic, la ligne disparaît', log.deletes.includes('503') && !log.completions.some((c) => c.id === '779'));
+
+  // « Tout accepter » : une confirmation, puis un brouillon à la fois ; les anciennes en ligne supprimées.
+  await panel.click('[data-accept-all]');
+  await panel.waitForFunction(() => /2 brouillons publiés/.test(document.querySelector('#msg').textContent), null, { timeout: 120000 })
+    .catch(async (e) => { console.log('MSG:', await panel.textContent('#msg'), 'PENDING:', await panel.textContent('#pending')); throw e; });
+  const order = log.completions.map((c) => c.id).filter((id) => id === '781' || id === '782');
+  check('Tout accepter : 781 puis 782 publiés, un à la fois, anciennes 505 et 506 supprimées', order.join() === '781,782' && log.deletes.includes('505') && log.deletes.includes('506'));
+
+  // « ↻ Republier » sur une carte : la fenêtre Republier pour cette annonce seule.
+  await panel.click('[data-tab="listings"]');
+  await panel.waitForSelector('[data-relist-one]', { timeout: 20000 });
+  const one = await panel.getAttribute('[data-relist-one]', 'data-relist-one');
+  await panel.click(`[data-relist-one="${one}"]`);
+  await panel.waitForFunction(() => document.querySelector('#relist').open);
+  check('carte : « ↻ Republier » ouvre la fenêtre pour 1 annonce', /Republier 1 annonce\b/.test(await panel.textContent('#relist-title')));
+  await panel.evaluate(() => document.querySelector('#relist').close());
+  check('fenêtre fermée sans lancer : rien de sélectionné, aucune file', await panel.locator('.card.picked').count() === 0 && !(await sw.evaluate(() => chrome.storage.local.get('vr_queue').then((x) => x.vr_queue && x.vr_queue.items && x.vr_queue.items.length))));
 } finally {
   await context.close();
   rmSync(userDataDir, { recursive: true, force: true });

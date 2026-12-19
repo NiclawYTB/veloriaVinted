@@ -27,6 +27,7 @@
   let data = null; // { uid, login, origin, items, at }
   let ui = { q: '', status: 'all', sort: 'vinted', view: 'grid', theme: null, manage: false, staleDays: 14 };
   let seen = {}, snaps = [], relistAt = {}, queue = null, listingTags = {};
+  let acceptingAll = false, stopAll = false; // « Tout accepter » en cours / arrêt demandé
   let drafts = []; // vr_drafts : brouillons créés par la republication
   let tagFilter = 'all';
   let selecting = false;
@@ -221,7 +222,8 @@
         <label class="private-tag-control"><span>Étiquette privée</span><select data-private-tag="${esc(it.id)}" aria-label="Étiquette privée pour ${esc(it.title)}">${tagOptions}</select></label>
         <div class="eng"><span>👁 ${it.views}${it.gain ? ` <b class="${it.gain > 0 ? 'up' : 'down'}">${esc(signed(it.gain))}</b>` : ''}</span><span>♥ ${it.favourites}${it.favGain ? ` <b class="${it.favGain > 0 ? 'up' : 'down'}">${esc(signed(it.favGain))}</b>` : ''}</span>${ageTxt && !it.stale && it.age >= 3 ? `<span class="age">${esc(ageTxt)}</span>` : ''}</div>
         <div class="acts">
-          ${it.canEdit && it.status !== 'sold' ? `<a href="${esc(edit)}" target="_blank" rel="noopener" title="Le bouton ↻ Republier est sur cette page">Modifier / ↻</a>` : ''}
+          ${it.canEdit && it.status !== 'sold' ? `<a href="${esc(edit)}" target="_blank" rel="noopener" title="Ouvrir la page Modifier sur Vinted">Modifier ↗</a>` : ''}
+          ${can ? `<button type="button" data-relist-one="${esc(it.id)}" title="Republier cette annonce (brouillon à valider ensuite)">↻ Republier</button>` : ''}
         </div>
       </div></article>`;
   }
@@ -296,18 +298,23 @@
   function renderPending() {
     const box = $('#pending');
     const list = pendingDrafts();
-    box.hidden = !list.length;
-    if (!list.length) { box.innerHTML = ''; return; }
+    const dups = P.oldStillOnline(drafts, data && data.items, Date.now());
+    box.hidden = !list.length && !dups.length;
+    if (box.hidden) { box.innerHTML = ''; return; }
     const byId = new Map(((data && data.items) || []).map((it) => [String(it.id), it]));
     const origin = (data && data.origin) || 'https://www.vinted.fr';
+    const isBusy = (d) => d.publishing && Date.now() - d.publishing < 150000;
+    const acceptable = list.filter((d) => !d.published && !isBusy(d));
     const waiting = list.filter((d) => !d.published).length;
-    box.innerHTML = `<h2>Brouillons à valider <span class="muted">· ${waiting}</span></h2>` + list.map((d) => {
+    const head = `<h2>${list.length ? 'Brouillons à valider' : 'À finir'} <span class="muted">· ${waiting + dups.length}</span>
+      ${acceptable.length >= 2 && !acceptingAll ? `<button class="btn" data-accept-all>Tout accepter (${acceptable.length})</button>` : ''}
+      ${acceptingAll ? '<span class="muted">Publication une par une…</span> <button class="btn" data-accept-stop>Arrêter</button>' : ''}</h2>`;
+    const rows = list.map((d) => {
       const it = byId.get(String(d.draftId));
       const old = byId.get(String(d.oldId));
-      const busy = d.publishing && Date.now() - d.publishing < 150000;
       let state = '', btn = '';
       if (d.published) state = d.deleted ? '✓ Publiée · ancienne supprimée' : d.deleteError ? `✓ Publiée · ancienne NON supprimée : ${esc(d.deleteError)}` : '✓ Publiée';
-      else if (busy) state = 'Publication en cours…';
+      else if (isBusy(d)) state = 'Publication en cours…';
       else {
         if (d.publishError) state = `⚠ ${esc(d.publishError)}`;
         btn = `<button class="btn primary" data-accept="${esc(d.draftId)}">Accepter</button>`;
@@ -319,22 +326,98 @@
           <span class="muted">${it && it.price != null ? esc(P.money(it.price)) + ' · ' : ''}${d.published ? '' : oldNote}</span>
           ${state ? `<span class="pend-state">${state}</span>` : ''}</div>
         <a class="btn" href="${esc(origin)}/items/${esc(d.draftId)}/edit" target="_blank" rel="noopener">Vérifier ↗</a>${btn}</div>`;
-    }).join('');
+    });
+    // Doublons : la nouvelle est en ligne (souvent publiée à la main sur Vinted), l'ancienne aussi.
+    const dupRows = dups.map((d) => {
+      const it = byId.get(String(d.draftId)), old = byId.get(String(d.oldId));
+      return `<div class="pend dup">
+        ${old && old.thumb ? `<img src="${esc(old.thumb)}" alt="">` : '<span class="ph"></span>'}
+        <div class="pend-main"><b>${esc((old && old.title) || d.title || 'Annonce ' + d.oldId)}</b>
+          <span class="muted">Nouvelle version en ligne${it && it.price != null ? ' (' + esc(P.money(it.price)) + ')' : ''} · l’ancienne est encore en ligne : doublon</span>
+          ${d.deleteError ? `<span class="pend-state">⚠ suppression refusée : ${esc(d.deleteError)}</span>` : ''}</div>
+        <a class="btn" href="${esc(old && old.url ? old.url : origin + '/items/' + d.oldId)}" target="_blank" rel="noopener">Voir l’ancienne ↗</a>
+        <button class="btn" data-dup-keep="${esc(d.draftId)}" title="Ne plus proposer">Garder</button>
+        <button class="btn danger" data-dup-delete="${esc(d.oldId)}">Supprimer l’ancienne</button></div>`;
+    });
+    box.innerHTML = head + rows.join('') + dupRows.join('');
   }
+
+  // Confirmation et choix de suppression d'un brouillon (une ancienne vendue ou réservée n'est jamais supprimée).
+  function acceptPlan(d) {
+    const items = (data && data.items) || [];
+    const mine = items.find((it) => String(it.id) === String(d.draftId));
+    if (mine && mine.status !== 'draft') return { online: true };
+    const old = items.find((it) => String(it.id) === String(d.oldId));
+    return { deleteOld: !!old && old.status === 'online' && !d.deleted, title: (old && old.title) || d.title || '' };
+  }
+
+  // Bandeau : Vinted a refusé (403) des actions ces dernières 24 h. Rien n'est retenté tout seul.
+  async function renderRefusal() {
+    const st = await chrome.storage.local.get(['vr_refusals', 'vr_refusals_seen']);
+    const s = VR.refusalSummary(st.vr_refusals, st.vr_refusals_seen, Date.now());
+    const box = $('#refusal');
+    box.hidden = !s;
+    if (!s) return;
+    const at = new Date(s.since).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    box.innerHTML = `<b>⚠ Vinted a refusé ${s.count} action${s.count > 1 ? 's' : ''} depuis ${esc(at)}</b> (${esc(s.what.join(', '))}).
+      <span>${esc(VR.REFUSED_403.replace(/^Vinted a refusé \(403\)\. /, ''))}</span> <button class="btn" type="button" data-refusal-ok>Compris</button>`;
+  }
+  $('#refusal').addEventListener('click', (e) => { if (e.target.closest('[data-refusal-ok]')) chrome.storage.local.set({ vr_refusals_seen: Date.now() }); });
 
   async function acceptDraft(draftId) {
     const d = drafts.find((x) => x.draftId === draftId);
-    if (!d) return;
-    const items = (data && data.items) || [];
-    const mine = items.find((it) => String(it.id) === String(draftId));
-    if (mine && mine.status !== 'draft') { showMsg('Cette annonce est déjà en ligne sur Vinted : rien à publier.', 'info'); renderPending(); return; }
-    const old = items.find((it) => String(it.id) === String(d.oldId));
-    const deleteOld = !!old && old.status === 'online' && !d.deleted; // jamais une vendue ou réservée
-    const title = (old && old.title) || d.title || '';
-    if (deleteOld && !confirm(`Publier ce brouillon et supprimer DÉFINITIVEMENT l’ancienne annonce « ${title} » ?`)) return;
-    if (!deleteOld && !confirm('Publier ce brouillon ? (l’ancienne annonce n’est pas supprimée : elle est introuvable, vendue ou réservée)')) return;
-    const r = await send({ type: 'acceptDraft', draftId, deleteOld, origin: data && data.origin });
+    if (!d || acceptingAll) return;
+    const plan = acceptPlan(d);
+    if (plan.online) { showMsg('Cette annonce est déjà en ligne sur Vinted : rien à publier.', 'info'); renderPending(); return; }
+    if (plan.deleteOld && !confirm(`Publier ce brouillon et supprimer DÉFINITIVEMENT l’ancienne annonce « ${plan.title} » ?`)) return;
+    if (!plan.deleteOld && !confirm('Publier ce brouillon ? (l’ancienne annonce n’est pas supprimée : elle est introuvable, vendue ou réservée)')) return;
+    const r = await send({ type: 'acceptDraft', draftId, deleteOld: plan.deleteOld, origin: data && data.origin });
     if (!r || !r.ok) showMsg(`Publication impossible : ${(r && r.error) || 'pas de réponse de l’extension'}.`);
+  }
+
+  // « Tout accepter » : une seule confirmation, puis un brouillon à la fois (le suivant attend la fin du
+  // précédent, puis 6 à 12 s). Arrêt net à la première erreur ou sur « Arrêter ».
+  const recOf = async (draftId) => ((await chrome.storage.local.get('vr_drafts')).vr_drafts || []).find((x) => x.draftId === draftId);
+  async function acceptAll() {
+    const todo = pendingDrafts().filter((d) => !d.published && !(d.publishing && Date.now() - d.publishing < 150000));
+    if (todo.length < 2 || acceptingAll) return;
+    const plans = todo.map((d) => ({ d, plan: acceptPlan(d) })).filter((x) => !x.plan.online);
+    const dels = plans.filter((x) => x.plan.deleteOld).length;
+    if (!confirm(`Publier ${plans.length} brouillons, un par un ?\n${dels ? `${dels} ancienne${dels > 1 ? 's' : ''} encore en ligne ${dels > 1 ? 'seront supprimées' : 'sera supprimée'} DÉFINITIVEMENT après chaque publication confirmée.\n` : ''}Une ancienne vendue ou réservée est toujours gardée. Tu peux arrêter à tout moment.`)) return;
+    acceptingAll = true; stopAll = false; renderPending();
+    let done = 0;
+    try {
+      for (let i = 0; i < plans.length && !stopAll; i++) {
+        const { d, plan } = plans[i];
+        if (i) await sleep(6000 + Math.random() * 6000);
+        if (stopAll) break;
+        showMsg(`Publication ${i + 1}/${plans.length} : « ${plan.title || d.title || d.draftId} »…`, 'info');
+        const r = await send({ type: 'acceptDraft', draftId: d.draftId, deleteOld: plan.deleteOld, origin: data && data.origin });
+        if (!r || !r.ok) { showMsg(`Arrêt : ${(r && r.error) || 'pas de réponse de l’extension'}.`); return; }
+        let rec;
+        for (let t = 0; t < 85; t++) { // jusqu'à ~170 s (le service worker abandonne à 120 s)
+          await sleep(2000);
+          rec = await recOf(d.draftId);
+          if (!rec || rec.published || rec.publishError || !rec.publishing) break;
+        }
+        if (!rec || !rec.published) { showMsg(`Arrêt : « ${plan.title || d.draftId} » n’a pas été publié${rec && rec.publishError ? ` (${rec.publishError})` : ''}.`); return; }
+        done++;
+      }
+      showMsg(stopAll ? `Arrêté : ${done} brouillon${done > 1 ? 's' : ''} publié${done > 1 ? 's' : ''}.` : `${done} brouillon${done > 1 ? 's' : ''} publié${done > 1 ? 's' : ''}.`, 'info');
+    } finally { acceptingAll = false; renderPending(); }
+  }
+
+  async function deleteDuplicate(oldId) {
+    const d = drafts.find((x) => x.oldId === oldId && !x.deleted);
+    const old = ((data && data.items) || []).find((it) => String(it.id) === String(oldId));
+    if (!d || !old || old.status !== 'online') return;
+    if (!confirm(`La nouvelle version est en ligne. Supprimer DÉFINITIVEMENT l’ancienne annonce « ${old.title} » ?`)) return;
+    const r = await send({ type: 'panelAutoDelete', oldId, manual: true });
+    if (!r || !r.ok) { showMsg(`L’ancienne annonce n’a pas été supprimée : ${String((r && r.error) || 'erreur').replace(/\.$/, '')}.`); return; }
+    data.items = data.items.filter((it) => String(it.id) !== String(oldId));
+    await save(data);
+    showMsg('Ancienne annonce supprimée : plus de doublon.', 'info');
+    render();
   }
 
   function renderQueue() {
@@ -398,6 +481,16 @@
     render();
     $('#q').scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
+  // « ↻ Republier » sur une carte : la fenêtre Republier, pour cette annonce seule.
+  let oneShot = false;
+  $('#grid').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-relist-one]');
+    if (!b) return;
+    if (selecting) toggleSelecting(false);
+    selected.clear(); selected.add(b.dataset.relistOne); oneShot = true;
+    openRelist();
+  });
+  $('#relist').addEventListener('close', () => { if (oneShot) { oneShot = false; if (!selecting && selected.size) { selected.clear(); render(); } } });
   $('#grid').addEventListener('change', async (e) => {
     const tagSelect = e.target.closest('[data-private-tag]');
     if (tagSelect) {
@@ -457,6 +550,7 @@
   chrome.storage.onChanged.addListener((ch, area) => {
     if (area !== 'local') return;
     if (ch[QUEUE_KEY]) { queue = ch[QUEUE_KEY].newValue || null; renderQueue(); }
+    if (ch.vr_refusals || ch.vr_refusals_seen) renderRefusal();
     if (ch.vr_drafts) {
       const was = new Set(drafts.filter((d) => d.published).map((d) => d.draftId));
       drafts = ch.vr_drafts.newValue || [];
@@ -468,13 +562,23 @@
   });
   setInterval(renderQueue, 30000);
   setInterval(renderPending, 30000);
-  $('#pending').addEventListener('click', (e) => { const b = e.target.closest('[data-accept]'); if (b) { b.disabled = true; acceptDraft(b.dataset.accept).finally(() => { b.disabled = false; }); } });
+  $('#pending').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-accept]');
+    if (b) { b.disabled = true; acceptDraft(b.dataset.accept).finally(() => { b.disabled = false; }); return; }
+    if (e.target.closest('[data-accept-all]')) { acceptAll(); return; }
+    if (e.target.closest('[data-accept-stop]')) { stopAll = true; showMsg('Arrêt après la publication en cours…', 'info'); return; }
+    const del = e.target.closest('[data-dup-delete]');
+    if (del) { del.disabled = true; deleteDuplicate(del.dataset.dupDelete).finally(() => { del.disabled = false; }); return; }
+    const keep = e.target.closest('[data-dup-keep]');
+    if (keep) send({ type: 'dismissDraft', draftId: keep.dataset.dupKeep });
+  });
 
   // Au démarrage : affiche la dernière lecture tout de suite, relit si elle date de plus de 30 min.
   (async () => {
     const st = await chrome.storage.local.get([CACHE_KEY, UI_KEY, SEEN_KEY, SNAPS_KEY, QUEUE_KEY, HISTORY_KEY, REMINDER_KEY, TAGS_KEY, 'vr_drafts']);
     data = st[CACHE_KEY] || null;
     drafts = st.vr_drafts || [];
+    renderRefusal();
     ui = { ...ui, ...(st[UI_KEY] || {}) };
     if (!ui.theme) ui.theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
     seen = st[SEEN_KEY] || {};

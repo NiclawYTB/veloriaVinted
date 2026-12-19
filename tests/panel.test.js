@@ -336,3 +336,40 @@ test('pendingDrafts : un brouillon déjà en ligne (publié à la main) ou vendu
   assert.deepEqual(ids(P.pendingDrafts([r('10', { dismissed: true }), r('10', { at: now - 8 * 864e5 })], items, now)), []);
   assert.deepEqual(ids(P.pendingDrafts([r('10')], null, now)), ['10']); // liste pas encore chargée
 });
+
+test('oldStillOnline : nouvelle en ligne + ancienne encore en ligne = doublon à proposer', () => {
+  const now = Date.now();
+  const r = (oldId, draftId, extra = {}) => ({ oldId, draftId, at: now - 864e5, ...extra });
+  const items = [
+    { id: '1', status: 'online' }, { id: '10', status: 'online' }, // doublon
+    { id: '2', status: 'sold' }, { id: '20', status: 'online' },   // ancienne vendue : jamais
+    { id: '3', status: 'online' }, { id: '30', status: 'draft' },  // pas encore publiée
+    { id: '4', status: 'online' }, { id: '40', status: 'online' },
+    { id: '5', status: 'online' }, { id: '50', status: 'online' },
+  ];
+  const ids = (l) => l.map((d) => d.oldId);
+  assert.deepEqual(ids(P.oldStillOnline([r('1', '10'), r('2', '20'), r('3', '30')], items, now)), ['1']);
+  // Suppression auto prévue : le panel s'en charge ; refusée : on propose le bouton.
+  assert.deepEqual(ids(P.oldStillOnline([r('4', '40', { autoDelete: true }), r('5', '50', { autoDelete: true, deleteError: '403' })], items, now)), ['5']);
+  assert.deepEqual(ids(P.oldStillOnline([r('1', '10', { deleted: true }), r('1', '10', { dismissed: true }), r('1', '10', { at: now - 31 * 864e5 })], items, now)), []);
+  assert.deepEqual(P.oldStillOnline([r('1', '10')], null, now), []);
+});
+
+test('panelAutoDelete manuel (clic « Supprimer l’ancienne ») : permis sans option du lot et après un refus', async () => {
+  for (const rec of [draftRec({ autoDelete: false }), draftRec({ deleteError: '403' })]) {
+    const w = worker({ tabs: [{ id: 2, url: `${O}/` }], pageResult: { status: 200, json: { code: 0 } } });
+    w.local.vr_drafts = [rec];
+    assert.equal((await fromPanel(w, { type: 'panelAutoDelete', oldId: '11', manual: true })).ok, true);
+    assert.equal(w.local.vr_drafts[0].deleted, true);
+  }
+  // Jamais deux fois, jamais une ancienne écartée, jamais hors panel.
+  for (const rec of [draftRec({ deleted: true }), draftRec({ dismissed: true })]) {
+    const w = worker({ tabs: [{ id: 2, url: `${O}/` }], pageResult: { status: 200, json: { code: 0 } } });
+    w.local.vr_drafts = [rec];
+    assert.equal((await fromPanel(w, { type: 'panelAutoDelete', oldId: '11', manual: true })).ok, false);
+    assert.equal(w.calls.scripts.length, 0);
+  }
+  const w = worker({ tabs: [{ id: 2, url: `${O}/` }] });
+  w.local.vr_drafts = [draftRec({ autoDelete: false })];
+  assert.equal((await w.send({ type: 'panelAutoDelete', oldId: '11', manual: true })).ok, false);
+});
