@@ -252,9 +252,15 @@
         <label><input type="checkbox" name="autoDelete"> Supprimer l’ancienne annonce dès que la nouvelle est en ligne</label>
         <label><input type="checkbox" name="studio"> ✨ Couverture studio IA : refaire la photo de couverture (fond propre, belle lumière) ; tes vraies photos restent derrière</label>
         <div id="studio-opts" class="studio-opts" hidden>
-          <label>Fond <select name="studioBg"><option value="blanc">Fond blanc studio</option><option value="gris">Fond gris clair</option><option value="bois">Table en bois clair</option></select></label>
+          <label>Décor <select name="studioBg">
+            <optgroup label="Fond"><option value="blanc">Fond blanc studio</option><option value="gris">Fond gris clair</option><option value="bois">Table en bois clair</option></optgroup>
+            <optgroup label="Vêtement"><option value="mannequin_invisible">Mannequin invisible (porté, sans mannequin visible)</option><option value="mannequin_buste">Buste de couture</option><option value="mannequin_complet">Mannequin complet</option><option value="cintre">Sur cintre, mur blanc</option><option value="tapis">À plat sur tapis crème</option></optgroup>
+          </select></label>
+          <label>Qualité <select name="studioQuality"><option value="standard">Standard (Kontext Pro)</option><option value="max">Max : détails plus fins, plus cher (Kontext Max)</option></select></label>
+          <label><input type="checkbox" name="studioSharpen"> Netteté + : agrandit et rend net le résultat (petit coût en plus)</label>
+          <label>Consigne perso (facultatif) <input type="text" name="studioExtra" maxlength="300" placeholder="ex. lumière plus chaude, ombre plus marquée"></label>
           <label>Clé Replicate <input type="password" name="replicateKey" autocomplete="off" spellcheck="false" placeholder="r8_…"></label>
-          <small class="muted">Environ 0,04 € par annonce, sur ton compte Replicate. La clé reste sur ce PC (jamais dans la sauvegarde). Tu vois chaque photo avant/après et tu choisis lesquelles garder.</small>
+          <small class="muted">Coût à chaque génération, sur ton compte Replicate (prix sur la page de chaque modèle). La clé reste sur ce PC (jamais dans la sauvegarde). Tu vois chaque photo avant/après et tu choisis lesquelles garder.</small>
         </div>
         <label id="relist-ai-row" hidden><input type="checkbox" name="applyAi"> <span id="relist-ai-label">Mettre les suggestions de l’IA dans les nouveaux brouillons</span></label>
       </div>

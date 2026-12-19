@@ -39,9 +39,9 @@ Réglages du formulaire (mémorisés) :
 
 ![Formulaire](docs/3-formulaire.png)
 
-## Le panel en détail (v1.20.0)
+## Le panel en détail (v1.21.0)
 
-**✨ Couverture studio IA** (fenêtre Republier, case à cocher) : la photo de couverture est refaite par l’IA (fond blanc, gris clair ou bois clair, belle lumière) avec **ta clé Replicate** (environ 0,04 € par annonce, modèle flux-kontext-pro, consignes reprises de Photo Studio AI). Tu vois chaque photo **avant/après** et tu gardes seulement celles où l’article est identique ; la couverture gardée passe en tête du brouillon et **toutes les vraies photos restent derrière**. La clé reste sur ce PC (jamais dans la sauvegarde). Vinted demande des photos fidèles : vérifie bien chaque image.
+**✨ Couverture studio IA** (fenêtre Republier, case à cocher) : la photo de couverture est refaite par l’IA avec **ta clé Replicate** : fond blanc, gris clair, bois clair, ou pour les vêtements **mannequin invisible, buste, mannequin complet, cintre, à plat sur tapis**. Qualité Standard (Kontext Pro) ou Max (Kontext Max, détails plus fins), option **Netteté +** (recraft-crisp-upscale) et consigne perso ; tes réglages sont retenus. Les consignes suivent les conseils officiels de FLUX Kontext : l’article est nommé par le titre de l’annonce, et tout ce qui ne doit pas changer (couleurs, logos, étiquettes, défauts) est listé. Tu vois chaque photo **avant/après** et tu gardes seulement celles où l’article est identique ; la couverture gardée passe en tête du brouillon et **toutes les vraies photos restent derrière**. La clé reste sur ce PC (jamais dans la sauvegarde). Vinted demande des photos fidèles : vérifie bien chaque image.
 
 **Doublons et refus** : si une nouvelle version est en ligne (publiée à la main sur Vinted) alors que l’ancienne l’est encore, la liste propose **« Supprimer l’ancienne »** (sur clic, après confirmation ; jamais une vendue ou réservée) ou **« Garder »**. **« Tout accepter »** publie tous les brouillons un par un (une seule confirmation, arrêt à la première erreur ou sur « Arrêter »). Si Vinted refuse une action (403), un bandeau l’explique : captcha à résoudre, ou protection du site changée (faire à la main et envoyer une nouvelle capture HAR). Rien n’est retenté tout seul.
 

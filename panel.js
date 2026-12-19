@@ -265,6 +265,11 @@
     $('#relist-ai-label').textContent = `Mettre les suggestions de l’IA dans les nouveaux brouillons (${withAi} annonce${withAi > 1 ? 's' : ''})`;
     $('#relist-err').hidden = true;
     f.elements.studio.checked = false;
+    const sp = (await chrome.storage.local.get('vp_studio_prefs')).vp_studio_prefs || {};
+    if (sp.background && [...f.elements.studioBg.options].some((o) => o.value === sp.background)) f.elements.studioBg.value = sp.background;
+    f.elements.studioQuality.value = sp.quality === 'max' ? 'max' : 'standard';
+    f.elements.studioSharpen.checked = !!sp.sharpen;
+    f.elements.studioExtra.value = typeof sp.extra === 'string' ? sp.extra : '';
     $('#studio-opts').hidden = true;
     f.elements.replicateKey.placeholder = (await chrome.storage.local.get('vp_replicate_key')).vp_replicate_key ? 'Clé enregistrée ✓ (colle une autre clé pour la remplacer)' : 'r8_…';
     $('#relist').showModal();
@@ -274,7 +279,7 @@
   // Sur ta demande seulement : la couverture de chaque annonce est refaite par l'IA (ta clé Replicate),
   // tu compares avant/après et tu gardes celles qui sont fidèles. Une génération à la fois.
   const coverUrl = (it) => Object.values(it.fullSize || {})[0] || it.thumb || '';
-  function studioPreview(list, bg) {
+  function studioPreview(list, opts) {
     const dlg = $('#studio'), box = $('#studio-list'), go = $('#studio-go'), st = $('#studio-status');
     box.innerHTML = list.map((it) => `<div class="studio-row" data-studio-id="${esc(it.id)}">
       <figure>${coverUrl(it) ? `<img src="${esc(coverUrl(it))}" alt="" referrerpolicy="no-referrer">` : '<span class="ph"></span>'}<figcaption>Avant</figcaption></figure>
@@ -307,12 +312,12 @@
           const row = box.querySelector(`[data-studio-id="${CSS.escape(String(it.id))}"]`);
           const state = row.querySelector('.studio-state');
           state.textContent = 'Génération… (jusqu’à 1 min)';
-          const r = await send({ type: 'studioCover', itemId: it.id, url: coverUrl(it), background: bg });
+          const r = await send({ type: 'studioCover', itemId: it.id, url: coverUrl(it), title: it.title, ...opts });
           if (over) { if (r && r.ok) drop([String(it.id)]); return; }
           if (r && r.ok) {
             made.add(String(it.id));
             row.querySelector('.after .ph').outerHTML = `<img src="${esc(r.dataUrl)}" alt="Couverture studio IA">`;
-            state.textContent = 'Compare avec l’original : l’article doit être identique.';
+            state.textContent = (r.warning ? `⚠ ${r.warning} — ` : '') + 'Compare avec l’original : l’article doit être identique (logos, couleurs, défauts).';
             row.querySelector('.studio-keep').hidden = false;
           } else {
             const err = (r && r.error) || 'pas de réponse de l’extension';
@@ -348,7 +353,9 @@
       if (!typed && !(await chrome.storage.local.get('vp_replicate_key')).vp_replicate_key) {
         const e = $('#relist-err'); e.hidden = false; e.textContent = 'Colle ta clé Replicate (replicate.com/account/api-tokens) pour la couverture studio IA.'; return;
       }
-      const kept = await studioPreview(data.items.filter((it) => selected.has(it.id)), f.elements.studioBg.value);
+      const opts = { background: f.elements.studioBg.value, quality: f.elements.studioQuality.value, sharpen: f.elements.studioSharpen.checked, extra: f.elements.studioExtra.value.trim() };
+      await chrome.storage.local.set({ vp_studio_prefs: opts }); // retenus pour la prochaine fois
+      const kept = await studioPreview(data.items.filter((it) => selected.has(it.id)), opts);
       if (!kept) return; // annulé : rien n'est lancé
       items = items.map((it) => ({ ...it, studio: kept.has(String(it.id)) }));
     }

@@ -741,27 +741,21 @@ async function blobToDataUrl(blob) {
 // À ta demande (case « Couverture studio IA » du panel), avec TA clé Replicate gardée sur ce PC
 // (vp_replicate_key, jamais dans la sauvegarde ni ailleurs). API publique documentée :
 // POST https://api.replicate.com/v1/models/{modèle}/predictions, puis GET urls.get jusqu'à la fin.
-// Le résultat (JPEG) est gardé dans vr_studio_{id} jusqu'à la création du brouillon.
+// Schémas lus sur l'API Replicate le 19/12/2026 : flux-kontext-pro/max {prompt, input_image, aspect_ratio,
+// output_format jpg|png, safety_tolerance, prompt_upsampling, seed} ; recraft-crisp-upscale {image}.
+// Le résultat, réencodé en JPEG de qualité, est gardé dans vr_studio_{id} jusqu'à la création du brouillon.
 const STUDIO_PREFIX = 'vr_studio_';
-async function studioCover(msg, sender) {
-  if (!sender || !sender.tab || sender.url !== chrome.runtime.getURL('panel.html')) return { ok: false, error: 'réservé au panel' };
-  const itemId = String(msg.itemId || '');
-  if (!/^\d+$/.test(itemId)) return { ok: false, error: 'annonce invalide' };
-  const key = String((await chrome.storage.local.get('vp_replicate_key')).vp_replicate_key || '').trim();
-  if (!key) return { ok: false, error: 'Ajoute ta clé Replicate dans la fenêtre Republier.' };
-  const src = await HANDLERS.fetchImage({ url: String(msg.url || '') });
-  if (!src.ok) return { ok: false, error: `photo de couverture introuvable (${src.error || src.status})` };
+const STUDIO_MAX_SIDE = 2048; // au-delà, Vinted réduit de toute façon
+
+async function replicateRun(key, model, input) {
   const auth = { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' };
   let pred, r;
   try {
-    r = await fetch(`https://api.replicate.com/v1/models/${VR.STUDIO_MODEL}/predictions`, {
-      method: 'POST', headers: { ...auth, Prefer: 'wait=55' },
-      body: JSON.stringify({ input: { prompt: VR.studioPrompt(msg.background), input_image: src.dataUrl, aspect_ratio: 'match_input_image', output_format: 'jpg' } }),
-    });
+    r = await fetch(`https://api.replicate.com/v1/models/${model}/predictions`, { method: 'POST', headers: { ...auth, Prefer: 'wait=55' }, body: JSON.stringify({ input }) });
     pred = await r.json().catch(() => null);
   } catch (e) { return { ok: false, error: VR.replicateError(0) }; }
   if (!r.ok || !pred) return { ok: false, error: VR.replicateError(r.status, pred) };
-  for (let i = 0; i < 45 && pred && !['succeeded', 'failed', 'canceled'].includes(pred.status); i++) {
+  for (let i = 0; i < 60 && pred && !['succeeded', 'failed', 'canceled'].includes(pred.status); i++) {
     await new Promise((res) => setTimeout(res, 2000));
     try {
       const g = await fetch(pred.urls && pred.urls.get, { headers: auth });
@@ -774,14 +768,51 @@ async function studioCover(msg, sender) {
   let u;
   try { u = new URL(String(out)); } catch (_) { return { ok: false, error: 'Replicate : résultat illisible.' }; }
   if (u.protocol !== 'https:' || !/(^|\.)replicate\.delivery$/.test(u.hostname)) return { ok: false, error: 'Replicate : adresse du résultat inattendue.' };
-  let dataUrl;
   try {
     const img = await fetch(u.href);
     if (!img.ok) return { ok: false, error: `Replicate : téléchargement du résultat (HTTP ${img.status}).` };
-    dataUrl = await blobToDataUrl(await img.blob());
+    return { ok: true, blob: await img.blob() };
   } catch (e) { return { ok: false, error: 'Replicate : téléchargement du résultat impossible.' }; }
-  await chrome.storage.local.set({ [STUDIO_PREFIX + itemId]: { dataUrl, at: Date.now(), background: String(msg.background || '') } });
-  return { ok: true, dataUrl };
+}
+
+// PNG/WebP/très grand → JPEG 95 % d'au plus 2048 px : net, accepté par Vinted, pas trop lourd.
+async function toListingJpeg(blob) {
+  try {
+    const bmp = await createImageBitmap(blob);
+    const k = Math.min(1, STUDIO_MAX_SIDE / Math.max(bmp.width, bmp.height));
+    const w = Math.round(bmp.width * k), h = Math.round(bmp.height * k);
+    const c = new OffscreenCanvas(w, h);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(bmp, 0, 0, w, h);
+    return await c.convertToBlob({ type: 'image/jpeg', quality: 0.95 });
+  } catch (_) { return blob; }
+}
+
+async function studioCover(msg, sender) {
+  if (!sender || !sender.tab || sender.url !== chrome.runtime.getURL('panel.html')) return { ok: false, error: 'réservé au panel' };
+  const itemId = String(msg.itemId || '');
+  if (!/^\d+$/.test(itemId)) return { ok: false, error: 'annonce invalide' };
+  const key = String((await chrome.storage.local.get('vp_replicate_key')).vp_replicate_key || '').trim();
+  if (!key) return { ok: false, error: 'Ajoute ta clé Replicate dans la fenêtre Republier.' };
+  const src = await HANDLERS.fetchImage({ url: String(msg.url || '') });
+  if (!src.ok) return { ok: false, error: `photo de couverture introuvable (${src.error || src.status})` };
+  const model = VR.STUDIO_MODELS[msg.quality] || VR.STUDIO_MODEL;
+  // PNG en sortie : pas de double compression JPEG (on réencode une seule fois, à la fin).
+  const gen = await replicateRun(key, model, {
+    prompt: VR.studioPrompt(msg.background, { title: msg.title, extra: msg.extra }),
+    input_image: src.dataUrl, aspect_ratio: 'match_input_image', output_format: 'png', safety_tolerance: 2,
+  });
+  if (!gen.ok) return gen;
+  let blob = gen.blob, sharpened = false, warning = null;
+  if (msg.sharpen) {
+    const up = await replicateRun(key, VR.STUDIO_UPSCALE, { image: await blobToDataUrl(blob) });
+    if (up.ok) { blob = up.blob; sharpened = true; } else warning = `Netteté + non appliquée : ${up.error}`;
+  }
+  const dataUrl = await blobToDataUrl(await toListingJpeg(blob));
+  await chrome.storage.local.set({ [STUDIO_PREFIX + itemId]: { dataUrl, at: Date.now(), background: String(msg.background || ''), model, sharpened } });
+  return { ok: true, dataUrl, sharpened, warning };
 }
 HANDLERS.studioCover = (msg, sender) => studioCover(msg, sender);
 // Couverture refusée dans l'aperçu, ou lot annulé : on l'oublie.

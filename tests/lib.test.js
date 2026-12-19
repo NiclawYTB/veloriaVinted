@@ -420,12 +420,25 @@ test('refus 403 : journal borné et bandeau des dernières 24 h non lues', () =>
   assert.match(VR.REFUSED_403, /captcha/);
 });
 
-test('couverture studio : consigne qui garde l’article intact, fond choisi, erreurs Replicate claires', () => {
-  const p = VR.studioPrompt('bois');
+test('couverture studio : consigne directe qui garde l’article, décor choisi, titre nommé, erreurs claires', () => {
+  const p = VR.studioPrompt('bois', { title: 'Pull "Nike" gris\nM' });
+  assert.match(p, /^Change the background and presentation/);
+  assert.match(p, /while keeping the item \(a "Pull Nike gris M"\) exactly the same/);
   assert.match(p, /100% identical/);
-  assert.match(p, /light natural wood/);
-  assert.match(VR.studioPrompt('inconnu'), /pure white/, 'fond inconnu : blanc');
-  assert.equal(VR.STUDIO_MODEL, 'black-forest-labs/flux-kontext-pro');
+  assert.match(p, /oak table/);
+  assert.match(p, /same position, angle, framing/);
+  assert.match(p, /tack-sharp/);
+  assert.doesNotMatch(p, /Additional request/);
+  const m = VR.studioPrompt('mannequin_invisible', { extra: 'lumière plus chaude' });
+  assert.match(m, /invisible \(ghost\) mannequin/);
+  assert.match(m, /Only its presentation may change/);
+  assert.doesNotMatch(m, /same position, angle/);
+  assert.match(m, /Additional request from the seller \(only if it does not change the item itself\): lumière plus chaude/);
+  assert.match(VR.studioPrompt('inconnu'), /pure white studio backdrop/, 'décor inconnu : blanc');
+  assert.equal(VR.STUDIO_MODELS.standard, 'black-forest-labs/flux-kontext-pro');
+  assert.equal(VR.STUDIO_MODELS.max, 'black-forest-labs/flux-kontext-max');
+  assert.equal(VR.STUDIO_UPSCALE, 'recraft-ai/recraft-crisp-upscale');
+  assert.equal(new Set(VR.STUDIO_BACKGROUNDS.map((b) => b.id)).size, VR.STUDIO_BACKGROUNDS.length);
   assert.match(VR.replicateError(401), /Clé Replicate refusée/);
   assert.match(VR.replicateError(402), /Crédit Replicate épuisé/);
   assert.match(VR.replicateError(422, { detail: 'NSFW' }), /NSFW/);
