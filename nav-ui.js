@@ -1,7 +1,7 @@
 // Onglets du panel : une rubrique visible à la fois. Chargé en dernier.
 // Événements : « vp:tab » (rubrique affichée) pour les modules, « vp:go » (aller quelque part) depuis l'Accueil.
 (() => {
-  const TABS = ['home', 'listings', 'analytics', 'sales', 'expenses', 'procurement', 'pricing'];
+  const TABS = ['home', 'listings', 'analytics', 'operations', 'sales', 'expenses', 'procurement', 'pricing'];
   let current = null;
 
   function setTab(tab) {

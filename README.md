@@ -33,18 +33,23 @@ Réglages du formulaire (mémorisés) :
 - **limite par jour**, 50 au plus (8 par défaut) ;
 - **plage horaire** facultative (les plages de nuit sont gérées) ;
 - **ordre aléatoire** ;
+- **validation manuelle facultative** : mettre le lot en pause après chaque brouillon réussi, vérifier le résultat, puis cliquer sur « Reprendre » ;
+- **supprimer l’ancienne annonce dès que la nouvelle est en ligne** : faite dès que l’extension voit la nouvelle publiée (page de l’annonce, ton profil ou actualisation du panel), jamais sur une annonce vendue ou réservée ;
 - **mode** : brouillons seulement (voir « Limites »).
 
 ![Formulaire](docs/3-formulaire.png)
 
-## Le panel en détail (v1.13.0)
+## Le panel en détail (v1.15.0)
+
+**Brouillons à valider** (en haut du panel) : chaque brouillon créé par une republication, avec « Vérifier ↗ » (ouvre le brouillon sur Vinted) et **« Accepter »**. Accepter publie le brouillon en arrière-plan puis, une fois la publication confirmée par Vinted, supprime définitivement l'ancienne annonce (jamais si elle est vendue ou réservée). Une confirmation est demandée, une publication à la fois, et rien n'est publié sans ton clic.
 
 Refonte visuelle (v1.1.0) : interface type tableau de bord, système de design unifié (couleurs, espacements, rayons, ombres en variables), mode sombre sur toutes les sections, focus clavier visible et contrastes renforcés.
 
 | Fonction | Ce qu'elle fait |
 |---|---|
-| **Onglets** | Une rubrique à la fois : 🏠 **Accueil** · 📦 **Annonces** · 📊 **Analyse** · 💶 **Ventes** · 🧾 **Dépenses** · 📦 **Approvisionnement** · 🏷️ **Prix**. Flèches ← → pour passer d'un onglet à l'autre. Le panel s'ouvre sur l'Accueil. |
+| **Onglets** | Une rubrique à la fois : 🏠 **Accueil** · 📦 **Annonces** · 📊 **Analyse** · 🎯 **Opérations** · 💶 **Ventes** · 🧾 **Dépenses** · 📦 **Approvisionnement** · 🏷️ **Prix**. Flèches ← → pour passer d'un onglet à l'autre. Le panel s'ouvre sur l'Accueil. |
 | **🏠 Accueil** | Tableau de bord : **Ce mois-ci** (ventes, encaissé, bénéfice des ventes, résultat net après dépenses, barres d'objectifs, raccourcis « + Noter une vente / dépense ») ; **À faire** (réservées à expédier, endormies, brouillons, fiches à compléter, annonces sans prix d'achat, stock à 0, ventes en attente de versement, ventes au bénéfice inconnu) : un clic ouvre le bon onglet avec le bon filtre ; **Évolution des annonces** (courbes vues / favoris sur les 45 dernières lectures) ; puis les chiffres des annonces Vinted. « Personnaliser l’accueil » affiche ou masque chaque bloc (mémorisé, réinitialisable). |
+| **🎯 Opérations** | Centre de contrôle des interventions : annonces à vérifier/photographier, annonces anciennes, vues sans nouveaux favoris (uniquement si deux relevés existent), prix à réexaminer d'après une estimation enregistrée, incohérences de stock et ventes à suivre. Priorités, tâches manuelles, clôture et historique. Les signaux reposent sur les données locales disponibles ; aucune statistique ou référence de marché n'est inventée. Marquer une tâche comme terminée ne modifie jamais Vinted. |
 | **📊 Analyse** | Classements des annonces par vues et favoris, évolution sur 7 / 14 / 30 jours à partir des lectures réelles, signaux (faible progression, vues sans nouveaux favoris, favoris sans vente enregistrée). Analyse par marque et par catégorie privée choisie à la main. Aucun chiffre n’est estimé. |
 | **Chiffres** | En ligne, valeur, vues et favoris avec l'**écart depuis la veille** (+60) et une mini-courbe des vues sur les dernières lectures (une photo par jour, 45 jours, gardée dans le navigateur). |
 | **💤 Endormies** | Annonces en ligne depuis au moins 14 jours (réglable : 7 à 30 j, menu **Outils**) avec 2 favoris ou moins. L'âge part de la dernière republication faite par l'extension, sinon du premier jour où le panel a vu l'annonce (Vinted ne donne pas la date de mise en ligne). Pastille orange sur la carte, filtre dédié, tri « En ligne depuis le plus longtemps ». |
@@ -64,7 +69,7 @@ Refonte visuelle (v1.1.0) : interface type tableau de bord, système de design u
 | **Dépenses** | Onglet Dépenses : emballages, envois, déplacements, matériel, abonnements et achats d'articles à revendre. Par mois : total, fonctionnement, achats de stock et **résultat net** = bénéfice connu des ventes − dépenses de fonctionnement. Filtres et export CSV de ce qui est affiché. Ce n'est pas un logiciel comptable. |
 | **📦 Approvisionnement** | Fiches fournisseurs (coordonnées, notes privées), historique des lots, association des articles du stock à une source, dépenses par fournisseur, bénéfices réels attribués via les ventes et ROI lorsque les données sont suffisantes. Réutilise les prix d’achat, le stock et les ventes existants ; aucune double saisie du coût unitaire. Export CSV. Données locales uniquement. |
 | **🏷️ Prix** | Plancher de vente après réduction, prix affiché minimum et prix conseillé selon coût, frais, marge et réduction. Négociation : offre reçue, contre-proposition, prix idéal et prix minimum avec bénéfice, marge et ROI ; historique supprimable des 50 dernières simulations par article. Comparaison avec les montants réellement encaissés sur le même article ou SKU. Aucune cote de marché inventée. |
-| **Sauvegarde complète** | « Tout sauvegarder » télécharge un fichier JSON : prix d'achat, stock, journal des mouvements, fournisseurs et lots d’approvisionnement, ventes, objectifs, dépenses, liste de contrôle, assistant de prix, étiquettes et catégories privées, suggestions de l'IA, rappel, préférences et historique des vues. Aperçu avant restauration et « Annuler le dernier import ». Ni tes annonces ni tes identifiants Vinted ne sont dans le fichier. |
+| **Sauvegarde complète** | « Tout sauvegarder » télécharge un fichier JSON : prix d'achat, stock, journal des mouvements, fournisseurs et lots d’approvisionnement, ventes, objectifs, dépenses, liste de contrôle, assistant de prix, centre de contrôle (tâches et historique), étiquettes et catégories privées, suggestions de l'IA, rappel, préférences et historique des vues. Aperçu avant restauration et « Annuler le dernier import ». Ni tes annonces ni tes identifiants Vinted ne sont dans le fichier. |
 | **📄 Rapport du mois** | Bouton dans « Ce mois-ci » de l'Accueil : page imprimable (ou en PDF via l'impression) avec ventes, encaissé, bénéfice connu, résultat net, comparaison au mois précédent, dépenses par catégorie, objectifs, meilleures ventes, détail des ventes et annonces en ligne. Choix du mois, **Exporter CSV** (formules neutralisées). Les ventes annulées sont exclues. Rien n'est envoyé. |
 | **🤖 IA (Claude, ChatGPT)** | **Outils → Exporter pour une IA…** télécharge (ou copie) un fichier `.md` avec **toutes tes annonces** (titre, marque, taille, état, statut, prix, vues, favoris, photos, ancienneté, endormie, et si tu veux ton prix d'achat) **et les consignes** : tu l'envoies toi-même à Claude ou ChatGPT, qui fait un bilan et propose pour chaque annonce un meilleur titre, un prix et éventuellement une description. Tu colles sa réponse dans **Outils → Importer les suggestions…** : un encadré **💡 Suggestion IA** apparaît sur les cartes (conseil, titre, prix actuel → proposé, boutons Copier, Ignorer). À la **republication**, la case « Mettre les suggestions de l'IA dans les nouveaux brouillons » remplace titre, description et prix dans le **nouveau brouillon** ; tout le reste vient de l'annonce. Rien n'est publié ni modifié sur Vinted sans toi, et l'extension n'envoie rien à une IA. La description actuelle n'est pas dans l'export (le panel ne la lit pas). |
 | **Cartes** | Clique sur le **titre** pour ouvrir l'annonce sur Vinted ; le bouton **Modifier / ↻** ouvre sa page Modifier (où se trouve ↻ Republier). Photos carrées pour voir plus d'annonces d'un coup. |
@@ -132,7 +137,8 @@ SW : applyResult  →  suivante après le délai | pause | fin
 |---|---|
 | `POST /api/v2/photos` (multipart `photo[type]=item`, `photo[file]`, `photo[temp_uuid]`) | HAR du 2026-10-18 + code JS de Vinted (`createPhotoFormData`, `MediaSelectType.Item`) |
 | `POST /api/v2/item_upload/drafts` | HAR du 2026-10-18 (format exact reproduit, vérifié par les tests) |
-| `POST /api/v2/items/{id}/delete` | Code JS de Vinted (`deleteItem`) ; pas encore vu dans un HAR, d'où la double confirmation |
+| `POST /api/v2/item_upload/drafts/{id}/completion` | HAR du 2026-12-18 : publication d'un brouillon, seulement quand tu cliques « Accepter » |
+| `POST /api/v2/items/{id}/delete` | HAR du 2026-12-18 (et code JS de Vinted, `deleteItem`) |
 | `GET /api/v2/wardrobe/{uid}/items?page=N&per_page=20&order=relevance` | HAR du 2026-10-18. Lue au passage sur le profil ; **appelée par le panel**, page par page (0,7 à 1,4 s entre deux pages), depuis un onglet Vinted |
 | `GET /api/v2/users/current` | HAR du 2026-10-10 (renvoie `user.id`, `user.login`) ; appelée par le panel |
 | Page `/items/{id}/edit` (données `itemEditModel`, `photos`, `uploadSessionId`, `CSRF_TOKEN`) | Page enregistrée le 2026-10-18 |
@@ -168,6 +174,8 @@ Chaque test du service worker a été vérifié en réintroduisant le bug qu'il 
 
 ```bash
 npm run test:e2e-panel
+npm run test:e2e-autodelete
+npm run test:e2e-accept
 ```
 Vérifications du panel dans Chromium : seules les requêtes relevées, en-têtes du site, pagination, stats, recherche, filtres, tri, cache, arrêt net sur 429, endormies, vues gagnées, marques, mode Gestion, assistant de prix (coût / SKU / prix affiché, comparaison avec une vente enregistrée, négociation, historique), menu Outils, mode sombre, sélection et lot lancé depuis le panel puis arrêté.
 
