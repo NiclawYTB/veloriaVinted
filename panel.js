@@ -223,6 +223,7 @@
         <div class="eng"><span>👁 ${it.views}${it.gain ? ` <b class="${it.gain > 0 ? 'up' : 'down'}">${esc(signed(it.gain))}</b>` : ''}</span><span>♥ ${it.favourites}${it.favGain ? ` <b class="${it.favGain > 0 ? 'up' : 'down'}">${esc(signed(it.favGain))}</b>` : ''}</span>${ageTxt && !it.stale && it.age >= 3 ? `<span class="age">${esc(ageTxt)}</span>` : ''}</div>
         <div class="acts">
           ${it.canEdit && it.status !== 'sold' ? `<a href="${esc(edit)}" target="_blank" rel="noopener" title="Ouvrir la page Modifier sur Vinted">Modifier ↗</a>` : ''}
+          ${it.thumb ? `<button type="button" data-studio-one="${esc(it.id)}" title="Couverture studio IA : voir et télécharger, sans republier (payant, ta clé Replicate)">✨ Studio</button>` : ''}
           ${can ? `<button type="button" data-relist-one="${esc(it.id)}" title="Republier cette annonce (brouillon à valider ensuite)">↻ Republier</button>` : ''}
         </div>
       </div></article>`;
@@ -280,8 +281,11 @@
   // Sur ta demande seulement : la couverture de chaque annonce est refaite par l'IA (ta clé Replicate),
   // tu compares avant/après et tu gardes celles qui sont fidèles. Une génération à la fois.
   const coverUrl = (it) => Object.values(it.fullSize || {})[0] || it.thumb || '';
-  function studioPreview(list, opts) {
+  // solo : depuis « ✨ Studio » d'une carte, juste pour voir et télécharger (rien n'est republié ni gardé).
+  function studioPreview(list, opts, solo = false) {
     const dlg = $('#studio'), box = $('#studio-list'), go = $('#studio-go'), st = $('#studio-status');
+    dlg.classList.toggle('solo', solo);
+    $('#studio-cancel').hidden = solo;
     box.innerHTML = list.map((it) => `<div class="studio-row" data-studio-id="${esc(it.id)}">
       <figure>${coverUrl(it) ? `<img src="${esc(coverUrl(it))}" alt="" referrerpolicy="no-referrer">` : '<span class="ph"></span>'}<figcaption>Avant</figcaption></figure>
       <figure class="after"><span class="ph"></span><figcaption>Studio IA</figcaption></figure>
@@ -289,7 +293,7 @@
         <label class="studio-keep" hidden><input type="checkbox" data-keep="${esc(it.id)}" checked> Garder cette couverture</label>
         <div class="studio-acts" hidden><button type="button" class="btn" data-redo="${esc(it.id)}" title="Nouvelle génération (payante) : l’IA donne un résultat différent à chaque fois">↻ Refaire</button><a class="btn" data-dl="${esc(it.id)}" download="couverture-${esc(it.id)}.jpg">⬇ Télécharger</a></div></div></div>`).join('');
     go.disabled = true;
-    go.textContent = 'Lancer la republication';
+    go.textContent = solo ? 'Terminé' : 'Lancer la republication';
     st.textContent = `0/${list.length} générée(s)…`;
     dlg.showModal();
     return new Promise((resolve) => {
@@ -297,13 +301,14 @@
       const made = new Set();
       const byId = new Map(list.map((it) => [String(it.id), it]));
       const finish = (value) => { over = true; dlg.close(); resolve(value); };
-      const drop = (ids) => ids.forEach((itemId) => send({ type: 'dropStudioCover', itemId }));
+      const drop = (ids) => { if (!solo) ids.forEach((itemId) => send({ type: 'dropStudioCover', itemId })); };
       $('#studio-cancel').onclick = () => { drop([...made]); finish(null); };
       dlg.oncancel = (e) => { e.preventDefault(); $('#studio-cancel').click(); };
       const keepCount = () => [...box.querySelectorAll('[data-keep]:checked')].length;
-      const label = () => { const n = keepCount(); go.textContent = n ? `Lancer la republication (${n} couverture${n > 1 ? 's' : ''} IA)` : 'Lancer sans couverture IA'; };
+      const label = () => { if (solo) { go.textContent = 'Terminé'; return; } const n = keepCount(); go.textContent = n ? `Lancer la republication (${n} couverture${n > 1 ? 's' : ''} IA)` : 'Lancer sans couverture IA'; };
       box.onchange = label;
       go.onclick = () => {
+        if (solo) { finish(null); return; } // rien n'a été gardé
         const kept = new Set([...box.querySelectorAll('[data-keep]:checked')].map((b) => b.dataset.keep));
         drop([...made].filter((itemId) => !kept.has(itemId)));
         finish(kept);
@@ -317,7 +322,7 @@
         state.textContent = 'Génération… (jusqu’à 1 min)';
         acts.hidden = true;
         busy++; go.disabled = true;
-        const r = await send({ type: 'studioCover', itemId: it.id, url: coverUrl(it), title: it.title, ...opts });
+        const r = await send({ type: 'studioCover', itemId: it.id, url: coverUrl(it), title: it.title, ...opts, save: !solo });
         busy--;
         if (over) { if (r && r.ok) drop([id]); return false; }
         if (r && r.ok) {
@@ -591,6 +596,16 @@
   };
   // « ↻ Republier » sur une carte : la fenêtre Republier, pour cette annonce seule.
   let oneShot = false;
+  // « ✨ Studio » sur une carte : couverture IA à voir et télécharger, avec les derniers réglages studio.
+  $('#grid').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-studio-one]');
+    if (!b) return;
+    const st = await chrome.storage.local.get(['vp_replicate_key', 'vp_studio_prefs']);
+    if (!st.vp_replicate_key) { showMsg('Studio IA : colle d’abord ta clé Replicate dans la fenêtre « ↻ Republier » (case ✨ Couverture studio IA).', 'info'); return; }
+    const it = data.items.find((x) => String(x.id) === b.dataset.studioOne);
+    const sp = st.vp_studio_prefs || {};
+    if (it) await studioPreview([it], { background: sp.background || 'blanc', quality: sp.quality === 'max' ? 'max' : 'standard', sharpen: !!sp.sharpen, extra: typeof sp.extra === 'string' ? sp.extra : '' }, true);
+  });
   $('#grid').addEventListener('click', (e) => {
     const b = e.target.closest('[data-relist-one]');
     if (!b) return;
