@@ -13,18 +13,22 @@
   const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
   // ---------------------------------------------------------------- lecture des montants
-  // Texte saisi → { value } en euros (null si vide) ou { error }. Jamais d'arrondi silencieux.
+  // Texte saisi → { value } en euros (null si vide) ou { error }. Jamais d'arrondi ni d'interprétation silencieuse :
+  // « € » seulement à la fin ou à la place de la virgule (25€50), espaces et points seulement entre groupes de trois chiffres.
+  const UNREADABLE = { error: 'Montant illisible : écris par exemple 25 ou 25,50.' };
   function parseMoney(text) {
-    const t = String(text ?? '').replace(/[\s\u00a0\u202f€]/g, '').replace(',', '.');
-    if (!t) return String(text ?? '').trim() ? { error: 'Montant illisible : écris par exemple 25 ou 25,50.' } : { value: null };
-    if (/^\d+\.\d{3,}$/.test(t)) return { error: 'Deux chiffres au plus après la virgule.' };
-    if (/^-/.test(t)) return { error: 'Le montant ne peut pas être négatif.' };
-    if (!/^(\d+(\.\d{0,2})?|\.\d{1,2})$/.test(t)) return { error: 'Montant illisible : écris par exemple 25 ou 25,50.' };
-    const n = Number(t);
+    let t = String(text ?? '').replace(/[\s\u00a0\u202f]/g, ' ').trim();
+    if (!t) return { value: null };
+    if (/^[-−]/.test(t)) return { error: 'Le montant ne peut pas être négatif.' };
+    t = /^[^,€]*\d ?€ ?\d{2}$/.test(t) && !/\.\d{1,2} ?€/.test(t) ? t.replace(/ ?€ ?/, ',') : t.replace(/ ?€$/, '');
+    if (/^\d+,\d{3,}$/.test(t) || /^(0\d*|\d{4,})\.\d{3,}$/.test(t) || /^\d+\.\d{4,}$/.test(t)) return { error: 'Deux chiffres au plus après la virgule.' };
+    const m = /^(\d+)(?:[.,](\d{1,2}))?$/.exec(t) || /^([1-9]\d{0,2}(?: \d{3})+)(?:[.,](\d{1,2}))?$/.exec(t) || /^([1-9]\d{0,2}(?:\.\d{3})+)(?:,(\d{1,2}))?$/.exec(t);
+    if (!m) return UNREADABLE;
+    const n = Number(m[1].replace(/[ .]/g, '') + '.' + (m[2] || '0'));
     return n > MAX_EURO ? { error: 'Montant trop élevé (1 000 000 € au plus).' } : { value: Math.round(n * 100) / 100 };
   }
   function parsePercent(text) {
-    const r = parseMoney(String(text ?? '').replace('%', ''));
+    const t = String(text ?? '').trim(), r = t.includes('€') || t === '%' ? UNREADABLE : parseMoney(t.replace(/%$/, ''));
     if (r.error) return { error: 'Pourcentage illisible : écris par exemple 50 ou 33,5.' };
     return r.value != null && r.value > MAX_ROI ? { error: 'Pourcentage trop élevé (10 000 % au plus).' } : r;
   }
@@ -118,49 +122,111 @@
   }
 
   // ---------------------------------------------------------------- rapprochement par nom
-  const STOP = new Set(('a au aux avec ce cette comme complet complete d de des du en est et etat excellent facture fonctionne fonctionnel fonctionnelle garantie generation il je jeu jeux l la le les ma mes mon n neuf neuve '
-    + 'non occasion officiel officielle original originale ou par parfait parfaite plus pour propre qualite que rapide rare s se son super sur teste testee tout tres un une vend vends version video y '
-    + 'console bon bonne beau belle c gen vf fr').split(' '));
-  const MAKERS = new Set(['sony', 'nintendo', 'microsoft', 'sega', 'nvidia', 'amd']);
-  const PLATFORMS = new Set(['ps', 'psp', 'vita', 'switch', 'xbox', 'wii', 'wiiu', 'ds', '3ds', '2ds', 'n64', 'nes', 'snes', 'gameboy', 'gamecube', 'megadrive', 'dreamcast', 'saturn']);
-  // Objets vendus à part : « Manette PS4 » n'est pas une « PS4 ».
-  const TYPES = new Set(['manette', 'joycon', 'pc', 'ordinateur', 'tour', 'cable', 'chargeur', 'coque', 'housse', 'boite', 'boitier', 'notice', 'casque', 'waterblock', 'ventilateur', 'ventirad', 'support', 'station', 'dock',
-    'adaptateur', 'telecommande', 'batterie', 'alimentation', 'figurine', 'autocollant', 'sticker', 'steelbook', 'guide', 'memoire', 'volant', 'ecran']);
-  const AFTER_NUMBER = new Set(['ti', 'super', 'xt', 'xtx', 'gre', 'max', 'plus', 'ultra', 'mini', 'pro', 'lite', 'oled']);
-  const AFTER_PLATFORM = new Set(['pro', 'lite', 'oled', 'advance', 'color', 'sp', 'one', 'serie', 'mini']);
-  const AFTER_VARIANT = new Set(['x', 's', 'super', 'max', 'ti']);
+  // Principe : un faux rapprochement fausse la médiane, donc le verdict. En cas de doute, le cas est écarté et compté comme tel.
+  const words = (t) => new Set(t.split(' '));
+  // Mots sans valeur pour reconnaître l'article (langue, état, envoi).
+  const STOP = words('a au aux avec ce cette comme complet complete compatible d de des du en est et etat excellent facture fonctionne fonctionnel fonctionnelle garantie generation il je jeu jeux l la le les ma mes mon n neuf neuve '
+    + 'non occasion officiel officielle original originale ou par parfait parfaite parfaitement plus pour propre qualite que rapide rare s sa se ses son sous sur teste testee tout toute tres un une vend vendu vends version video y '
+    + 'console bon bonne beau belle c gen vf fr of the and marche nickel impeccable superbe envoi livraison possible prix peu servi comprise compris inclus incluse accessoire ensemble pack edition cartouche blister');
+  const COLORS = words('noir noire blanc blanche rouge bleu bleue vert verte gris grise rose jaune violet violette orange argent dore doree');
+  const LOOK = words('slim fat stockage hdmi cuh pal salon portable reconditionne reconditionnee revise revisee nettoye nettoyee charge usb origine');
+  const MAKERS = words('sony nintendo microsoft sega nvidia amd');
+  const PLATFORMS = words('ps psp vita switch xbox wii wiiu ds 3ds 2ds n64 nes snes gameboy gba gamecube megadrive dreamcast saturn');
+  // Objets vendus à part : « Manette PS4 » n'est ni une PS4, ni un jeu PS4.
+  const TYPES = words('manette joycon cable chargeur coque housse sacoche boite boitier notice casque micro clavier souris tapis webcam camera moniteur waterblock ventilateur ventirad support station dock skin '
+    + 'adaptateur telecommande batterie alimentation figurine amiibo peluche poster puzzle lego autocollant sticker steelbook guide livre memoire volant carte vitre verre film protection pochette etui sangle bracelet lecteur grip joystick jaquette');
+  const INSIDE = words('boite boitier notice jaquette steelbook'); // après le titre : « Zelda Switch avec boîte » reste le jeu
+  const MINOR = words('boite boitier notice jaquette cable chargeur housse');
+  const PC = words('pc ordinateur setup config configuration tour laptop macbook legion loq omen victus predator katana pavilion ideapad thinkpad zenbook vivobook alienware inspiron');
+  const GPU = words('rtx gtx rx'), PART = words('rtx gtx rx ryzen xeon intel processeur cpu ssd nvme ddr ram barrette');
+  const DECISIVE = words('edge elite scuf digital digitale numerique collector feu feuille'); // même nom, tout autre prix
+  const AFTER_NUMBER = words('ti super xt xtx gre max plus ultra mini pro lite oled');
+  const AFTER_PLATFORM = words('pro lite oled advance color sp one serie mini');
+  const AFTER_VARIANT = words('x s super max ti');
+  const ROMAN = { ii: '2', iii: '3', iv: '4', vi: '6', vii: '7', viii: '8', ix: '9', xii: '12', xiii: '13', xv: '15', xvi: '16' };
+  const TYPOS = ['manette', 'console', 'playstation', 'chargeur', 'portable', 'ordinateur', 'gamecube', 'dreamcast'];
+  const ALIASES = [[/\b\d{3,4} ?p\b|\b\d{2,3} ?hz\b|\b4 ?k\b/g, ' '], // 1080p n'est pas une GTX 1080
+    [/\bsw(ich|itsh|icth|tich)\b/g, 'switch'], [/play ?stations?/g, 'ps'], [/\bps ?one\b/g, 'ps1'], [/game ?boy/g, 'gameboy'], [/\bgameboy advance\b/g, 'gba'], [/game ?cube/g, 'gamecube'], [/mega ?drive/g, 'megadrive'],
+    [/\bsuper (nintendo|nes)\b/g, 'snes'], [/\b(nintendo|n) ?64\b/g, 'n64'], [/\bwii u\b/g, 'wiiu'], [/\bjoy con/g, 'joycon'], [/\becrans?\b/g, 'moniteur'],
+    // « DualShock 4 » = manette PS4, « DualSense » = manette PS5.
+    [/\b(manettes? )?dual ?shock ?([1-4])\b/g, ' manette ps$2 '], [/\b(manettes? )?dual ?shock\b/g, ' manette '], [/\b(manettes? )?dual ?sense\b/g, ' manette ps5 '],
+    [/\bgta (v|5)\b/g, 'gta 5'], [/\b(pour|compatibles?( avec)?|sur) pc\b/g, ' '], [/(\bps ?\d\b.*?)\bcompatibles?( avec)? ps ?\d\b/g, '$1'],
+    [/\b(cartes? graphiques?|gpu|cg|geforce|radeon)\b/g, ' ']];
   const singular = (w) => (w.length > 3 && !PLATFORMS.has(w) ? w.replace(/s$/, '') : w);
   const plain = (text) => String(text ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/œ/g, 'oe');
+  // Une seule faute (lettre en trop, en moins, changée ou inversée), même première lettre.
+  function oneTypo(a, b) {
+    if (a === b) return true;
+    if (a[0] !== b[0] || Math.abs(a.length - b.length) > 1) return false;
+    let i = 0, x = a.length, y = b.length;
+    while (i < x && i < y && a[i] === b[i]) i++;
+    while (x > i && y > i && a[x - 1] === b[y - 1]) { x--; y--; }
+    return (x - i <= 1 && y - i <= 1) || (x - i === 2 && y - i === 2 && a[i] === b[i + 1] && a[i + 1] === b[i]);
+  }
 
   function describe(text) {
-    let s = ' ' + plain(text).replace(/[^a-z0-9]+/g, ' ') + ' ';
-    for (const [re, to] of [[/play ?station/g, 'ps'], [/\bps ?one\b/g, 'ps1'], [/game ?boy/g, 'gameboy'], [/game ?cube/g, 'gamecube'], [/mega ?drive/g, 'megadrive'], [/\bsuper (nintendo|nes)\b/g, 'snes'],
-      [/\b(nintendo|n) ?64\b/g, 'n64'], [/\bwii u\b/g, 'wiiu'], [/dual ?shock/g, 'dualshock'], [/dual ?sense/g, 'dualsense'], [/\bjoy con/g, 'joycon'], [/\b(cartes? graphiques?|gpu|cg|geforce|radeon)\b/g, ' ']]) s = s.replace(re, to);
-    const BROKEN = /\b(hs|en panne|defectueu\w*|pour pieces?|a reparer|ne (marche|fonctionne) (pas|plus)|non fonctionnel\w*)\b/g, LOT = /\blots?\b( de)?( \d+)?/g;
-    const broken = s.search(BROKEN) >= 0, lot = s.search(LOT) >= 0;
+    const pad = /dual ?(shock|sense)/i.test(text); // manette nommée : « PS4 DualShock 4 »
+    let s = ' ' + plain(text).replace(/[+&]/g, ' avec ').replace(/[^a-z0-9]+/g, ' ') + ' ';
+    s = s.replace(/[a-z]{6,}/g, (w) => TYPOS.find((k) => oneTypo(singular(w), k)) || w);
+    for (const [re, to] of ALIASES) s = s.replace(re, to);
+    const BROKEN = /\b(hs|en panne|defectueu\w*|pour pieces?|a reparer|ne (marche|fonctionne) (pas|plus)|non fonctionnel\w*)\b/g;
+    // « Lot de 3 manettes », « 2 manettes PS4 » : un autre prix que l'objet seul. Le nombre compte.
+    const LOT = /\blots?\b(?: de)?(?: (\d+))?|^ *([2-9]|\d\d|deux|trois|quatre)(?= (?:manettes?|jeux)\b)|\bx ?([2-9])\b(?= *$)/;
+    const broken = s.search(BROKEN) >= 0, lotMatch = LOT.exec(s);
+    const lot = lotMatch ? 'lot' + (lotMatch[1] || { deux: 2, trois: 3, quatre: 4 }[lotMatch[2]] || lotMatch[2] || lotMatch[3] || '') : '';
     s = s.replace(BROKEN, ' ').replace(LOT, ' ').replace(/\bsans (la |le |les |sa |son |ses )?[a-z]+/g, ' ');
     const raw = s.match(/(?:n64|[23]ds)(?![a-z0-9])|[a-z]+|\d+/g) || [];
-    const words = [], numbers = new Set(), caps = new Set(), variants = new Set(), follows = new Map();
+    const found = [], numbers = new Set(), caps = new Set(), variants = new Set(), follows = new Map(), seq = [];
     let prev = '', prevKind = '';
     for (let i = 0; i < raw.length; i++) {
-      const t = raw[i], unit = raw[i + 1];
+      const t = ROMAN[raw[i]] || raw[i], unit = raw[i + 1], w = STOP.has(t) ? t : singular(t);
       if (/^\d+$/.test(t)) {
         if (/^(go|gb|to|tb)$/.test(unit || '')) { caps.add(Number(t) * (unit[0] === 't' ? 1000 : 1)); i++; continue; } // 500 Go, 1 To
+        // « PS4 2 manettes » : un nombre d'accessoires fournis, pas un modèle.
+        if (unit && /^[1-9]$/.test(t) && prevKind && !PLATFORMS.has(prev) && /^(manettes?|jeux?)$/.test(unit)) { seq.push('avec'); prev = 'avec'; prevKind = 'word'; continue; }
         const n = String(Number(t));
         numbers.add(n);
         if (prevKind === 'word') follows.set(prev, (follows.get(prev) || new Set()).add(n));
         prev = n; prevKind = 'number'; continue;
       }
-      const w = singular(t);
       if ((prevKind === 'number' && AFTER_NUMBER.has(w)) || (prevKind === 'word' && (PLATFORMS.has(prev) || prev === 'manette') && AFTER_PLATFORM.has(w)) || (prevKind === 'variant' && AFTER_VARIANT.has(w))) {
         variants.add(w); prev = w; prevKind = 'variant'; continue;
       }
-      prev = w; prevKind = 'word';
-      if (w.length > 1 && !STOP.has(w) && !words.includes(w)) words.push(w);
+      prev = w; prevKind = 'word'; seq.push(w);
+      if (w.length > 1 && !STOP.has(w) && !found.includes(w)) found.push(w);
     }
+    const d = { numbers, caps, variants, follows, broken, lot, ...classify(seq, s, { caps, numbers, variants, pad }) };
+    if (d.kind !== 'part') for (const w of seq) if (DECISIVE.has(w)) variants.add(w.replace(/^(digitale|numerique)$/, 'digital'));
+    // Couleur et aspect ne comptent pas pour une console ou un accessoire, mais « Pokémon Rouge » n'est pas « Pokémon Bleu ».
+    const loose = d.kind === 'console' || d.kind === 'pc' || d.kind === 'part' || d.kind.startsWith('acc:');
     // « Nintendo Switch » et « Switch » : le fabricant ne compte pas quand il reste autre chose.
-    const kept = words.filter((w) => !MAKERS.has(w));
-    return { words: kept.length ? kept : words, numbers, caps, variants, follows, broken, lot };
+    const kept = found.filter((w) => !MAKERS.has(w) && !DECISIVE.has(w) && !(loose && COLORS.has(w)) && !LOOK.has(w) && !(d.kind === 'pc' && PC.has(w)));
+    return { ...d, words: kept.length ? kept : found.filter((w) => MAKERS.has(w)) };
+  }
+
+  // Ce qui est vendu : console, game, acc:…, pc, part (composant) ou other. multi = vendu avec autre chose de valeur, ou doute.
+  function classify(seq, s, { caps, numbers, variants, pad }) {
+    const at = (test) => seq.findIndex(test), before = (a, b) => a >= 0 && (b < 0 || a < b);
+    const unknown = (w) => w.length > 1 && ![STOP, COLORS, LOOK, MAKERS, PLATFORMS, TYPES, DECISIVE].some((set) => set.has(w));
+    const platform = at((w) => PLATFORMS.has(w)), type = at((w) => TYPES.has(w)), jeu = at((w) => w === 'jeu' || w === 'jeux'), box = at((w) => w === 'console');
+    const link = seq.findIndex((w, i) => i > 0 && (w === 'avec' || (w === 'et' && before(platform, i)))), computer = at((w) => PC.has(w)), start = at((w) => unknown(w) || PLATFORMS.has(w));
+    const head = link < 0 ? seq : seq.slice(0, link), rest = link < 0 ? [] : seq.slice(link + 1);
+    const extra = (allowed) => rest.some((w) => unknown(w) || w === 'jeu' || w === 'jeux' || PLATFORMS.has(w) || (TYPES.has(w) && !allowed(w)));
+    const accessory = type >= 0 && !before(link, type) && !before(box, type) && !(INSIDE.has(seq[type]) && before(start, type));
+    // « PS4 slim manette » : console ou manette ? Sans « avec » ni « manette » en tête, on ne tranche pas.
+    if (accessory && before(platform, type) && /^(manette|joycon)$/.test(seq[type]) && !(pad && !caps.size && !variants.size && !seq.includes('slim') && !seq.includes('fat'))) return { kind: 'console', multi: true, portable: false };
+    if (accessory && !before(computer, type)) return { kind: 'acc:' + seq[type], multi: extra((w) => MINOR.has(w)), portable: false };
+    const parts = seq.filter((w) => PART.has(w)), gpu = parts.some((w) => GPU.has(w));
+    const laptop = seq.includes('portable') && platform < 0 && box < 0;
+    if ((computer >= 0 && !before(jeu, computer)) || (gpu && (laptop || parts.some((w) => !GPU.has(w)) || /\bi ?[3579]\b/.test(s) || caps.size > 1 || [...caps].some((c) => c >= 32) || ['14', '15', '16', '17'].some((n) => numbers.has(n))))) return { kind: 'pc', multi: false, portable: seq.includes('portable') || seq.includes('laptop') };
+    if (parts.length) return { kind: 'part', multi: extra(() => true), portable: false };
+    if (platform >= 0 || box >= 0) {
+      const special = seq.includes('edition') && before(platform, seq.indexOf('edition')); // « Switch édition Zelda » : console ou jeu, on ne tranche pas
+      const game = head.includes('jeu') || head.includes('jeux'), named = head.some(unknown);
+      if (before(box, jeu) && head.includes('console') && !before(at(unknown), box)) return { kind: 'console', multi: named || game || special || extra(() => true), portable: false };
+      return game || named ? { kind: 'game', multi: special || extra((w) => MINOR.has(w)), portable: false } : { kind: 'console', multi: special || extra(() => true), portable: false };
+    }
+    return { kind: jeu >= 0 ? 'game' : 'other', multi: false, portable: false };
   }
   const bigNumbers = (d) => [...d.numbers].filter((n) => n.length >= 3);
   const searchable = (d) => d.words.length > 0 || bigNumbers(d).length > 0;
@@ -168,28 +234,32 @@
   // Numéro collé à un mot que l'on n'a pas tapé : « Switch 2 » n'est pas « Switch ». Une taille (34 à 50) ou une année ne change pas le modèle.
   const modelNumber = (n) => !((n >= 34 && n <= 50) || (n >= 1970 && n <= 2039));
 
-  // q, c : describe(). 'yes' = ressemblant ; 'near' = mêmes mots mais autre modèle, objet ou état ; 'no'.
+  // q, c : describe(). 'yes' = ressemblant ; 'near' = proche mais autre modèle, objet ou état, ou doute ; 'no'.
   function match(q, c, extraWords = []) {
     if (!searchable(q)) return 'no';
-    const own = new Set(c.words), all = new Set([...c.words, ...extraWords]);
-    const big = bigNumbers(q).length * 2;
-    const common = q.words.filter((w) => all.has(w)).length;
+    const all = new Set([...c.words, ...extraWords]);
+    const known = (w) => all.has(w) || (w.length >= 6 && !PLATFORMS.has(w) && !TYPES.has(w) && [...all].some((x) => x.length >= 6 && oneTypo(w, x)));
+    const missing = q.words.filter((w) => !known(w)), common = q.words.length - missing.length, big = bigNumbers(q).length * 2;
     if ((q.words.length && !common && !big) || (common + big) / (q.words.length + big) < 0.6) return 'no';
     for (const n of q.numbers) if (!c.numbers.has(n)) return common ? 'near' : 'no';
+    if (!q.words.length && c.kind !== 'part') return 'near'; // « 3060 » tout seul : seulement un composant
+    if (missing.length) return 'near'; // tous les mots distinctifs du nom tapé, pas seulement la plupart
     for (const w of q.words) {
       const theirs = c.follows.get(w), mine = q.follows.get(w);
       if (!theirs) continue;
       if (mine ? ![...mine].some((n) => theirs.has(n)) : [...theirs].some((n) => !q.numbers.has(n) && modelNumber(Number(n)))) return 'near';
     }
-    if (!sameSet(q.variants, c.variants) || q.broken !== c.broken || q.lot !== c.lot) return 'near';
+    if (q.kind !== c.kind && !(q.kind === 'other' && (c.kind === 'game' || c.kind === 'part'))) return 'near';
+    if (q.multi !== c.multi || q.portable !== c.portable || q.broken !== c.broken || q.lot !== c.lot || !sameSet(q.variants, c.variants)) return 'near';
     if (q.caps.size && c.caps.size && ![...q.caps].some((x) => c.caps.has(x))) return 'near';
-    const platforms = (d) => d.words.filter((w) => PLATFORMS.has(w)), mine = platforms(q), theirs = platforms(c);
-    if (mine.length && theirs.length && !mine.some((p) => theirs.includes(p))) return 'near';
-    if (q.words.some((w) => TYPES.has(w) && !own.has(w))) return 'near';
-    const first = c.words.findIndex((w) => q.words.includes(w)), before = first < 0 ? c.words : c.words.slice(0, first);
-    if (before.some((w) => TYPES.has(w))) return 'near';
-    // Nom réduit à une console (« PS4 ») : « FIFA 21 PS4 » est un jeu, pas la console.
-    if (mine.length && mine.length === q.words.length && before.length) return 'near';
+    if (!q.kind.startsWith('acc:')) { // « Pokémon Rouge » : ni « Rouge et Bleu », ni « Rouge Feu »
+      const asked = q.words.filter((w) => COLORS.has(w));
+      if (asked.length && c.words.some((w) => COLORS.has(w) && !asked.some((x) => w.startsWith(x.slice(0, 4))))) return 'near';
+    }
+    // « Call of Duty » n'est pas « Call of Duty Black Ops 3 » : un épisode numéroté que l'on n'a pas tapé.
+    if (c.kind === 'game' && [...c.follows].some(([w, ns]) => !PLATFORMS.has(w) && [...ns].some((n) => !q.numbers.has(n) && modelNumber(Number(n))))) return 'near';
+    // « Jeu PS4 » sans titre : seulement d'autres jeux sans titre, pas le prix d'un jeu précis.
+    if (q.kind === 'game' && !q.words.some((w) => !PLATFORMS.has(w)) && c.words.some((w) => !PLATFORMS.has(w))) return 'near';
     return 'yes';
   }
 
