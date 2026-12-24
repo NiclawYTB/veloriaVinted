@@ -4,6 +4,8 @@ const FINANCIAL_STATUSES=new Set(['concluded','pending','received']);
 // Vente en lot (sales-bundle-lib.js) : simple lien entre les articles d'une même transaction ; null pour une vente seule ou un lien illisible.
 const BUNDLE_METHODS=['equal','proportional'];
 function normalizeBundle(raw){if(!raw||typeof raw!=='object'||Array.isArray(raw))return null;const id=String(raw.id||'').trim(),size=Number(raw.size);return id&&id.length<=128&&BUNDLE_METHODS.includes(raw.method)&&Number.isSafeInteger(size)&&size>=2&&size<=1000?{id,method:raw.method,size}:null}
+// Suivi d'envoi saisi à la main (shipping-lib.js) ; null = vente non suivie. Une date illisible ou antérieure à la vente est ignorée.
+function normalizeShipping(raw,soldAt){if(!raw||typeof raw!=='object'||Array.isArray(raw))return null;const date=v=>validDate(v)&&v>=soldAt?v:null;return {packed:raw.packed===true,labelled:raw.labelled===true,deadline:date(raw.deadline),shippedAt:date(raw.shippedAt),tracking:String(raw.tracking??'').trim().slice(0,80)}}
 const round=n=>Math.round((n+Number.EPSILON)*100)/100;
 function amount(v){if(v==null||String(v).trim()==='')return null;const n=Number(String(v).trim().replace(',','.'));if(!Number.isFinite(n)||n<0||n>1000000000)return null;return round(n)}
 function validDate(v){if(typeof v!=='string'||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(v))return false;const d=new Date(v+'T00:00:00.000Z');return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===v}
@@ -26,7 +28,7 @@ function normalizeSale(raw){
  const quantity=raw.quantity==null||String(raw.quantity).trim()===''?1:Number(raw.quantity);
  if(!Number.isSafeInteger(quantity)||quantity<1||quantity>1000000)throw Error('Quantité vendue invalide.');
  const lifecycle=normalizeLifecycle(raw.lifecycle,{receivedAmount,createdAt:raw.createdAt});
- return {id,itemId:raw.itemId==null||String(raw.itemId).trim()==''?null:String(raw.itemId).trim().slice(0,128),sku:String(raw.sku||'').trim().slice(0,64),title:String(raw.title||'').trim().slice(0,240),category:String(raw.category||'').trim().slice(0,80),listedAt,soldAt,quantity,saleAmount,financialStatus,receivedAmount,actualFees,paidAt,paymentMethod:String(raw.paymentMethod||'').trim().slice(0,80),paymentReference:String(raw.paymentReference||'').trim().slice(0,160),privateNotes:String(raw.privateNotes||'').trim().slice(0,2000),...optional,notes:String(raw.notes||'').trim().slice(0,2000),lifecycle,bundle:normalizeBundle(raw.bundle),createdAt:raw.createdAt||new Date().toISOString()};
+ return {id,itemId:raw.itemId==null||String(raw.itemId).trim()==''?null:String(raw.itemId).trim().slice(0,128),sku:String(raw.sku||'').trim().slice(0,64),title:String(raw.title||'').trim().slice(0,240),category:String(raw.category||'').trim().slice(0,80),listedAt,soldAt,quantity,saleAmount,financialStatus,receivedAmount,actualFees,paidAt,paymentMethod:String(raw.paymentMethod||'').trim().slice(0,80),paymentReference:String(raw.paymentReference||'').trim().slice(0,160),privateNotes:String(raw.privateNotes||'').trim().slice(0,2000),...optional,notes:String(raw.notes||'').trim().slice(0,2000),lifecycle,bundle:normalizeBundle(raw.bundle),shipping:normalizeShipping(raw.shipping,soldAt),createdAt:raw.createdAt||new Date().toISOString()};
 }
 // Deux axes indépendants, sans chevauchement :
 // - versement (financialStatus) : vente conclue → paiement en attente → versement reçu ;
