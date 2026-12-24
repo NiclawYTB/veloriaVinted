@@ -4,9 +4,10 @@
   const H = self.VPHome;
   const L = self.VPLbc;
   const P = self.VPLib;
+  const R = self.VPRepricing;
   const root = document.getElementById('dash');
   if (!root) return;
-  const KEYS = ['vp_cache', 'vp_snaps', 'vp_sales', 'vp_sales_goals', 'vp_expenses', 'vp_purchase_costs', 'vp_stock_records', 'vp_checklist', 'vp_seen', 'vp_ui', 'vr_history', 'vr_drafts', 'lbc_ads', 'vp_home', 'vp_modules', 'vp_procurement', 'vp_customer_crm', 'vp_ops_state'];
+  const KEYS = ['vp_cache', 'vp_snaps', 'vp_sales', 'vp_sales_goals', 'vp_expenses', 'vp_purchase_costs', 'vp_stock_records', 'vp_checklist', 'vp_seen', 'vp_ui', 'vr_history', 'vr_drafts', 'lbc_ads', 'vp_price_log', 'vp_repricing', 'vp_home', 'vp_modules', 'vp_procurement', 'vp_customer_crm', 'vp_ops_state'];
   const money = (n) => (n == null ? '—' : new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(n));
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const thisMonth = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
@@ -43,7 +44,8 @@
     hidden = H.hidden(d.vp_home);
     applyTiles();
     const allTodo = D.todo({ items, staleIds, costs: d.vp_purchase_costs || {}, stock: d.vp_stock_records || {}, manual: (self.VPChecklist.normalizeManual(d.vp_checklist).value), sales: d.vp_sales || [],
-      crossSold: L.summary(L.overview({ ads: d.lbc_ads, items, drafts: d.vr_drafts, partial: !!(d.vp_cache && d.vp_cache.partial) })).urgent });
+      crossSold: L.summary(L.overview({ ads: d.lbc_ads, items, drafts: d.vr_drafts, partial: !!(d.vp_cache && d.vp_cache.partial) })).urgent,
+      repricing: R.overview({ cache: d.vp_cache, seen, relists: d.vr_history, drafts: d.vr_drafts, costs: d.vp_purchase_costs, log: d.vp_price_log, state: d.vp_repricing, now }).due.length });
     const { visible: todo, masked } = H.splitTodo(allTodo, d.vp_home);
 
     const ui = d.vp_ui || {};
