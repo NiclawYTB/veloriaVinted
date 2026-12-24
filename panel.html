@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="panel.css">
   <link rel="stylesheet" href="customer-crm.css">
   <link rel="stylesheet" href="procurement.css">
+  <link rel="stylesheet" href="health.css">
 </head>
 <body>
   <!-- En-tête : marque, plateformes, compte et actions globales -->
@@ -51,6 +52,8 @@
             <label class="menu-row reminder-toggle"><input id="daily-reminder" type="checkbox"> Rappel quotidien des annonces endormies</label>
             <label class="menu-row">Heure du rappel <input id="reminder-time" type="time" value="18:00" disabled></label>
             <p class="menu-note">Une notification apparaît uniquement si des annonces endormies sont détectées dans ta dernière lecture complète.</p>
+            <p class="menu-title">Aide</p>
+            <button id="health-open" class="btn">Diagnostic…</button>
           </div>
         </details>
         <button id="theme" class="btn icon" title="Mode sombre / clair" aria-label="Mode sombre / clair">🌙</button>
@@ -356,6 +359,14 @@
     </form>
   </dialog>
 
+  <!-- Diagnostic : état, stockage, qualité des données, rapport d'aide -->
+  <dialog id="health" class="health-dlg" aria-labelledby="health-title">
+    <div class="health-head"><h2 id="health-title">Diagnostic</h2><button id="health-close" class="btn" type="button">Fermer</button></div>
+    <div id="health-body" class="health-body"></div>
+  </dialog>
+
+  <script src="health-lib.js"></script>
+  <script src="health-log.js"></script> <!-- en premier : note les erreurs de tous les modules suivants -->
   <script src="lib.js"></script>
   <script src="panel-lib.js"></script>
   <script src="lbc-lib.js"></script> <!-- avant panel.js (cartes), backup-lib et dashboard-ui -->
@@ -402,6 +413,7 @@
   <script src="dashboard-lib.js"></script>
   <script src="dashboard-ui.js"></script>
   <script src="ai-ui.js"></script>
+  <script src="health-ui.js"></script>
   <script src="nav-ui.js"></script>
 </body>
 </html>

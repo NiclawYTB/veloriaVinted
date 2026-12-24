@@ -8,6 +8,7 @@
     "test:e2e-panel": "node tests/e2e-panel.mjs",
     "test:e2e-autodelete": "node tests/e2e-autodelete.mjs",
     "test:e2e-lbc": "node tests/e2e-lbc.mjs",
+    "test:e2e-health": "node tests/e2e-health.mjs",
     "test:e2e-accept": "node tests/e2e-accept.mjs",
     "test:e2e-studio": "node tests/e2e-studio.mjs"
   }
