@@ -21,11 +21,21 @@ test('modèles d’origine : chaque situation demandée, sur les deux sites, san
   }
 });
 
-test('montants : virgule, euro et espaces acceptés ; zéro, négatif, ambigu ou illisible refusés', () => {
+test('montants : « 25€50 » vaut 25,50, jamais 2550 ; espaces et points seulement par milliers ; le reste refusé', () => {
+  for (const [text, n] of [['25€50', 25.5], ['25€05', 25.05], ['25,50€', 25.5], ['25,5 €', 25.5], ['12€', 12], ['1 250', 1250], ['1\u202f250,50\u00a0€', 1250.5], ['1.250', 1250], ['1.250,50', 1250.5], ['12 345€50', 12345.5]]) assert.equal(R.money(text), n, text);
+  for (const bad of ['25 50', '25€5', '25€500', '€25', '25€50€', '2€5€0', '25,50€10', '1 25', '12 50 €', '1250 000', '1 250.000', '25.50', '1.25', '1,250.00', '25,', '25 €50']) {
+    assert.equal(R.money(bad), null, bad);
+    assert.deepEqual(R.contextValues({ offre: bad }), { values: {}, invalid: ['offre'] }, bad);
+    assert.ok(R.readOffer({ title: 'x', amount: bad, date: '2026-12-10', status: 'received' }, '2026-12-24').errors.amount, bad);
+  }
+  assert.equal(R.negotiate({ price: '40', offer: '25€50' }).offer, 25.5);
+});
+
+test('montants : virgule, euro et espaces acceptés ; zéro, négatif ou illisible refusés', () => {
   assert.equal(R.money('25'), 25);
   assert.equal(R.money(' 1 250,5 € '), 1250.5);
   assert.equal(R.money(0.1 + 0.2), 0.3);
-  for (const bad of ['', '0', '-5', '1.250', 'abc', '1e3', null, undefined, NaN, Infinity, {}, [5]]) assert.equal(R.money(bad), null, String(bad));
+  for (const bad of ['', '0', '0,00', '-5', 'abc', '1e3', null, undefined, NaN, Infinity, {}, [5]]) assert.equal(R.money(bad), null, String(bad));
   assert.equal(R.euro(25), '25 €');
   assert.equal(R.euro(25.5), '25,50 €');
 });
@@ -186,6 +196,49 @@ test('filtre et CSV : mêmes lignes, formules neutralisées, nombres français',
   assert.ok(csv[0].startsWith('\uFEFF"Date"'));
   assert.ok(csv[1].includes(`"'=HYPERLINK(""x"")"`) && csv[1].includes(`"'+lea"`) && csv[1].includes(`"'-1+1"`) && csv[1].includes('"40,00";"30,00";"25,00"'), csv[1]);
   assert.ok(csv[2].includes('"Pull ""bleu""; neuf"') && csv[2].includes('"-10,00"'), csv[2]);
+});
+
+test('journal : une écriture ne touche qu’à l’offre visée, les entrées illisibles restent telles quelles', () => {
+  const bad = [{ ...offer('b'), date: '01/12/2026', champ: 1 }, { ...offer('x y') }, 'texte', { v: 2 }], start = [offer('a', { futur: 'gardé' }), ...bad];
+  for (const [name, next] of [['ajout', R.putOffer(start, offer('n'))], ['modification', R.putOffer(start, offer('a', { amount: 12 }))], ['statut', R.setStatus(start, 'a', 'refused')], ['suppression', R.removeOffer(start, 'a')]]) {
+    assert.deepEqual(next.slice(-4), bad, name);
+  }
+  assert.deepEqual(R.putOffer(start, offer('n'))[1], start[0], 'les autres offres ne sont pas réécrites');
+  assert.deepEqual(R.putOffer({ ancien: true }, offer('n')).slice(1), [{ ancien: true }], 'clé entière illisible : gardée aussi');
+  assert.equal(R.unreadableOffers(start), 4);
+  assert.equal(start.length, 5, 'la liste reçue n’est pas modifiée');
+});
+
+test('modèles : une écriture garde les entrées illisibles ou inconnues', () => {
+  const start = { edited: { futur: { text: 'x' }, sold: 5 }, custom: [{ id: 'c-1', label: 'A', text: 'B' }, { id: '??', label: 'Perdu', text: 'Mon texte' }], removed: ['futur-2'], favourites: ['futur-3'], autre: { a: 1 }, settings: { maxDiscount: 30, neuf: true } };
+  const steps = [
+    (s) => R.saveTemplate(s, 'low-short', { ...R.BUILTIN[1], text: 'Court' }), (s) => R.saveTemplate(s, null, { label: 'N', text: 'N' }, 'c-2'), (s) => R.saveTemplate(s, 'c-1', { label: 'A', text: 'C' }),
+    (s) => R.resetTemplate(s, 'low-short'), (s) => R.toggleFavourite(s, 'thanks'), (s) => R.removeTemplate(s, 'thanks'), (s) => R.restoreRemoved(s), (s) => R.removeTemplate(s, 'c-1'), (s) => R.saveSettings(s, { maxDiscount: 10 }),
+  ];
+  let s = start;
+  for (const [i, step] of steps.entries()) {
+    s = step(s);
+    assert.deepEqual(s.edited.futur, { text: 'x' }, 'étape ' + i); assert.equal(s.edited.sold, 5);
+    assert.ok(s.custom.some((x) => x.text === 'Mon texte') && s.removed.includes('futur-2') && s.favourites.includes('futur-3') && s.autre.a === 1 && s.settings.neuf, 'étape ' + i);
+  }
+  assert.equal(s.settings.maxDiscount, 10);
+  assert.deepEqual(start.custom.length, 2, 'l’état reçu n’est pas modifié');
+  assert.deepEqual(R.toggleFavourite('illisible', 'sold'), { favourites: ['sold'], unreadable: ['illisible'] });
+  assert.deepEqual(R.toggleFavourite({ favourites: { a: 1 } }, 'sold'), { favourites: ['sold'], unreadable: [{ favourites: { a: 1 } }] });
+});
+
+test('annonce republiée : l’offre passe au nouveau numéro, seulement après une lecture complète', () => {
+  const it = (id, status = 'online') => ({ id, title: 'x', price: 1, status }), drafts = [{ oldId: '1', draftId: '2' }, { oldId: '2', draftId: '3' }], offers = [offer('a', { futur: 1 }), 'illisible', offer('b', { itemId: '9' }), offer('c', { itemId: null })];
+  const m = (o) => R.migrateOffers({ offers, drafts, ...o });
+  const done = m({ items: [it('3')] });
+  assert.deepEqual(done, [{ ...offers[0], itemId: '3' }, ...offers.slice(1)]);
+  assert.equal(R.migrateOffers({ offers: done, drafts: [], items: [it('3')] }), null, 'lien gardé même si vr_drafts est vidé ensuite');
+  assert.equal(m({ items: [it('3')], partial: true }), null, 'lecture partielle');
+  assert.equal(m({ items: [it('1'), it('3')] }), null, 'l’ancienne est encore là');
+  assert.equal(m({ items: [it('2', 'draft')] }), null, 'la nouvelle n’est qu’un brouillon');
+  assert.equal(m({ items: [it('8')] }), null, 'la nouvelle n’est pas vue');
+  assert.equal(m({ items: [] }), null);
+  assert.equal(R.migrateOffers({ offers: undefined, items: [it('3')], drafts }), null);
 });
 
 test('sauvegarde complète : modèles et offres inclus, contenu douteux écarté', () => {

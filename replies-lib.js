@@ -3,6 +3,7 @@
 // vp_replies ne garde que ce qui change (modèles modifiés, créés, supprimés, favoris, réglages) : les textes d'origine restent ici.
 (function (root) {
   const isNode = typeof module !== 'undefined' && module.exports;
+  const Lbc = isNode ? require('./lbc-lib.js') : root.VPLbc; // currentItem : suit une annonce republiée
   const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
   const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
   const round = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
@@ -52,12 +53,13 @@
   const VAR_LABEL = new Map(VARIABLES.map((v) => [v.key, v.label]));
   const varKey = (raw) => { const k = raw.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase(); return VAR_LABEL.has(k) ? k : null; };
 
-  // Montant écrit par une personne : « 25 », « 25,50 € ». « 1.250 » est ambigu, donc refusé. null = vide ou illisible.
+  // Montant écrit par une personne. Entier seul ou en milliers (« 1 250 », « 1.250 »), puis centimes : « 25,50 », « 25€50 ».
+  // « € » : seulement à la fin ou comme séparateur des centimes. Tout le reste (« 25 50 », « 25.50 ») est refusé, jamais deviné.
+  const AMOUNT = /^(\d+|\d{1,3}(?: \d{3})+|\d{1,3}(?:\.\d{3})+)(?:,(\d{1,2}) ?€?|€(\d{2})| ?€)?$/;
   function money(v) {
-    const s = typeof v === 'number' ? String(round(v)) : typeof v === 'string' ? v.replace(/[\s€]/g, '') : '';
-    if (!/^\d+([.,]\d{1,2})?$/.test(s)) return null;
-    const n = Number(s.replace(',', '.'));
-    return n > 0 && n <= 1e6 ? round(n) : null;
+    let n = typeof v === 'number' ? v : NaN;
+    if (typeof v === 'string') { const m = v.trim().replace(/\s/g, ' ').match(AMOUNT); if (m) n = Number(m[1].replace(/[ .]/g, '') + '.' + (m[2] || m[3] || '0')); }
+    return n > 0 && n <= 1e6 && round(n) > 0 ? round(n) : null;
   }
   const euro = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace('.', ',')) + ' €';
 
@@ -189,27 +191,56 @@
     }
     return errors;
   }
+  // Écritures de vp_replies : on part du contenu enregistré et on ne change que l'élément visé.
+  // Ce qui est illisible ou inconnu n'est pas affiché, mais reste tel quel : une écriture ne l'efface jamais.
+  function draft(state) {
+    const out = isObject(state) ? { ...state } : {};
+    const lost = state != null && !isObject(state) ? [state] : [];
+    for (const [key, ok] of [['edited', isObject], ['settings', isObject], ['custom', Array.isArray], ['removed', Array.isArray], ['favourites', Array.isArray]]) {
+      if (out[key] === undefined) continue;
+      if (!ok(out[key])) { if (out[key] !== null) lost.push({ [key]: out[key] }); delete out[key]; }
+      else out[key] = Array.isArray(out[key]) ? [...out[key]] : { ...out[key] };
+    }
+    if (lost.length) out.unreadable = [...(Array.isArray(out.unreadable) ? out.unreadable : []), ...lost];
+    return out;
+  }
+  function tidy(out) { for (const k of ['edited', 'custom', 'removed', 'favourites']) if (out[k] && !Object.keys(out[k]).length) delete out[k]; return out; }
+  const isCustom = (raw, id) => isObject(raw) && raw.id === id && !!cleanTemplate(raw);
+
   // id vide : nouveau modèle personnel (newId obligatoire).
   function saveTemplate(state, id, raw, newId) {
-    const s = clean(state).value, tpl = cleanTemplate(raw);
+    const out = draft(state), tpl = cleanTemplate(raw), origin = BY_ID.get(id);
     if (!tpl || Object.keys(templateErrors(raw)).length) throw new Error('Modèle incomplet.');
-    if (id && BY_ID.has(id)) return clean({ ...s, edited: { ...s.edited, [id]: tpl } }).value;
-    const custom = s.custom || [];
-    if (id && custom.some((x) => x.id === id)) return clean({ ...s, custom: custom.map((x) => (x.id === id ? { id, ...tpl } : x)) }).value;
-    if (custom.length >= LIMITS.custom) throw new Error(`${LIMITS.custom} modèles personnels au plus.`);
-    return clean({ ...s, custom: [...custom, { id: id || newId, ...tpl }] }).value;
+    if (origin) {
+      const changed = FIELDS.filter((k) => tpl[k] !== origin[k]); // seulement ce qui diffère du modèle d'origine
+      out.edited = { ...out.edited };
+      if (changed.length) out.edited[id] = Object.fromEntries(changed.map((k) => [k, tpl[k]])); else delete out.edited[id];
+      return tidy(out);
+    }
+    const custom = out.custom || [], at = id ? custom.findIndex((x) => isCustom(x, id)) : -1;
+    if (at >= 0) custom[at] = { id, ...tpl };
+    else {
+      if ((clean(state).value.custom || []).length >= LIMITS.custom) throw new Error(`${LIMITS.custom} modèles personnels au plus.`);
+      custom.push({ id: id || newId, ...tpl });
+    }
+    out.custom = custom;
+    return tidy(out);
   }
-  function resetTemplate(state, id) { const s = clean(state).value, edited = { ...s.edited }; delete edited[id]; return clean({ ...s, edited }).value; }
+  function resetTemplate(state, id) { const out = draft(state); if (out.edited) delete out.edited[id]; return tidy(out); }
   function removeTemplate(state, id) {
-    const s = clean(state).value, favourites = (s.favourites || []).filter((x) => x !== id);
-    return clean(BY_ID.has(id) ? { ...s, favourites, removed: [...(s.removed || []), id] } : { ...s, custom: (s.custom || []).filter((x) => x.id !== id), favourites }).value;
+    const out = draft(state);
+    if (out.favourites) out.favourites = out.favourites.filter((x) => x !== id);
+    if (BY_ID.has(id)) out.removed = uniq([...(out.removed || []), id]);
+    else if (out.custom) out.custom = out.custom.filter((x) => !isCustom(x, id));
+    return tidy(out);
   }
-  const restoreRemoved = (state) => clean({ ...clean(state).value, removed: [] }).value;
+  function restoreRemoved(state) { const out = draft(state); if (out.removed) out.removed = out.removed.filter((x) => !BY_ID.has(x)); return tidy(out); }
   function toggleFavourite(state, id) {
-    const s = clean(state).value, fav = s.favourites || [];
-    return clean({ ...s, favourites: fav.includes(id) ? fav.filter((x) => x !== id) : [...fav, id] }).value;
+    const out = draft(state), fav = out.favourites || [];
+    out.favourites = fav.includes(id) ? fav.filter((x) => x !== id) : [...fav, id];
+    return tidy(out);
   }
-  const saveSettings = (state, settings) => clean({ ...clean(state).value, settings: normalizeSettings(settings) }).value;
+  function saveSettings(state, settings) { const out = draft(state); out.settings = { ...out.settings, ...normalizeSettings(settings) }; return tidy(out); }
 
   // ---------------------------------------------------------------- négociation
   // Coût d'achat : 0 € est un vrai coût (objet donné), différent de « inconnu ».
@@ -249,6 +280,7 @@
     return out;
   }
 
+  const sameTitle = (a, b) => fold(a).replace(/\s+/g, ' ').trim() === fold(b).replace(/\s+/g, ' ').trim();
   // Annonces trouvées : tous les mots, dans le titre ou la marque. Les brouillons n'ont pas d'acheteur.
   function searchItems(items, q, limit = 8) {
     const words = fold(q).split(/\s+/).filter(Boolean);
@@ -282,7 +314,7 @@
   function cleanOffers(value) {
     if (!Array.isArray(value)) return { value: [], skipped: 0, invalid: value != null };
     const seen = new Set(), out = [];
-    for (const raw of value) { const o = out.length < LIMITS.offers ? cleanOffer(raw) : null; if (o && !seen.has(o.id)) { seen.add(o.id); out.push(o); } }
+    for (const raw of value) { const o = cleanOffer(raw); if (o && !seen.has(o.id)) { seen.add(o.id); out.push(o); } }
     return { value: out, skipped: value.length - out.length };
   }
   const byDate = (a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.at - a.at);
@@ -305,17 +337,40 @@
     if (Object.keys(errors).length) return { errors, value: null };
     return { errors, value: { itemId: f.itemId || null, title: f.title, price: f.price, amount: f.amount, counter: f.counter, agreed: f.status === 'accepted' ? money(f.agreed) ?? money(f.amount) : null, date: f.date, platform: f.platform, status: f.status, pseudo: f.pseudo, note: f.note } };
   }
+  // Écritures du journal : seule l'offre visée change. Les entrées illisibles ne sont pas affichées, mais restent telles quelles.
+  const stored = (v) => (Array.isArray(v) ? [...v] : v == null ? [] : [v]);
+  const isOffer = (raw, id) => isObject(raw) && raw.id === id && !!cleanOffer(raw);
+  const unreadableOffers = (v) => stored(v).filter((raw) => raw != null && !cleanOffer(raw)).length;
   function putOffer(offers, offer) {
-    const list = cleanOffers(offers).value, next = cleanOffer(offer);
+    const list = stored(offers), next = cleanOffer(offer);
     if (!next) throw new Error('Offre incomplète.');
-    if (list.some((o) => o.id === next.id)) return list.map((o) => (o.id === next.id ? next : o));
+    const at = list.findIndex((raw) => isOffer(raw, next.id));
+    if (at >= 0) { list[at] = next; return list; }
     if (list.length >= LIMITS.offers) throw new Error('Journal plein : exporte-le puis supprime les offres anciennes.');
     return [next, ...list];
   }
   function setStatus(offers, id, status) {
-    return cleanOffers(offers).value.map((o) => (o.id !== id || o.status === status ? o : cleanOffer({ ...o, status, agreed: status === 'accepted' ? agreedDefault(o) : null }) || o));
+    const list = stored(offers), at = list.findIndex((raw) => isOffer(raw, id)), o = at < 0 ? null : cleanOffer(list[at]);
+    if (o && o.status !== status) list[at] = cleanOffer({ ...o, status, agreed: status === 'accepted' ? agreedDefault(o) : null }) || list[at];
+    return list;
   }
-  const removeOffer = (offers, id) => cleanOffers(offers).value.filter((o) => o.id !== id);
+  const removeOffer = (offers, id) => stored(offers).filter((raw) => !isOffer(raw, id));
+
+  // Annonce republiée : vr_drafts (ancien → nouveau numéro) est limité, le lien finirait par se perdre. Après une lecture complète,
+  // si l'ancienne annonce a disparu et que la nouvelle est vue (pas un brouillon), l'offre passe au nouveau numéro. null = rien à changer.
+  function migrateOffers({ offers, items = [], drafts = [], partial = false }) {
+    if (partial || !Array.isArray(items) || !items.length) return null;
+    const byId = new Map(items.map((it) => [String(it.id), it])), found = new Map();
+    const next = (id) => { if (!found.has(id)) { const it = byId.has(id) ? null : Lbc.currentItem(id, byId, drafts); found.set(id, it && it.status !== 'draft' ? String(it.id) : null); } return found.get(id); };
+    let changed = false;
+    const list = stored(offers).map((raw) => {
+      const o = cleanOffer(raw), id = o && o.itemId && next(o.itemId);
+      if (!id) return raw;
+      changed = true;
+      return { ...raw, itemId: id };
+    });
+    return changed ? list : null;
+  }
 
   function filterOffers(offers, { q = '', status = '', platform = '' } = {}) {
     const words = fold(q).split(/\s+/).filter(Boolean);
@@ -358,8 +413,8 @@
 
   const api = {
     LIMITS, PLATFORMS, SITUATIONS, BUILTIN, VARIABLES, DEFAULTS, STEPS, STATUSES, money, euro, parts, fill, contextValues, normalizeSettings, clean, templates, filterTemplates,
-    templateErrors, saveTemplate, resetTemplate, removeTemplate, restoreRemoved, toggleFavourite, saveSettings, costOf, profitAt, discount, negotiate, counterWarnings, searchItems,
-    hasContact, cleanOffer, cleanOffers, agreedDefault, readOffer, putOffer, setStatus, removeOffer, filterOffers, offerStats, toCsv,
+    templateErrors, saveTemplate, resetTemplate, removeTemplate, restoreRemoved, toggleFavourite, saveSettings, sameTitle, costOf, profitAt, discount, negotiate, counterWarnings, searchItems,
+    hasContact, cleanOffer, cleanOffers, agreedDefault, readOffer, putOffer, setStatus, removeOffer, unreadableOffers, migrateOffers, filterOffers, offerStats, toCsv,
   };
   if (isNode) module.exports = api;
   else root.VPReplies = api;

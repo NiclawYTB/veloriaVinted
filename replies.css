@@ -44,6 +44,7 @@
 .rpl-dl .is-bad { color: var(--red); }
 .rpl-advice { padding: var(--space-2) var(--space-3); border-radius: var(--radius); background: var(--tint); color: var(--accent-text); font-size: var(--text-sm); }
 .rpl-warn { padding: var(--space-2) var(--space-3); border-radius: var(--radius); background: var(--orange-soft); color: var(--orange); font-size: var(--text-sm); }
+#rpl-dropped p { margin: 0 0 var(--space-2); }
 #rpl-settings > summary { color: var(--accent-text); font-size: var(--text-sm); cursor: pointer; }
 #rpl-settings-form { margin-top: var(--space-3); }
 
