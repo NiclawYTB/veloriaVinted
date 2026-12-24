@@ -73,3 +73,9 @@ test('une vente illisible n’est pas effacée par une écriture',()=>{
  assert.deepEqual(S.withUnreadable(list,raw).at(-1),bad);assert.equal(S.withUnreadable(list,raw).length,2);
  assert.equal(S.withUnreadable(list,undefined),list);
 });
+test('une vente illisible ne casse ni l’Accueil ni le rapport du mois',()=>{
+ const D=require('../dashboard-lib.js'),R=require('../report-lib.js');
+ const rows=[{id:'ok',title:'A',soldAt:'2026-12-01',receivedAmount:20,purchaseCost:5,platformFees:0,shippingCost:0},{id:'x',title:'B',soldAt:'2026-12-10',paidAt:'2026-12-01',receivedAmount:9}];
+ assert.equal(S.summarize(rows).salesCount,1);assert.equal(S.monthlyHistory(rows,{},12).months.length,1);S.monthlyComparison(rows,'2026-12');S.analyzeTimeToSale(rows,{});
+ assert.equal(D.monthSummary({sales:rows,month:'2026-12'}).salesCount,1);assert.ok(R.monthlyReport({month:'2026-12',sales:rows,expenses:[],goals:{},items:[]}));
+});
