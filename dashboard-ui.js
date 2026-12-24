@@ -1,14 +1,32 @@
 // Onglet Accueil : chiffres du mois et liste « À faire ». Lecture seule des données locales.
 (() => {
   const D = self.VPDashboard;
+  const H = self.VPHome;
   const P = self.VPLib;
   const root = document.getElementById('dash');
   if (!root) return;
-  const KEYS = ['vp_cache', 'vp_snaps', 'vp_sales', 'vp_sales_goals', 'vp_expenses', 'vp_purchase_costs', 'vp_stock_records', 'vp_checklist', 'vp_seen', 'vp_ui', 'vr_history', 'vp_modules', 'vp_procurement', 'vp_customer_crm', 'vp_ops_state'];
+  const KEYS = ['vp_cache', 'vp_snaps', 'vp_sales', 'vp_sales_goals', 'vp_expenses', 'vp_purchase_costs', 'vp_stock_records', 'vp_checklist', 'vp_seen', 'vp_ui', 'vr_history', 'vp_home', 'vp_modules', 'vp_procurement', 'vp_customer_crm', 'vp_ops_state'];
   const money = (n) => (n == null ? '—' : new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(n));
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const thisMonth = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
   const monthName = (m) => new Date(m + '-01T12:00:00').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+
+  let hidden = new Set(); // éléments masqués (vp_home), repris à chaque rendu
+  let queue = Promise.resolve(); // un enregistrement à la fois : deux clics rapides ne s'écrasent pas
+  const change = (work) => { queue = queue.then(work).catch(() => {}); return queue; };
+
+  // Les tuiles de #stats sont dessinées par d'autres modules : on masque seulement, sans y toucher.
+  const stats = document.getElementById('stats');
+  function applyTiles() {
+    if (!stats) return;
+    const tiles = [...stats.querySelectorAll('[data-tile]')];
+    for (const t of tiles) t.hidden = hidden.has('tile:' + t.dataset.tile);
+    const none = tiles.length > 0 && tiles.every((t) => t.hidden);
+    stats.hidden = none;
+    const title = stats.parentElement.querySelector('.pane-title');
+    if (title) title.hidden = none;
+  }
+  if (stats) new MutationObserver(applyTiles).observe(stats, { childList: true });
 
   async function render() {
     const d = await chrome.storage.local.get(KEYS);
@@ -21,7 +39,10 @@
     const seen = d.vp_seen || {};
     const now = Date.now();
     const staleIds = items.filter((it) => { const s = P.staleInfo(it, { relistAt: relistAt[it.id], seenAt: seen[it.id], now, days }); return s && s.stale; }).map((it) => it.id);
-    const todo = D.todo({ items, staleIds, costs: d.vp_purchase_costs || {}, stock: d.vp_stock_records || {}, manual: (self.VPChecklist.normalizeManual(d.vp_checklist).value), sales: d.vp_sales || [] });
+    hidden = H.hidden(d.vp_home);
+    applyTiles();
+    const allTodo = D.todo({ items, staleIds, costs: d.vp_purchase_costs || {}, stock: d.vp_stock_records || {}, manual: (self.VPChecklist.normalizeManual(d.vp_checklist).value), sales: d.vp_sales || [] });
+    const { visible: todo, masked } = H.splitTodo(allTodo, d.vp_home);
 
     const ui = d.vp_ui || {};
     const mods = D.modules(d.vp_modules, d);
@@ -62,25 +83,37 @@
         '<div class="goal-track"><i style="width:' + pct + '%"></i></div></div>';
     }).join('');
 
+    const monthTiles = [
+      ['sales', tile(m.salesCount, 'Ventes')], ['revenue', tile(money(m.revenue), 'Encaissé')], ['profit', tile(money(m.knownProfit), 'Bénéfice des ventes')],
+      ['net', mods.pro ? tile(money(m.net), 'Résultat net (après dépenses)', m.net != null && m.net < 0 ? 'neg' : '') : ''],
+    ].filter(([key]) => !hidden.has('month:' + key)).map(([, html]) => html).join('');
+    // « Résultat net » n'a de sens qu'en micro-entreprise : pas de case pour une tuile qui n'existe pas.
+    const choices = H.GROUPS.map((g) => '<fieldset><legend>' + esc(g.title) + '</legend>' + g.options.filter((o) => o.key !== 'month:net' || mods.pro)
+      .map((o) => '<label><input type="checkbox" data-home-key="' + o.key + '" ' + (hidden.has(o.key) ? '' : 'checked') + '> ' + esc(o.label) + '</label>').join('') + '</fieldset>').join('');
+    // Le rendu suit chaque case cochée : le volet reste ouvert et le clavier garde sa place.
+    const open = root.querySelector('.dash-customize details')?.open;
+    const active = root.contains(document.activeElement) ? document.activeElement.dataset : {};
+    const focus = active.homeKey ? '[data-home-key="' + active.homeKey + '"]' : active.dashboardWidget ? '[data-dashboard-widget="' + active.dashboardWidget + '"]' : 'dashboardReset' in active ? '[data-dashboard-reset]' : null;
+
     root.innerHTML = activity +
-      '<div class="dash-customize"><details><summary>Personnaliser l’accueil</summary>' +
-        '<p class="dash-note">Choisis les blocs à afficher. Ton choix est enregistré sur cet appareil.</p>' +
+      '<div class="dash-customize"><details' + (open ? ' open' : '') + '><summary>Personnaliser l’accueil</summary>' +
+        '<p class="dash-note">Choisis ce qui s’affiche. Masquer une ligne ou un chiffre n’efface aucune donnée.</p>' +
+        '<fieldset><legend>Blocs</legend>' +
         '<label><input type="checkbox" data-dashboard-widget="month" ' + (showMonth ? 'checked' : '') + '> Ce mois-ci</label>' +
         '<label><input type="checkbox" data-dashboard-widget="todo" ' + (showTodo ? 'checked' : '') + '> À faire</label>' +
-        '<label><input type="checkbox" data-dashboard-widget="history" ' + (showHistory ? 'checked' : '') + '> Évolution des annonces</label>' +
-        '<button class="link" type="button" data-dashboard-reset>Réinitialiser</button>' +
+        '<label><input type="checkbox" data-dashboard-widget="history" ' + (showHistory ? 'checked' : '') + '> Évolution des annonces</label></fieldset>' + choices +
+        '<button class="link" type="button" data-dashboard-reset>Tout réafficher</button>' +
       '</details></div>' +
       '<div class="dash-grid">' +
         (showMonth ? '<section class="dash-card dash-month"><h2>Ce mois-ci <small>' + esc(monthName(month)) + '</small></h2>' +
-          '<div class="dash-tiles">' + tile(m.salesCount, 'Ventes') + tile(money(m.revenue), 'Encaissé') +
-            tile(money(m.knownProfit), 'Bénéfice des ventes') +
-            (mods.pro ? tile(money(m.net), 'Résultat net (après dépenses)', m.net != null && m.net < 0 ? 'neg' : '') : '') + '</div>' +
+          (monthTiles ? '<div class="dash-tiles">' + monthTiles + '</div>' : '') +
           (m.incompleteProfitCount ? '<p class="dash-note">' + m.incompleteProfitCount + ' vente(s) sans tous les coûts ne comptent pas dans le bénéfice.</p>' : '') +
           (goalBars ? '<div class="dash-goals">' + goalBars + '</div>' : '<button class="link dash-link" data-go=\'{"tab":"sales"}\'>Fixer des objectifs pour le mois →</button>') +
           '<div class="dash-actions"><button class="btn" data-go=\'{"tab":"sales"}\'>+ Noter une vente</button>' + (mods.pro ? '<button class="btn" data-go=\'{"tab":"expenses"}\'>+ Noter une dépense</button>' : '') + '<a class="btn" href="report.html?month=' + esc(month) + '" target="_blank" data-report-link>📄 Rapport du mois</a></div></section>' : '') +
         (showTodo ? '<section class="dash-card dash-todo"><h2>À faire</h2>' +
           (!items.length ? '<p class="dash-note">Clique sur « Actualiser » en haut à droite pour lire tes annonces Vinted.</p>' :
             todo.length ? '<ul>' + todo.map((t) => '<li><button class="dash-todo-row" data-todo="' + t.key + '" data-go=\'' + esc(JSON.stringify(t.go)) + '\'><b>' + t.count + '</b><span>' + esc(t.label) + '</span><i aria-hidden="true">→</i></button></li>').join('') + '</ul>' :
+            masked ? '<p class="dash-note">Rien à signaler dans les lignes affichées, mais ' + masked + (masked > 1 ? ' lignes masquées ont' : ' ligne masquée a') + ' quelque chose à traiter (« Personnaliser l’accueil »).</p>' :
             '<p class="dash-ok">✓ Rien d’urgent : tout est à jour.</p>') + '</section>' : '') +
         (!showMonth && !showTodo && !showHistory ? '<p class="dash-note">Aucun bloc affiché. Réactive-en un dans « Personnaliser l’accueil ».</p>' : '') +
       '</div>' +
@@ -88,6 +121,7 @@
         historyChart('views', 'Vues') + historyChart('favourites', 'Favoris') +
         (history.length ? '<small class="muted">' + esc(history[0].day) + ' → ' + esc(history[history.length - 1].day) + '</small>' : '') +
       '</section>' : '');
+    if (focus) root.querySelector(focus)?.focus({ preventScroll: true });
   }
 
   root.addEventListener('change', async (e) => {
@@ -95,6 +129,12 @@
     if (mod) {
       const d = await chrome.storage.local.get(D.MODULE_KEYS);
       await chrome.storage.local.set({ vp_modules: { ...D.modules(d.vp_modules, d), [mod.dataset.module]: mod.checked } });
+      return;
+    }
+    const choice = e.target.closest('[data-home-key]');
+    if (choice) {
+      const key = choice.dataset.homeKey, visible = choice.checked;
+      await change(async () => chrome.storage.local.set({ vp_home: H.toggle((await chrome.storage.local.get('vp_home')).vp_home, key, visible) }));
       return;
     }
     const input = e.target.closest('[data-dashboard-widget]');
@@ -111,6 +151,7 @@
       const ui = stored.vp_ui && typeof stored.vp_ui === 'object' ? stored.vp_ui : {};
       const next = { ...ui }; delete next.dashboardWidgets;
       await chrome.storage.local.set({ vp_ui: next });
+      await change(() => chrome.storage.local.remove('vp_home'));
       return;
     }
     const b = e.target.closest('[data-go]');

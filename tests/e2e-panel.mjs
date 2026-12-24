@@ -101,11 +101,24 @@ try {
   await panel.waitForFunction(() => !document.querySelector('#dash .dash-month'));
   const dashPrefs = await sw.evaluate(() => chrome.storage.local.get('vp_ui').then((x) => x.vp_ui.dashboardWidgets));
   check('personnalisation : bloc Ce mois-ci masqué et préférence mémorisée', dashPrefs && dashPrefs.month === false);
-  await panel.locator('.dash-customize summary').click();
+  check('personnalisation : le volet reste ouvert après un choix', await panel.locator('[data-dashboard-widget="month"]').isVisible());
   await panel.locator('[data-dashboard-widget="month"]').check();
   await panel.waitForSelector('#dash .dash-month');
+  // Lignes « À faire » et tuiles : masquées sans rien effacer.
+  const hide = async (key) => { await panel.locator(`[data-home-key="${key}"]`).uncheck(); await panel.waitForFunction(async (k) => ((await chrome.storage.local.get('vp_home')).vp_home || []).includes(k), key); };
+  await hide('todo:stale'); await hide('tile:value'); await hide('month:revenue');
+  await panel.waitForFunction(() => !document.querySelector('[data-todo="stale"]') && document.querySelector('[data-tile="value"]').hidden);
+  check('personnalisation : ligne « À faire » et chiffres masqués, le reste intact', !(await panel.locator('[data-tile="value"]').isVisible()) && await panel.locator('[data-tile="online"]').isVisible() && await panel.locator('[data-todo="drafts"]').isVisible() && !/Encaissé/.test(await panel.textContent('#dash .dash-month')));
+  await panel.waitForTimeout(400);
+  if (process.env.SHOT_DIR) await panel.screenshot({ path: path.join(process.env.SHOT_DIR, 'accueil.png') });
+  await panel.reload(); await panel.waitForSelector('[data-tile="stock"]', { state: 'attached' }); await panel.waitForSelector('#dash .dash-todo');
+  check('personnalisation : choix gardés après réouverture, même quand les tuiles sont redessinées', !(await panel.locator('[data-tile="value"]').isVisible()) && await panel.locator('[data-todo="stale"]').count() === 0);
   await panel.locator('.dash-customize summary').click();
+  for (const box of await panel.locator('[data-home-key^="todo:"]').evaluateAll((l) => l.filter((x) => x.checked).map((x) => x.dataset.homeKey))) await hide(box);
+  await panel.waitForFunction(() => /lignes masquées ont quelque chose/.test(document.querySelector('.dash-todo').textContent));
+  check('personnalisation : tout masqué, l’Accueil n’annonce pas « tout est à jour »', !/tout est à jour/.test(await panel.textContent('.dash-todo')));
   await panel.locator('[data-dashboard-reset]').click();
+  await panel.waitForFunction(async () => !(await chrome.storage.local.get('vp_home')).vp_home && document.querySelector('[data-todo="stale"]') && !document.querySelector('[data-tile="value"]').hidden);
   await panel.waitForFunction(async () => !(await chrome.storage.local.get('vp_ui')).vp_ui.dashboardWidgets);
   check('personnalisation : réinitialisation des blocs', await sw.evaluate(() => chrome.storage.local.get('vp_ui').then((x) => !x.vp_ui.dashboardWidgets)));
   // « Mon activité » : par défaut l'essentiel Vinted seulement ; les modules s'activent par une case.
@@ -467,6 +480,30 @@ try {
   panel.off('dialog', onLifeDialog);
   const refundedSale = await sw.evaluate(() => chrome.storage.local.get('vp_sales').then((x) => x.vp_sales.find((s) => s.title === 'Vente à rapprocher')));
   check('après-vente : remboursement enregistré sur le versement reçu, historique conservé', refundedSale.financialStatus === 'received' && refundedSale.lifecycle.status === 'remboursement_effectue' && refundedSale.lifecycle.history.length >= 2, lifeDialogs.join(' | '));
+  // ---- Filtres des ventes : catégorie, après-vente, export identique à la liste, rien de perdu après une écriture
+  const visibleSales = () => panel.locator('#sales-list .sale-row:visible').count();
+  await panel.waitForTimeout(300); // laisse finir le redessin qui suit le remboursement
+  const allSales = await visibleSales();
+  await panel.locator('.sale-row[data-sale-id]').filter({ hasText: 'Vente à rapprocher' }).locator('.payment-edit summary').click();
+  await panel.locator('.sale-row[data-sale-id]').filter({ hasText: 'Vente à rapprocher' }).locator('[data-financial-field="category"]').fill('Rétro');
+  await panel.locator('.sale-row[data-sale-id]').filter({ hasText: 'Vente à rapprocher' }).locator('[data-financial-save]').click();
+  await panel.waitForFunction(() => [...document.querySelectorAll('#sale-category-filter option')].some((o) => /Rétro \(1\)/.test(o.textContent)));
+  await panel.selectOption('#sale-category-filter', { label: 'Rétro (1)' });
+  check('filtres ventes : catégorie corrigée sur une vente puis filtrée', await visibleSales() === 1 && new RegExp('1 vente\\(s\\) affichée\\(s\\) sur ' + allSales).test(await panel.textContent('#sale-filter-state')), await panel.textContent('#sale-filter-state'));
+  await panel.click('[data-clear-filters]');
+  check('filtres ventes : « Effacer les filtres » remet tout', await visibleSales() === allSales && !(await panel.locator('#sale-filter-state').isVisible()));
+  await panel.selectOption('#sale-lifecycle-filter', 'remboursement_effectue');
+  const filteredCount = await visibleSales();
+  const [filteredDl] = await Promise.all([panel.waitForEvent('download'), panel.click('#sales-export-csv')]);
+  const filteredCsv = readFileSync(await filteredDl.path(), 'utf8');
+  check('filtres ventes : le CSV suit le filtre après-vente', filteredCount === 1 && /Vente à rapprocher/.test(filteredCsv) && !/Console test/.test(filteredCsv));
+  await panel.locator('#sale-form [name="title"]').fill('Saisie en cours');
+  await sw.evaluate(async () => { const { vp_sales } = await chrome.storage.local.get('vp_sales'); await chrome.storage.local.set({ vp_sales: vp_sales.map((s) => (s.id === 'sale-1' ? { ...s, notes: 'écriture d’un autre bloc' } : s)) }); });
+  await panel.waitForTimeout(300);
+  check('filtres ventes : filtre et saisie gardés après une écriture', await panel.inputValue('#sale-lifecycle-filter') === 'remboursement_effectue' && await visibleSales() === filteredCount && await panel.inputValue('#sale-form [name="title"]') === 'Saisie en cours');
+  await panel.screenshot({ path: process.env.SHOT_SALES || path.join(tmpdir(), 'vp-filtres-ventes.png'), fullPage: true });
+  await panel.locator('#sale-form [name="title"]').fill('');
+  await panel.click('[data-clear-filters]');
   // ---- Vente en lot : répartition, total de contrôle, versement global
   const bundleSales = () => sw.evaluate(() => chrome.storage.local.get('vp_sales').then((x) => x.vp_sales.filter((s) => s.bundle)));
   const bundleCents = (list, key) => list.reduce((a, s) => a + Math.round(s[key] * 100), 0);
@@ -557,6 +594,7 @@ try {
   await panel.click('#sel-stale');
   check('« + Endormies » ajoute les 3 endormies', (await panel.textContent('#selcount')).startsWith('4 annonces'));
   await panel.click('#sel-go');
+  await panel.waitForSelector('#relist[open]'); // ouverture asynchrone (lecture des réglages)
   check('fenêtre de lot avec la liste', await panel.locator('#relist').isVisible() && await panel.locator('#relist-list li').count() === 4);
   await panel.screenshot({ path: path.join(extDir, 'docs', '6-panel-lot.png') });
   check('fenêtre de lot : option « suggestions de l’IA » proposée et cochée (1 annonce)', await panel.locator('#relist-ai-row').isVisible() && await panel.locator('#relist-form [name="applyAi"]').isChecked() && /\(1 annonce\)/.test(await panel.textContent('#relist-ai-label')));
