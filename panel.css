@@ -3460,3 +3460,24 @@ body.dark .btn.danger { color: #ff8a7a; border-color: #7a2e26; }
 .studio-acts { display: flex; gap: 6px; flex-wrap: wrap; }
 .studio-acts .btn { padding: 4px 10px; font-size: 12px; }
 .studio-dlg.solo .studio-keep { display: none !important; }
+
+/* Vente en lot (onglet Ventes) */
+.bundle-box { border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--card); }
+.bundle-box > summary { padding: var(--space-4) var(--space-5); cursor: pointer; font-weight: var(--weight-semibold); }
+.bundle-box > .sales-form { border: 0; border-top: 1px solid var(--line); border-radius: 0; box-shadow: none; }
+.bundle-add { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-3); }
+.bundle-add .sales-field { flex: 1 1 240px; }
+.bundle-items { display: grid; gap: var(--space-2); }
+.bundle-item { display: grid; grid-template-columns: minmax(140px, 3fr) minmax(80px, 1fr) minmax(80px, 1fr) auto; align-items: end; gap: var(--space-3); }
+.bundle-preview { overflow-x: auto; }
+.bundle-preview table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+.bundle-preview th, .bundle-preview td { padding: var(--space-2); border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+.bundle-preview th:first-child { text-align: left; white-space: normal; }
+.bundle-preview tfoot th, .bundle-preview tfoot td { border-bottom: 0; background: var(--surface-2); font-weight: var(--weight-semibold); }
+.bundle-pending { margin-top: var(--space-3); padding: var(--space-4) var(--space-5); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--card); }
+.bundle-pending h4 { margin: 0 0 var(--space-2); }
+.bundle-settle { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-3); padding: var(--space-3) 0; border-top: 1px solid var(--line); }
+.bundle-settle > div { display: grid; flex: 1 1 240px; }
+.bundle-settle-message { flex-basis: 100%; }
+.sale-bundle-tag { color: var(--accent-text); font-weight: var(--weight-semibold); }
+@media (max-width: 640px) { .bundle-item { grid-template-columns: 1fr 1fr; } .bundle-item > :first-child { grid-column: 1 / -1; } }

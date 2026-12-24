@@ -466,7 +466,42 @@ try {
   for (let i = 0; i < 50; i++) { const r = await sw.evaluate(() => chrome.storage.local.get('vp_sales').then((x) => x.vp_sales.find((s) => s.title === 'Vente à rapprocher')?.lifecycle?.refundedAmount)); if (r === 18) break; await panel.waitForTimeout(100); }
   panel.off('dialog', onLifeDialog);
   const refundedSale = await sw.evaluate(() => chrome.storage.local.get('vp_sales').then((x) => x.vp_sales.find((s) => s.title === 'Vente à rapprocher')));
-  check('après-vente : remboursement enregistré sur le versement reçu, historique conservé', refundedSale.financialStatus === 'received' && refundedSale.lifecycle.status === 'remboursement_effectue' && refundedSale.lifecycle.history.length >= 2, lifeDialogs.join(' | '));  await panel.click('[data-tab="listings"]');
+  check('après-vente : remboursement enregistré sur le versement reçu, historique conservé', refundedSale.financialStatus === 'received' && refundedSale.lifecycle.status === 'remboursement_effectue' && refundedSale.lifecycle.history.length >= 2, lifeDialogs.join(' | '));
+  // ---- Vente en lot : répartition, total de contrôle, versement global
+  const bundleSales = () => sw.evaluate(() => chrome.storage.local.get('vp_sales').then((x) => x.vp_sales.filter((s) => s.bundle)));
+  const bundleCents = (list, key) => list.reduce((a, s) => a + Math.round(s[key] * 100), 0);
+  await panel.click('.bundle-box > summary');
+  await panel.selectOption('#bundle-pick', '1002');
+  await panel.selectOption('#bundle-pick', '1003');
+  check('lot : annonces ajoutées avec leur prix, retirées du choix', await panel.locator('.bundle-item').count() === 2 && await panel.locator('[data-bundle-row="0"] [data-bundle-field="listedPrice"]').inputValue() === '12' && await panel.locator('#bundle-pick option[value="1002"]').count() === 0);
+  await panel.click('#bundle-manual');
+  await panel.locator('[data-bundle-row="2"] [data-bundle-field="title"]').fill('Écharpe <b>x</b>');
+  await panel.fill('#bundle-form [name="saleAmount"]', '20');
+  check('lot : prix manquant signalé en répartition proportionnelle', /prix supérieur à 0/.test(await panel.textContent('#bundle-preview')));
+  await panel.selectOption('#bundle-form [name="method"]', 'equal');
+  check('lot : aperçu en parts égales, total de contrôle exact, texte échappé', /6,67/.test(await panel.textContent('#bundle-preview tbody')) && /20,00/.test(await panel.textContent('#bundle-preview tfoot')) && await panel.locator('#bundle-preview b').count() === 0);
+  await panel.selectOption('#bundle-form [name="financialStatus"]', 'pending');
+  await sw.evaluate(() => chrome.storage.local.get('vp_sales').then((x) => chrome.storage.local.set({ vp_sales: x.vp_sales.map((s) => ({ ...s, notes: (s.notes || '') + '.' })) })));
+  await panel.waitForTimeout(300);
+  check('lot : saisie gardée quand la liste des ventes se redessine', await panel.locator('.bundle-item').count() === 3 && await panel.inputValue('#bundle-form [name="saleAmount"]') === '20' && await panel.locator('.bundle-box').getAttribute('open') !== null);
+  await panel.mouse.move(0, 0);
+  if (process.env.SHOT_DIR) await panel.locator('#sale-bundle').screenshot({ path: path.join(process.env.SHOT_DIR, 'lot-sombre.png') });
+  const bundleDialogs = [];
+  const onBundleDialog = (d) => { bundleDialogs.push(d.message()); d.accept(); };
+  panel.on('dialog', onBundleDialog);
+  await panel.click('#bundle-form button[type="submit"]');
+  await panel.waitForSelector('[data-bundle-settle]');
+  panel.off('dialog', onBundleDialog);
+  const bundled = await bundleSales();
+  check('lot : 3 ventes liées, somme égale à la transaction, rien d’encaissé', bundled.length === 3 && new Set(bundled.map((s) => s.bundle.id)).size === 1 && bundleCents(bundled, 'saleAmount') === 2000 && bundled.every((s) => s.receivedAmount === null), JSON.stringify(bundled.map((s) => s.saleAmount)));
+  check('lot : article déjà vendu signalé avant enregistrement', bundleDialogs.length === 1 && /Déjà vendu/.test(bundleDialogs[0]), bundleDialogs.join(' | '));
+  check('lot : étiquette sur les ventes et formulaire vidé', await panel.locator('#sales-list .sale-bundle-tag').count() === 3 && await panel.locator('.bundle-item').count() === 0);
+  await panel.fill('[data-bundle-settle] [name="receivedAmount"]', '19,99');
+  await panel.click('[data-bundle-settle] button[type="submit"]');
+  await panel.waitForSelector('[data-bundle-settle]', { state: 'detached' });
+  const settled = await bundleSales();
+  check('lot : versement global réparti au centime près', bundleCents(settled, 'receivedAmount') === 1999 && settled.every((s) => s.financialStatus === 'received' && s.paidAt), JSON.stringify(settled.map((s) => s.receivedAmount)));
+  await panel.click('[data-tab="listings"]');
   await panel.screenshot({ path: path.join(extDir, 'docs', '5-panel-sombre.png') });
   await panel.click('#theme');
 
