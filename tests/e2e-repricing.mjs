@@ -18,7 +18,7 @@ const chromePath = process.env.CHROME_PATH ?? (existsSync(pwCache)
 if (!chromePath) throw new Error('Chromium introuvable : CHROME_PATH=…\\chrome.exe');
 
 const results = [];
-const check = (name, ok, detail = '') => { results.push(!!ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail && !ok ? ' — ' + detail : ''}`); };
+const check = (name, ok, detail = '') => { results.push(!!ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail && !ok ? ' — ' + String(detail).slice(0, 300) : ''}`); };
 const shot = async (page, name, opt = {}) => { if (process.env.SHOT_DIR) { await page.mouse.move(2, 2); await page.waitForTimeout(400); await page.screenshot({ path: path.join(process.env.SHOT_DIR, name), ...opt }); } };
 const ME = 4242, DAY = 864e5, ago = (n) => Date.now() - n * DAY;
 const listing = (id, title, price, favourites, views) => ({
@@ -102,6 +102,9 @@ try {
   await floor(502).fill('abc'); await floor(502).press('Tab');
   check('plancher illisible : message près du champ, saisie gardée', /Prix illisible/.test(await row(502).locator('.rp-err').textContent()) && await floor(502).inputValue() === 'abc');
   if (process.env.SHOT_DIR) await row(502).screenshot({ path: path.join(process.env.SHOT_DIR, 'prix-erreur.png') });
+  await floor(502).fill('25 50'); await floor(502).press('Tab');
+  await panel.waitForFunction(() => document.querySelector('[data-rp-floor="502"]').value === '25 50' && document.querySelector('[data-rp-id="502"] .rp-err'), null, { timeout: 3000 }).catch(() => {});
+  check('plancher « 25 50 » : refusé près du champ, pas lu 2550', await row(502).locator('.rp-err').count() === 1 && !((await store('vp_repricing')) || { items: {} }).items[502], JSON.stringify(await store('vp_repricing')));
   await floor(502).fill('78,5'); await floor(502).press('Tab');
   await panel.waitForFunction(() => /78,50/.test(document.querySelector('[data-rp-id="502"] .rp-price').textContent));
   check('plancher saisi : la proposition s’arrête à 78,50 €', /limitée par ton plancher/.test(await row(502).textContent()) && (await store('vp_repricing')).items[502].floor === 78.5);
@@ -184,6 +187,21 @@ try {
   check('800 annonces : 12 lignes dessinées, le reste sur demande', await panel.locator('#rp-due [data-rp-id]').count() === 12 && /Voir plus \(788\)/.test(await panel.textContent('[data-rp-more="due"]')));
   const ms = await panel.evaluate(async () => { const el = document.querySelector('[data-rp-floor]'), t = performance.now(); el.focus(); for (const c of '12345') { el.value += c; el.dispatchEvent(new Event('input', { bubbles: true })); } await new Promise(requestAnimationFrame); return performance.now() - t; });
   check('800 annonces : la saisie reste fluide', ms < 300, Math.round(ms) + ' ms');
+
+  // ---- Données illisibles : l'ouverture du panel et une lecture ne les remplacent pas
+  items = [listing(501, 'Manette DualShock 4', 21, 1, 80), listing(502, 'Carte graphique', 80, 1, 90)];
+  const reopen = async (o) => { await put({ vp_seen: { 501: ago(40), 502: ago(40) }, ...o }); await panel.reload(); await panel.waitForSelector('.card', { state: 'attached' }); await refresh(); await panel.click('[data-tab="pricing"]'); await panel.waitForFunction(() => document.querySelector('#repricing-app').textContent.length > 20); await panel.waitForTimeout(300); };
+  const good = { settings: { days: 21 }, items: {} };
+  await reopen({ vp_price_log: ['v2', { 501: 21 }], vp_repricing: good });
+  check('historique illisible : laissé tel quel, signalé dans le bloc, liste toujours là', JSON.stringify(await store('vp_price_log')) === '["v2",{"501":21}]' && /historique des prix est illisible/.test(await panel.textContent('#repricing-app')) && await ids() === '502,501', JSON.stringify(await store('vp_price_log')));
+  if (process.env.SHOT_DIR) await panel.locator('#repricing-app').screenshot({ path: path.join(process.env.SHOT_DIR, 'prix-illisible-historique.png') });
+  await reopen({ vp_price_log: { 501: 'v2' }, vp_repricing: { settings: { days: 21 }, items: { 502: { floor2: 70 } } } });
+  const mixed = await store('vp_price_log'), kept = await store('vp_repricing');
+  check('entrée isolée illisible : gardée et signalée, l’autre annonce est relevée', mixed[501] === 'v2' && mixed[502][0][1] === 80 && kept.items[502].floor2 === 70 && /historique des prix de cette annonce est illisible/.test(await row(501).textContent()) && /réglages de cette annonce est illisible/.test(await row(502).textContent()), JSON.stringify([mixed, kept]));
+  if (process.env.SHOT_DIR) await panel.locator('#repricing-app').screenshot({ path: path.join(process.env.SHOT_DIR, 'prix-illisible-entree.png') });
+  await reopen({ vp_price_log: {}, vp_repricing: 'v2' });
+  check('réglages illisibles : laissés tels quels, aucun prix proposé, signalé', await store('vp_repricing') === 'v2' && await panel.locator('#repricing-app [data-rp-id], #rp-settings-form').count() === 0 && /planchers sont illisibles/.test(await panel.textContent('#repricing-app')));
+  if (process.env.SHOT_DIR) await panel.locator('#repricing-app').screenshot({ path: path.join(process.env.SHOT_DIR, 'prix-illisible-reglages.png') });
   check('rien n’a été écrit sur Vinted', vintedWrites.length === 0, vintedWrites.join(', '));
 } finally {
   await context.close();

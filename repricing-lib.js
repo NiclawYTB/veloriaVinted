@@ -15,13 +15,19 @@
   const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
   const round = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
   const same = (a, b) => a != null && b != null && Math.abs(a - b) < 0.005;
-  const num = (v) => {
-    const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() ? Number(v.trim().replace(/\s/g, '').replace(',', '.')) : NaN;
-    return Number.isFinite(n) ? n : null;
-  };
+  // Nombre écrit à la française, sans deviner : « 12,5 », « 1 200,50 », « 1.200 ». Avec euro : « 25 € » et « 25€50 ».
+  // Espace ou point ne séparent que des groupes de 3 chiffres : « 25 50 » est refusé, pas lu 2550.
+  function num(v, euro = false) {
+    if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+    if (typeof v !== 'string') return null;
+    let t = v.trim().replace(/\s/g, ' ');
+    if (euro) t = t.replace(/^([\d .]+)€(\d{2})$/, '$1,$2').replace(/ ?€$/, '');
+    const m = /^(\d+|[1-9]\d{0,2}(?: \d{3})+)(?:[.,](\d{1,2}))?$/.exec(t) || /^([1-9]\d{0,2}(?:\.\d{3})+)(?:,(\d{1,2}))?$/.exec(t);
+    return m ? Number(m[1].replace(/[ .]/g, '') + '.' + (m[2] || '0')) : null;
+  }
   const validPrice = (v) => typeof v === 'number' && Number.isFinite(v) && v > 0 && v <= 1e6;
   // Prix saisi (« 12,50 ») : null si illisible, négatif ou trop grand.
-  const money = (v) => { const n = num(v); return n != null && n >= 0 && n <= 1e6 ? round(n) : null; };
+  const money = (v) => { const n = num(v, true); return n != null && n >= 0 && n <= 1e6 ? round(n) : null; };
 
   // ------------------------------------------------------------------ règles
   const DEFAULTS = {
@@ -36,6 +42,7 @@
     dropEur: [0.1, 1000], smallEur: [0.1, 1000], bigEur: [0.1, 1000],
     favHigh: [1, 1000, true], viewsLow: [0, 100000, true], margin: [0, 10000],
   };
+  const EUROS = ['dropEur', 'smallEur', 'bigEur', 'margin'];
   const CHOICES = { unit: ['percent', 'euro'], rounding: ['none', 'ninety', 'ninetynine', 'euro'] };
   const FIELDS = { percent: { drop: 'dropPct', small: 'smallPct', big: 'bigPct' }, euro: { drop: 'dropEur', small: 'smallEur', big: 'bigEur' } };
 
@@ -47,7 +54,7 @@
     const off = Object.values(FIELDS[value.unit === 'euro' ? 'percent' : 'euro']);
     for (const [key, [min, max, integer]] of Object.entries(LIMITS)) {
       if (s[key] === undefined) continue;
-      const n = num(s[key]);
+      const n = num(s[key], EUROS.includes(key));
       if (n == null || n < min || n > max || (integer && !Number.isInteger(n))) {
         if (!off.includes(key)) errors[key] = `Écris un nombre ${integer ? 'entier ' : ''}entre ${String(min).replace('.', ',')} et ${max}.`;
       } else value[key] = round(n);
@@ -71,12 +78,17 @@
     return out.length > MAX_POINTS ? [out[0], ...out.slice(1 - MAX_POINTS)] : out;
   }
 
+  // Forme illisible : on n'y touche jamais (ni lecture forcée, ni écriture par-dessus). Absente n'est pas illisible.
+  const badShape = (value) => value != null && !isObject(value);
+  const badState = (value) => badShape(value) || (value != null && (badShape(value.items) || badShape(value.settings)));
+
+  // Une date dans le futur bloquerait tous les relevés suivants.
+  const goodPoint = (p, now) => Array.isArray(p) && Number.isFinite(p[0]) && p[0] > 0 && p[0] <= now + DAY && (p[1] === null || validPrice(p[1]));
   function cleanLog(value, now = Date.now()) {
     if (!isObject(value)) return { value: {}, skipped: 0, invalid: value != null };
     const out = {}; let skipped = 0;
     for (const [id, raw] of Object.entries(value)) {
-      // Une date dans le futur bloquerait tous les relevés suivants.
-      const points = ID_RE.test(id) && Array.isArray(raw) ? tidy(raw.filter((p) => Array.isArray(p) && Number.isFinite(p[0]) && p[0] > 0 && p[0] <= now + DAY && (p[1] === null || validPrice(p[1]))).map((p) => [p[0], p[1] === null ? null : round(p[1])])) : [];
+      const points = ID_RE.test(id) && Array.isArray(raw) ? tidy(raw.filter((p) => goodPoint(p, now)).map((p) => [p[0], p[1] === null ? null : round(p[1])])) : [];
       if (points.length) out[id] = points; else skipped++;
     }
     return { value: out, skipped };
@@ -91,7 +103,7 @@
     return Object.keys(out).length ? out : null;
   }
   function cleanState(value) {
-    if (!isObject(value)) return { value: { settings: { ...DEFAULTS }, items: {} }, skipped: 0, invalid: value != null };
+    if (value == null || badState(value)) return { value: { settings: { ...DEFAULTS }, items: {} }, skipped: 0, invalid: value != null };
     const items = {}; let skipped = 0;
     for (const [id, raw] of Object.entries(isObject(value.items) ? value.items : {})) {
       const entry = ID_RE.test(id) ? cleanEntry(raw) : null;
@@ -99,11 +111,26 @@
     }
     return { value: { settings: cleanSettings(value.settings), items }, skipped };
   }
+  // Écritures dans vp_repricing : elles partent de ce qui est enregistré et ne changent que ce qui est demandé.
+  // Le reste, même illisible, est gardé tel quel. Forme illisible : refus, l'appelant affiche l'erreur.
+  function writable(state) {
+    if (badState(state)) throw new Error('tes règles enregistrées sont illisibles, elles sont laissées telles quelles.');
+    return { ...state, settings: (state && state.settings) || { ...DEFAULTS }, items: { ...(state && state.items) } };
+  }
   // patch : { floor } | { keep } | { later }, null pour effacer.
   function patchItem(state, id, patch) {
-    const cur = cleanState(state).value, items = { ...cur.items }, entry = cleanEntry({ ...items[id], ...patch });
-    if (entry) items[id] = entry; else delete items[id];
-    return { settings: cur.settings, items };
+    const out = writable(state), old = out.items[id], clean = cleanEntry(patch) || {};
+    const entry = isObject(old) ? { ...old } : old == null ? {} : { illisible: old }; // valeur d'une autre forme : gardée à côté
+    for (const key of Object.keys(patch)) if (clean[key] == null) delete entry[key]; else entry[key] = clean[key];
+    if (Object.keys(entry).length) out.items[id] = entry; else delete out.items[id];
+    return out;
+  }
+  const saveSettings = (state, settings) => { const out = writable(state); return { ...out, settings: { ...out.settings, ...cleanSettings(settings) } }; };
+  // Réglages d'une annonce en partie illisibles : un plancher a pu être perdu.
+  function damagedEntry(raw) {
+    if (raw == null) return false;
+    const clean = cleanEntry(raw);
+    return !isObject(raw) || ['floor', 'keep', 'later'].some((k) => raw[k] != null && (!clean || clean[k] == null)) || (!clean && Object.keys(raw).length > 0);
   }
 
   // ------------------------------------------------------------------ historique des prix
@@ -119,26 +146,38 @@
   const listOf = (cache) => (isObject(cache) && Array.isArray(cache.items) ? cache.items.filter((it) => it && it.id != null) : []);
 
   // Reporte une lecture (vp_cache) dans l'historique. La rejouer ne change rien : la date est celle de la lecture.
-  // Rend aussi les réglages par annonce, passés sous le nouveau numéro après une republication.
+  // Les réglages par annonce passent sous le nouveau numéro après une republication.
+  // log, state : à enregistrer (tout ce qui est illisible y reste tel quel ; forme illisible = rendue sans changement).
+  // points, items, settings : les mêmes données nettoyées, pour l'affichage.
   function record({ log, state, cache, drafts, now = Date.now() }) {
-    const next = cleanLog(log, now).value, st = cleanState(state).value, items = listOf(cache);
+    const before = cleanLog(log, now).value, next = { ...before }, cleaned = cleanState(state).value, entries = cleaned.items, items = listOf(cache);
+    const unreadable = { log: badShape(log), state: badState(state) };
+    const rawLog = !unreadable.log && log ? log : {}, rawItems = new Map(Object.entries((!unreadable.state && state && state.items) || {}));
+    const lost = new Map(); // points illisibles d'un historique, gardés devant les autres
+    for (const [id, raw] of Object.entries(rawLog)) if (ID_RE.test(id) && Array.isArray(raw)) { const bad = raw.filter((p) => !goodPoint(p, now)); if (bad.length) lost.set(id, bad); }
+    const locked = (id) => rawLog[id] != null && !Array.isArray(rawLog[id]); // historique d'une autre forme : intouchable
     const at = isObject(cache) && Number(cache.at) > 0 ? Number(cache.at) : null;
     const moved = successors(items, drafts);
     // Du plus récent au plus ancien : une annonce republiée deux fois garde toute sa chaîne.
     const order = [...moved].sort((a, b) => (next[b[0]] ? next[b[0]][0][0] : 0) - (next[a[0]] ? next[a[0]][0][0] : 0));
     for (const [old, id] of order) {
-      if (next[old]) {
-        const own = next[id] || [], before = next[old].filter((p) => p[1] != null && (!own.length || p[0] < own[0][0]));
-        if (before.length) next[id] = tidy([...before, ...own]);
+      if (next[old] && !locked(id)) {
+        const own = next[id] || [], earlier = next[old].filter((p) => p[1] != null && (!own.length || p[0] < own[0][0]));
+        if (earlier.length) next[id] = tidy([...earlier, ...own]);
         delete next[old];
+        if (lost.has(old)) { lost.set(id, [...lost.get(old), ...(lost.get(id) || [])]); lost.delete(old); }
       }
-      if (st.items[old]) { st.items[id] = { ...st.items[old], ...st.items[id] }; delete st.items[old]; }
+      if (isObject(rawItems.get(old)) && (rawItems.get(id) == null || isObject(rawItems.get(id)))) {
+        rawItems.set(id, { ...rawItems.get(old), ...rawItems.get(id), ...entries[old], ...entries[id] });
+        rawItems.delete(old);
+        if (entries[old]) { entries[id] = { ...entries[old], ...entries[id] }; delete entries[old]; }
+      }
     }
     if (at != null) {
       for (const it of items) {
         const id = String(it.id), price = typeof it.price === 'number' ? round(it.price) : null;
         // Brouillon : pas encore en vente. Vendue : le montant n'est plus un prix demandé.
-        if (moved.has(id) || !ID_RE.test(id) || !validPrice(price) || it.status === 'draft' || it.status === 'sold') continue;
+        if (moved.has(id) || locked(id) || !ID_RE.test(id) || !validPrice(price) || it.status === 'draft' || it.status === 'sold') continue;
         const points = next[id] || [], last = points[points.length - 1];
         if (last && at <= last[0]) continue; // lecture déjà notée, ou plus ancienne que l'historique
         if (!last || !same(last[1], price)) next[id] = tidy([...points, [at, price]]);
@@ -155,9 +194,20 @@
     }
     for (const [id, points] of Object.entries(next)) {
       const last = points[points.length - 1];
-      if (last[1] == null && now - last[0] > GONE_DAYS * DAY) { delete next[id]; delete st.items[id]; }
+      if (last[1] == null && now - last[0] > GONE_DAYS * DAY && !lost.has(id)) {
+        delete next[id]; delete entries[id];
+        if (!damagedEntry(rawItems.get(id))) rawItems.delete(id);
+      }
     }
-    return { log: next, state: st, moved };
+    // Une annonce sans rien de neuf garde sa valeur enregistrée, à l'identique.
+    const unchanged = (id) => before[id] && next[id] && JSON.stringify(before[id]) === JSON.stringify(next[id]);
+    const kept = Object.entries(rawLog).filter(([id]) => !next[id] && (locked(id) || !ID_RE.test(id) || lost.has(id)));
+    const out = new Map([...kept, ...Object.entries(next).map(([id, points]) => [id, unchanged(id) && Array.isArray(rawLog[id]) ? rawLog[id] : [...(lost.get(id) || []), ...points]])]);
+    return {
+      log: unreadable.log ? log : Object.fromEntries(out), state: unreadable.state ? state : { ...state, items: Object.fromEntries(rawItems) },
+      points: next, items: entries, settings: cleaned.settings, moved, unreadable,
+      damaged: { log: (id) => locked(id) || lost.has(id), item: (id) => damagedEntry(rawItems.get(id)) },
+    };
   }
 
   // Ce que l'historique permet de dire : premier prix OBSERVÉ (pas forcément le prix de départ), baisses, dernier changement.
@@ -210,7 +260,9 @@
     const wanted = round(s.unit === 'euro' ? price - s[f[level]] : price * (1 - s[f[level]] / 100));
     const low = Math.max(limit, round(price * (1 - MAX_CUT)));
     let out = Math.max(low, wanted);
-    out = endingNear(out, s.rounding, low, price) ?? out;
+    // Sur un petit prix, l'arrondi peut doubler la baisse (2 € → 1 €) : au-delà de 1,5 fois la baisse voulue, on s'en passe.
+    const ending = endingNear(out, s.rounding, low, price);
+    if (ending != null && price - ending <= 1.5 * (price - wanted) + 0.001) out = ending;
     out = round(Math.min(out, price - 0.01));
     if (out < limit - 0.005) return { ...base, blocked: floor != null ? 'floor' : 'min' };
     return { ...base, price: out, limited: floor != null && wanted < floor - 0.005, blocked: null, percent: Math.round((1 - out / price) * 1000) / 10 };
@@ -231,20 +283,21 @@
 
   // Toutes les annonces en ligne, réparties : à revoir, déjà au plancher, mises de côté. « undated » : âge inconnu.
   function overview({ cache, seen, relists, drafts, costs, log, state, now = Date.now() }) {
-    const rec = record({ log, state, cache, drafts, now }), s = rec.state.settings;
+    const rec = record({ log, state, cache, drafts, now }), s = rec.settings;
     const relistAt = P.lastRelist(Array.isArray(relists) ? relists : []), costMap = isObject(costs) ? costs : {}, seenMap = isObject(seen) ? seen : {};
     const ancestors = new Map([...rec.moved].map(([old, id]) => [id, old]));
-    const out = { settings: s, due: [], blocked: [], aside: [], undated: 0, online: 0 };
+    const out = { settings: s, due: [], blocked: [], aside: [], undated: 0, online: 0, unreadable: rec.unreadable };
+    if (rec.unreadable.state) return out; // planchers inconnus : aucune proposition plutôt qu'un prix trop bas
     for (const item of listOf(cache)) {
       const id = String(item.id);
       if (item.status !== 'online' || rec.moved.has(id) || !validPrice(item.price)) continue;
       out.online++;
       const info = P.staleInfo(item, { relistAt: relistAt[id], seenAt: seenMap[id], now });
       if (!info) { out.undated++; continue; }
-      const entry = rec.state.items[id] || {}, past = history(rec.log[id]);
+      const badLog = rec.damaged.log(id), entry = rec.items[id] || {}, points = rec.unreadable.log ? [] : rec.points[id] || [], past = history(points);
       const changed = past && past.changedAt ? Math.floor((now - past.changedAt) / DAY) : null;
       const row = {
-        id, item, entry, past, points: rec.log[id] || [], age: info.age,
+        id, item, entry, past, points, badLog, badEntry: rec.damaged.item(id), age: info.age,
         wait: changed != null && changed < info.age ? changed : info.age, from: changed != null && changed < info.age ? 'price' : info.from,
       };
       const kept = same(entry.keep, item.price), later = !!entry.later && entry.later.until > now && same(entry.later.price, item.price);
@@ -263,7 +316,7 @@
     return out;
   }
 
-  const api = { DAY, MAX_POINTS, GONE_DAYS, DEFAULTS, LIMITS, FIELDS, money, parseSettings, cleanSettings, cleanLog, cleanState, patchItem, record, history, chart, floorOf, propose, reason, overview };
+  const api = { DAY, MAX_POINTS, GONE_DAYS, DEFAULTS, LIMITS, FIELDS, money, parseSettings, cleanSettings, cleanLog, cleanState, patchItem, saveSettings, record, history, chart, floorOf, propose, reason, overview };
   if (isNode) module.exports = api;
   else root.VPRepricing = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
