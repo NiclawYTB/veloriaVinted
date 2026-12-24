@@ -41,7 +41,7 @@ L'interface et les messages sont **en français**, en tutoiement, en langage sim
 | `report.html`, `report-lib.js`, `report-ui.js` | Rapport mensuel (page à part, ouverte depuis l'Accueil) : imprimable et export CSV. Lecture seule. |
 | `reminders-lib.js` | Réglages du rappel quotidien (`vp_reminder_settings`) ; alarme `vr-daily-reminder` et notification dans `background.js`. |
 | `customer-crm-lib.js`, `customer-crm-ui.js`, `customer-crm.css` | CRM local (`vp_customer_crm`) : fiches acheteurs, associations de ventes sans modifier `vp_sales`, interactions manuelles et indicateurs. Aucun accès à la messagerie ni récupération de données personnelles. |
-| `sales-lib.js`, `sales-ui.js`, `sales-lifecycle-ui.js` | Onglet Ventes (`vp_sales`, `vp_sales_goals`). **Deux axes indépendants, à ne pas mélanger** : le **versement** (`financialStatus` : `concluded`, `pending`, `received`) et l'**après-vente** (`lifecycle.status` : annulation, retour, remboursement, clôture ; `lifecycle.refundedAmount`, `lifecycle.history`, `lifecycle.restock`). Le chiffre d'affaires = versement reçu − remboursements effectués ; un remboursement exige un versement reçu ; une vente annulée est exclue. Ne pas recréer de statut de remboursement côté versement. |
+| `sales-lib.js`, `sales-ui.js`, `sales-lifecycle-ui.js` | Onglet Ventes (`vp_sales`, `vp_sales_goals`). **Deux axes indépendants, à ne pas mélanger** : le **versement** (`financialStatus` : `concluded`, `pending`, `received`) et l'**après-vente** (`lifecycle.status` : annulation, retour, remboursement, clôture ; `lifecycle.refundedAmount`, `lifecycle.history`, `lifecycle.restock`). Le chiffre d'affaires = versement reçu − remboursements effectués ; un remboursement exige un versement reçu ; une vente annulée est exclue. Ne pas recréer de statut de remboursement côté versement. Les filtres passent tous par `VPSales.filterSales` (liste, rapprochement, CSV). `sales-ui.js` redessine toute la rubrique à chaque écriture de `vp_sales` : filtres et saisie en cours sont repris (`filters`, `takeDraft`). |
 | `sales-bundle-lib.js`, `sales-bundle-ui.js` | Vente en lot (onglet Ventes). Chaque article est une vente normale de `vp_sales` avec `bundle: { id, method, size }` : pas de nouvelle clé de stockage. `allocate` répartit en centimes (plus grands restes) : la somme des parts doit **toujours** égaler la transaction. `sales-ui.js` émet `vp:sales-render` à chaque rendu. |
 | `shipping-lib.js`, `shipping-ui.js` | Bloc « À expédier » (onglet Ventes). Suivi saisi à la main dans `sale.shipping` (`null` = non suivie), pas de nouvelle clé de stockage ; un lot = un colis. Ne jamais y stocker d’adresse. |
 | `pricing-lib.js`, `pricing-ui.js` | Assistant de prix (PR #7) : calculs purs, comparaison avec les ventes réelles, simulateur, suggestions et historique local. Aucun accès réseau ni écriture sur Vinted. |
@@ -195,7 +195,7 @@ Cette section est la **mémoire produit du projet**. Les agents doivent conserve
 | Rappel quotidien des annonces endormies | `reminders-lib.js`, `background.js` | fait (idée 11 en partie) |
 | Refonte visuelle, système de design en variables | `panel.css` | fait (v1.1.0) |
 | Onglets + tableau de bord d'Accueil (« Ce mois-ci », « À faire ») | `nav-ui.js`, `dashboard-*` | fait (v1.5.0) |
-| Ventes réelles, bénéfice, marge, ROI, recherche, filtres par date et statut, export CSV | `sales-*` | fait (idées 1 et 2, sauf filtre catégorie) |
+| Ventes réelles, bénéfice, marge, ROI, recherche, filtres par date et statut, export CSV | `sales-*` | fait (idées 1 et 2) |
 | Versements et rapprochement ; après-vente : annulations, retours, remboursements, remise en stock | `sales-*` | fait (idées 18 et 34) |
 | Vente en lot : répartition égale ou proportionnelle, total de contrôle, versement global | `sales-bundle-*` | fait (v1.25.0, idée 33) |
 | Préparation des expéditions : cases, date limite, numéro de suivi manuel, rappel dans « À faire » | `shipping-*` | fait (v1.26.0, idée 40) |
@@ -226,7 +226,7 @@ Chacune est **locale** (aucune nouvelle requête Vinted), testable avec `node --
 6. ~~Rapport mensuel exportable~~ — fait (v1.10.0). Reste possible : rapport sur une période libre ou à l'année.
 7. ~~Préparation des expéditions~~ (idée 40) — fait (v1.26.0) ; aucune adresse récupérée.
 8. **Personnaliser l'Accueil** — blocs faits (v1.8.0) ; reste : choisir les lignes « À faire » et les tuiles.
-9. **Filtres avancés des ventes** — par versement et après-vente faits ; reste : par catégorie.
+9. ~~Filtres avancés des ventes~~ — fait (v1.27.0) : versement, après-vente et catégorie, appliqués aussi au rapprochement et au CSV.
 10. **Diagnostic** (idée 30) — version, taille du stockage par clé, dernières erreurs expurgées.
 
 À ne pas lancer sans le propriétaire : tout ce qui touche Leboncoin ou une nouvelle requête Vinted (HAR obligatoire), la publication automatique, l'IA ou l'OCR via un service externe (idées 45 à 48), et toute extension de la republication en masse (voir « P0 — conformité »).
@@ -237,7 +237,7 @@ Chacune est **locale** (aucune nouvelle requête Vinted), testable avec `node --
    - Enregistrer manuellement une vente réellement conclue : prix encaissé, coût d'achat, réductions et frais applicables.
    - Calculer bénéfice net estimé, marge et retour sur coût d'achat, avec une distinction claire entre données saisies et données calculées.
    - Ne jamais présenter le prix affiché d'une annonce comme une vente réalisée.
-2. **Historique des ventes — réalisé (recherche, filtres par date, export CSV) ; reste : filtres par statut / catégorie**
+2. **Historique des ventes — réalisé (recherche, filtres par date, statut et catégorie, export CSV)**
    - Historique consultable, recherche et filtres par période, statut ou catégorie.
    - Relier une vente à son annonce, son SKU et son coût d'achat lorsque ces informations existent.
 3. **Analyse du temps avant vente — réalisée dans la PR #9**
