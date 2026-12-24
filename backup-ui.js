@@ -43,7 +43,10 @@
     const date = new Date().toISOString().slice(0, 10);
     download(B.createFullBackup(stored, { extensionVersion: version() }), 'veloria-sauvegarde-complete-' + date + '.json');
     document.dispatchEvent(new CustomEvent('vp:backup-done')); // date notée par health-ui.js
-    say('Sauvegarde complète téléchargée : prix d’achat, stock, ventes, objectifs, assistant de prix et préférences. Elle ne contient ni tes annonces ni tes identifiants Vinted.');
+    const notes = B.exportNotes(stored);
+    say('Sauvegarde complète téléchargée : prix d’achat, stock, ventes, objectifs, assistant de prix et préférences. Elle ne contient ni tes annonces ni tes identifiants Vinted.' +
+      (notes.kept.length ? ' Entrées illisibles gardées telles quelles : ' + notes.kept.map((n) => n.label + ' (' + n.kept + ')').join(', ') + '.' : '') +
+      (notes.lost.length ? ' Attention, pas dans le fichier car vides, illisibles ou en double : ' + notes.lost.map((n) => n.label + (n.invalid ? ' (en entier)' : ' (' + n.skipped + ')')).join(', ') + '.' : ''), notes.lost.length > 0);
   });
 
   $('import-full-backup')?.addEventListener('click', () => { closeMenu(); $('full-backup-file')?.click(); });
@@ -68,9 +71,9 @@
     list.replaceChildren();
     for (const row of rows) {
       const li = document.createElement('li');
-      const skipped = parsed.sections.find((s) => s.key === row.key)?.skipped || 0;
+      const { skipped = 0, kept = 0 } = parsed.sections.find((s) => s.key === row.key) || {};
       li.textContent = row.label + ' : ' + row.currentCount + ' → ' + row.incomingCount +
-        (row.changed ? '' : ' (identique)') + (skipped ? ' · ' + skipped + ' entrée(s) invalide(s) ignorée(s)' : '');
+        (row.changed ? '' : ' (identique)') + (kept ? ' · dont ' + kept + (kept > 1 ? ' illisibles, gardées telles quelles' : ' illisible, gardée telle quelle') : '') + (skipped ? ' · ' + skipped + ' entrée(s) invalide(s) ignorée(s)' : '');
       if (row.changed) li.className = 'changed';
       list.append(li);
     }
