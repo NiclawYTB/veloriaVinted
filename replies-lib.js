@@ -53,9 +53,9 @@
   const VAR_LABEL = new Map(VARIABLES.map((v) => [v.key, v.label]));
   const varKey = (raw) => { const k = raw.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase(); return VAR_LABEL.has(k) ? k : null; };
 
-  // Montant écrit par une personne. Entier seul ou en milliers (« 1 250 », « 1.250 »), puis centimes : « 25,50 », « 25€50 ».
-  // « € » : seulement à la fin ou comme séparateur des centimes. Tout le reste (« 25 50 », « 25.50 ») est refusé, jamais deviné.
-  const AMOUNT = /^(\d+|\d{1,3}(?: \d{3})+|\d{1,3}(?:\.\d{3})+)(?:,(\d{1,2}) ?€?|€(\d{2})| ?€)?$/;
+  // Montant écrit par une personne. Entier seul ou en milliers (« 1 250 », « 1.250 »), puis centimes : « 25,50 », « 25.50 » (pavé numérique), « 25€50 ».
+  // « € » : seulement à la fin ou comme séparateur des centimes. Tout le reste (« 25 50 », « 25€5 ») est refusé, jamais deviné.
+  const AMOUNT = /^(\d+|\d{1,3}(?: \d{3})+|\d{1,3}(?:\.\d{3})+)(?:[.,](\d{1,2}) ?€?|€(\d{2})| ?€)?$/;
   function money(v) {
     let n = typeof v === 'number' ? v : NaN;
     if (typeof v === 'string') { const m = v.trim().replace(/\s/g, ' ').match(AMOUNT); if (m) n = Number(m[1].replace(/[ .]/g, '') + '.' + (m[2] || m[3] || '0')); }

@@ -22,8 +22,8 @@ test('modèles d’origine : chaque situation demandée, sur les deux sites, san
 });
 
 test('montants : « 25€50 » vaut 25,50, jamais 2550 ; espaces et points seulement par milliers ; le reste refusé', () => {
-  for (const [text, n] of [['25€50', 25.5], ['25€05', 25.05], ['25,50€', 25.5], ['25,5 €', 25.5], ['12€', 12], ['1 250', 1250], ['1\u202f250,50\u00a0€', 1250.5], ['1.250', 1250], ['1.250,50', 1250.5], ['12 345€50', 12345.5]]) assert.equal(R.money(text), n, text);
-  for (const bad of ['25 50', '25€5', '25€500', '€25', '25€50€', '2€5€0', '25,50€10', '1 25', '12 50 €', '1250 000', '1 250.000', '25.50', '1.25', '1,250.00', '25,', '25 €50']) {
+  for (const [text, n] of [['25€50', 25.5], ['25.50', 25.5], ['1.25', 1.25], ['25€05', 25.05], ['25,50€', 25.5], ['25,5 €', 25.5], ['12€', 12], ['1 250', 1250], ['1\u202f250,50\u00a0€', 1250.5], ['1.250', 1250], ['1.250,50', 1250.5], ['12 345€50', 12345.5]]) assert.equal(R.money(text), n, text);
+  for (const bad of ['25 50', '25€5', '25€500', '€25', '25€50€', '2€5€0', '25,50€10', '1 25', '12 50 €', '1250 000', '1 250.000', '1,250.00', '25,', '25 €50']) {
     assert.equal(R.money(bad), null, bad);
     assert.deepEqual(R.contextValues({ offre: bad }), { values: {}, invalid: ['offre'] }, bad);
     assert.ok(R.readOffer({ title: 'x', amount: bad, date: '2026-12-10', status: 'received' }, '2026-12-24').errors.amount, bad);
