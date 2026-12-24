@@ -49,6 +49,11 @@ L'interface et les messages sont **en français**, en tutoiement, en langage sim
 | `operations-lib.js`, `operations-ui.js` | Centre de contrôle : alertes calculées à partir des données locales, tâches manuelles et historique des actions (`vp_ops_state`). Aucune requête réseau et aucune modification Vinted. |
 | `lbc-lib.js`, `lbc-ui.js` | Onglet Leboncoin : kit (prix, texte, photos), suivi `lbc_ads` et alertes de double vente ; suit une annonce republiée par `vr_drafts`. `lbc-lib.js` se charge avant `panel.js`. |
 | `lbc-deposit.js` | Volet sur la page de dépôt officielle. Interdits, vérifiés par un test : requête réseau, `.click()`, `.submit()`. Aucun sélecteur deviné : il remplit le champ où l’utilisateur a cliqué. |
+| `sourcing-lib.js`, `sourcing-ui.js`, `sourcing.css` | « Avant d'acheter », en haut de l'onglet Prix (`#sourcing-app`) : bénéfice, ROI, prix d'achat maximum, verdict, cas ressemblants (`vp_sales`, `vp_cache`, lecture seule) et liste « Mes trouvailles » (`vp_sourcing`). Aucune requête. |
+| `repricing-lib.js`, `repricing-ui.js`, `repricing.css` | « Prix à revoir » (onglet Prix) : relevé local des prix (`vp_price_log`), règles, planchers et mises de côté (`vp_repricing`), liste triée, ligne « À faire » `repricing`. Se charge après `panel-lib.js` et `lbc-lib.js`, avant `backup-lib.js` et `dashboard-ui.js`. Aucune requête ni écriture sur Vinted. |
+| `replies-lib.js`, `replies-ui.js`, `replies.css` | Onglet Messages : modèles à copier, variables, aide à la négociation (`negotiate`) et journal des offres. Aucun envoi, aucune requête. `replies-lib.js` se charge après `lbc-lib.js` et avant `backup-lib.js`. |
+| `money-lib.js`, `money-ui.js`, `money.css` | Bloc « Argent » en haut de l'onglet Analyse (`#money-app`) : comparaison des plateformes, argent bloqué, mouvements, évolution. Lecture seule, sauf la période (`vp_money`). |
+| `health-lib.js`, `health-log.js`, `health-ui.js`, `health.css` | Fenêtre Diagnostic. `health-log.js` capture les erreurs du panel dans `vp_health` (20, expurgées) et se charge juste après `health-lib.js`, **avant tous les autres scripts** ; `health-lib.js` lit donc les autres libs à l'appel (`dep()`), jamais au chargement. Nouveau contrôle = une entrée dans `ISSUES` (`needs: true` s'il dépend de la liste des annonces) et son calcul dans `analyze()`. |
 | `home-lib.js` | Personnalisation de l’Accueil : clés des lignes « À faire » et des tuiles, liste des éléments masqués (`vp_home`). Nouvelle ligne dans `todo()` = l’ajouter à `TODO` (un test le vérifie) ; nouvelle tuile dans `#stats` = attribut `data-tile` et entrée dans `LISTING_TILES`. |
 | `dashboard-lib.js`, `dashboard-ui.js` | Onglet Accueil : chiffres du mois, ventes en attente de versement et liste « À faire » cliquable. Lecture seule. |
 | `checklist-lib.js`, `checklist-ui.js` | Liste de contrôle de préparation sur les cartes (mode Gestion) ; cases manuelles dans `vp_checklist`. |
@@ -137,7 +142,7 @@ npm run test:e2e         # republication de bout en bout (≈ 5 min)
 - Les e2e ont besoin de `playwright-core` et d'un Chromium : variables `PLAYWRIGHT_CORE` et `CHROME_PATH` (valeurs par défaut adaptées au PC du propriétaire). Le DNS des vrais sites est bloqué dans les e2e : **aucun test ne doit toucher le vrai Vinted ou Leboncoin**.
 - Tout nouveau comportement a son test. Une correction de bug a un test qui échoue sans la correction.
 - Pour une page simulée, s'inspirer de `tests/e2e-panel.mjs` (`context.route`). Un onglet créé par `chrome.tabs.create` n'est pas intercepté tout de suite par Playwright : ouvrir d'abord l'onglet du site avec `context.newPage()`, ou retarder `chrome.tabs.update` de 700 ms dans le service worker (voir `e2e-lbc.mjs`, `e2e-accept.mjs`).
-- **Lancer les 7 commandes, pas seulement `npm test`**, et après avoir fusionné `main` dans ta branche : la plupart des bugs trouvés en revue n'apparaissaient qu'en e2e ou après fusion. N'écrire dans la PR que les résultats réellement obtenus (nombre de vérifications).
+- **Lancer toutes les commandes `test` et `test:e2e-*` de `package.json`, pas seulement `npm test`**, et après avoir fusionné `main` dans ta branche : la plupart des bugs trouvés en revue n'apparaissaient qu'en e2e ou après fusion. N'écrire dans la PR que les résultats réellement obtenus (nombre de vérifications).
 
 ### Couverture studio IA (Replicate)
 
@@ -153,6 +158,40 @@ Seul appel hors Vinted : `api.replicate.com` (API publique documentée), **seule
 - **Captures d'écran des tests** prises pendant une transition CSS : attendre ~400 ms et éloigner la souris avant `screenshot`.
 - **Version du manifest** : partir de celle de `main` au moment de la fusion (deux PR parallèles ne doivent pas annoncer le même numéro).
 - **Nouvel onglet** : l'ajouter à `TABS` (`nav-ui.js`), et s'il ne concerne pas un vendeur particulier, le rattacher à une case « Mon activité » (`MODULES` dans `dashboard-lib.js`) pour qu'il soit masqué par défaut.
+
+### Pack revendeur (v1.30.0) : clés et pièges
+
+- Clé `vp_sourcing` = `{ settings: { minProfit, minRoi }, finds: [...] }`, dans la sauvegarde complète. Montants enregistrés en euros, calculs en centimes entiers.
+- Quantité N : prix demandé, port, remise en état et prix payé valent pour LE TOUT ; revente, frais de revente et bénéfice minimum valent PAR ARTICLE.
+- ROI = bénéfice / (achat + port + remise en état), affiché arrondi vers le bas pour ne jamais montrer un objectif atteint à tort. Ne pas réutiliser `VPPricing.calculate` : marge sur le prix de vente et arrondi au demi-euro supérieur.
+- Rapprochement (`describe` / `match`) : numéros, versions (Ti, Pro, Lite…), console, type d'objet, lot et panne sont décisifs. Ajouter un mot = ajouter un cas dans `tests/sourcing-lib.test.js`.
+- Le formulaire est créé une seule fois ; seuls les résultats et la liste sont redessinés. Ne pas mettre la saisie dans un `innerHTML` rafraîchi.
+- `sourcing-lib.js` se charge après `sales-lib.js` et avant `backup-lib.js`.
+- `vp_price_log` : `{ id: [[date, prix], …] }`, un point seulement quand le prix change, 20 au plus (le premier et les plus récents). Un dernier point `[date, null]` = absente des lectures complètes depuis cette date ; effacée après 90 jours. Date = `vp_cache.at`, donc rejouer une lecture n'écrit rien.
+- `vp_repricing` : `{ settings, items: { id: { floor, keep, later: { until, price } } } }`. `keep` et `later` ne valent que pour le prix noté : prix changé = annonce de nouveau suivie.
+- Republication : `record()` déplace historique et réglages sous le nouveau numéro (`VPLbc.currentItem` + `vr_drafts`), jamais vers un brouillon.
+- `overview()` rejoue `record()` en mémoire : l'Accueil et la liste sont justes même avant l'écriture de l'historique.
+- Piège : remplacer par `innerHTML` un champ actif modifié lui fait émettre `change` (saisie à moitié tapée enregistrée). Ignorer les événements pendant le dessin, enregistrer sur `focusout`.
+- Piège : un redessin entre l'appui et le relâchement de la souris fait perdre le clic. `render()` attend `pointerup`.
+- Tests : `npm run test:e2e-repricing` (27 vérifications, ≈ 15 s).
+- Clés : `vp_replies` (seulement les champs modifiés des modèles d’origine, les modèles personnels, les suppressions, les favoris et `settings`), `vp_offers` (journal). Les deux sont dans `SECTIONS`.
+- Les textes d’origine vivent dans `BUILTIN` (`replies-lib.js`). Ne jamais changer l’`id` d’un modèle : la modification de l’utilisateur y est rattachée.
+- Une variable vide ou inconnue bloque la copie (`fill().ok`). Une valeur insérée n’est jamais relue comme une variable.
+- Le squelette de l’onglet est dessiné une seule fois. Un rafraîchissement ne redessine que les listes (`setHtml`), jamais un champ en cours de saisie.
+- `vp_offers` : pseudo facultatif seulement. Téléphones et e-mails sont refusés à la saisie et retirés à l’import. Ne pas ajouter de champ nom, adresse ou téléphone.
+- `nav-ui.js` : l’onglet choisi est ramené dans la partie visible de la barre. `replies.css` réduit l’espace des onglets sous 1500 px : à remesurer si un 12e onglet arrive.
+- Clé `vp_money` : `{ preset: 'month'|'3m'|'12m'|'all'|'custom', from, to }`, dans `SECTIONS`.
+- `sale.platform` : `vinted`, `leboncoin`, `autre` ou `''` (« Non précisée »). Ne jamais le deviner ; `VPSales.platformProposals` propose, `setPlatform` écrit après un clic. Filtre `platform` de `filterSales` (`NO_PLATFORM` = « sans »). Une nouvelle colonne CSV se met APRÈS « Plateforme ».
+- Ordre des scripts : `money-lib.js` après sales, expenses, inventory et stock, avant `backup-lib.js`.
+- Piège, deux « encaissé » différents : la comparaison des plateformes part des ventes de la période, remboursements déduits ; les mouvements comptent le brut reçu et chaque remboursement à sa propre date.
+- Piège, double compte : un prix d'achat (annonce ou vente) n'est jamais un mouvement, seul `vp_expenses` l'est. La republication recopie `vp_purchase_costs` sur le nouveau numéro : compter par objet (`sameObject`, chaînes de `vr_drafts`), jamais par clé de coût.
+- Piège, dates : le bloc Argent date une vente encaissée de son versement (comme `filterSales`) ; Accueil, objectifs et rapport mensuel la datent de la vente. Les totaux d'un mois peuvent donc différer.
+- `vp_health` : `{ backupAt, ignored: { problème: date }, errors: [] }`. Hors sauvegarde complète, volontairement. Écrire seulement par `VPHealthStore.update`.
+- Nouvelle clé de stockage : l'ajouter à `FAMILIES` (`health-lib.js`), sinon la fenêtre reprend le libellé de `SECTIONS`, ou « Autres données » si elle n'y est pas.
+- `backup-ui.js` émet `vp:backup-done` quand « Tout sauvegarder » a réussi.
+- Rapport : uniquement des libellés fixes et des nombres. Ne jamais y ajouter un texte venu du stockage (`pauseReason`, `what`, nom de clé…). Un test le vérifie sur un stockage de fausses données.
+- **Préfixe d’identifiants** : chaque module a le sien (`rp-` Prix à revoir, `rpl-` Messages…). Deux modules écrits en parallèle avaient pris le même ; `tests/panel-ids.test.js` le vérifie.
+- `VPSales.withUnreadable` : toute écriture de `vp_sales` doit passer par là, sinon les ventes illisibles sont effacées.
 
 ## Conventions de code
 
@@ -232,7 +271,8 @@ Chacune est **locale** (aucune nouvelle requête Vinted), testable avec `node --
 7. ~~Préparation des expéditions~~ (idée 40) — fait (v1.26.0) ; aucune adresse récupérée.
 8. ~~Personnaliser l'Accueil~~ — fait : blocs (v1.8.0), lignes « À faire » et tuiles (v1.28.0). Reste possible : changer l’ordre des blocs.
 9. ~~Filtres avancés des ventes~~ — fait (v1.27.0) : versement, après-vente et catégorie, appliqués aussi au rapprochement et au CSV.
-10. **Diagnostic** (idée 30) — version, taille du stockage par clé, dernières erreurs expurgées.
+10. ~~Diagnostic~~ (idée 30) — fait (v1.30.0), avec qualité des données (idée 22). Faits aussi en v1.30.0 : avant d’acheter (idée 14), trésorerie et plateformes (idée 16), historique et révision des prix (idées 19 et 39), modèles de réponses et journal d’offres (idée 41).
+11. **Suite possible** : créer stock, prix d’achat et dépense depuis une trouvaille « Acheté » ; import CSV (idée 25) ; étiquettes de rangement (idée 38) ; actions groupées locales (idée 20).
 
 À ne pas lancer sans le propriétaire : tout ce qui touche Leboncoin ou une nouvelle requête Vinted (HAR obligatoire), la publication automatique, l'IA ou l'OCR via un service externe (idées 45 à 48), et toute extension de la republication en masse (voir « P0 — conformité »).
 
