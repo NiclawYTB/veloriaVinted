@@ -79,3 +79,14 @@ test('une vente illisible ne casse ni l’Accueil ni le rapport du mois',()=>{
  assert.equal(S.summarize(rows).salesCount,1);assert.equal(S.monthlyHistory(rows,{},12).months.length,1);S.monthlyComparison(rows,'2026-12');S.analyzeTimeToSale(rows,{});
  assert.equal(D.monthSummary({sales:rows,month:'2026-12'}).salesCount,1);assert.ok(R.monthlyReport({month:'2026-12',sales:rows,expenses:[],goals:{},items:[]}));
 });
+
+test('vente annulée puis clôturée : ne recompte pas',()=>{
+ let s=S.normalizeSale({id:'c',title:'A',soldAt:'2026-12-01',receivedAmount:50});s=S.updateLifecycle(s,{status:'annulation'});assert.ok(S.isCancelled(s));
+ s=S.updateLifecycle(s,{status:'dossier_cloture'});assert.ok(S.isCancelled(s));assert.equal(S.summarize([s]).salesCount,0);
+ assert.equal(S.isCancelled(S.updateLifecycle(S.normalizeSale({id:'d',title:'B',soldAt:'2026-12-01'}),{status:'dossier_cloture'})),false);
+});
+test('retour remis en stock : le prix d’achat n’est compté qu’à la revente',()=>{
+ const base={title:'A',itemId:'1',soldAt:'2026-12-01',receivedAmount:50,purchaseCost:20,platformFees:2,shippingCost:0};
+ const back=S.normalizeSale({...base,id:'r',lifecycle:{status:'dossier_cloture',refundedAmount:50,returnState:'recu',restock:{applied:true,quantity:1}}});
+ assert.equal(S.calculate(back).profit,-2);assert.equal(S.summarize([back,{...base,id:'s'}]).knownProfit,26);
+});

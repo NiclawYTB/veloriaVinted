@@ -42,7 +42,7 @@
     const has = (o, id) => Object.prototype.hasOwnProperty.call(o || {}, id) && o[id] != null;
     const checklist = Checklist.summarize(list, { costs, stock, manual });
     let incompleteSales = 0, pendingPayments = 0;
-    for (const s of Sales.normalizeCollection(sales)) { if (!Sales.calculate(s).complete) incompleteSales++; if ((s.financialStatus === 'concluded' || s.financialStatus === 'pending') && !(s.lifecycle && s.lifecycle.status === 'annulation')) pendingPayments++; }
+    for (const s of Sales.normalizeCollection(sales)) { if (!Sales.calculate(s).complete) incompleteSales++; if ((s.financialStatus === 'concluded' || s.financialStatus === 'pending') && !Sales.isCancelled(s)) pendingPayments++; }
     const rows = [
       { key: 'reserved', count: list.filter((it) => it.status === 'reserved').length, label: ['annonce réservée : pense à préparer l’envoi', 'annonces réservées : pense à préparer les envois'], go: { tab: 'listings', status: 'reserved' } },
       // Vendue sur un site, encore en vente sur l'autre (compté par lbc-lib.js).

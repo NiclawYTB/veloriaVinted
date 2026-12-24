@@ -191,7 +191,7 @@ try {
   let asked = '';
   panel.once('dialog', (d) => { asked = d.message(); d.dismiss(); });
   await issue('saleUnreadable').locator('[data-health-act="go"]').click();
-  check('versement avant la vente : signalé, et prévenu que l’onglet Ventes la retirerait', /retire de sa liste/.test(asked) && (await store('vp_sales')).some((s) => s.id === 'd') && await panel.evaluate(() => document.querySelector('#health').open));
+  check('versement avant la vente : signalé, et prévenu que l’onglet Ventes ne l’affiche pas', /n’affiche pas/.test(asked) && (await store('vp_sales')).some((s) => s.id === 'd') && await panel.evaluate(() => document.querySelector('#health').open));
   check('aucune requête ajoutée : seulement la lecture habituelle du panel', hits.every((h) => h === '/api/v2/users/current' || h === `/api/v2/wardrobe/${ME}/items`));
 } finally {
   await context.close();

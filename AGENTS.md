@@ -272,7 +272,8 @@ Chacune est **locale** (aucune nouvelle requête Vinted), testable avec `node --
 8. ~~Personnaliser l'Accueil~~ — fait : blocs (v1.8.0), lignes « À faire » et tuiles (v1.28.0). Reste possible : changer l’ordre des blocs.
 9. ~~Filtres avancés des ventes~~ — fait (v1.27.0) : versement, après-vente et catégorie, appliqués aussi au rapprochement et au CSV.
 10. ~~Diagnostic~~ (idée 30) — fait (v1.30.0), avec qualité des données (idée 22). Faits aussi en v1.30.0 : avant d’acheter (idée 14), trésorerie et plateformes (idée 16), historique et révision des prix (idées 19 et 39), modèles de réponses et journal d’offres (idée 41).
-11. **Suite possible** : créer stock, prix d’achat et dépense depuis une trouvaille « Acheté » ; import CSV (idée 25) ; étiquettes de rangement (idée 38) ; actions groupées locales (idée 20).
+11. **Défauts connus de l’onglet Ventes, à corriger** : clic perdu juste après la saisie d’un numéro de suivi ; `persist` réécrit la liste en mémoire (une écriture d’un autre bloc peut être écrasée) ; un « Rapprocher » ouvert se referme quand on coche « Emballé » ; vente en lot et « Mois suivi » gardent la date d’ouverture du panel ; pas de « Corriger / Supprimer » pour une vente illisible ; SKU réutilisé signalé à tort. Piste : une seule file d’écriture pour `vp_sales` et la garde `pressing` de `lbc-ui.js`.
+12. **Suite possible** : créer stock, prix d’achat et dépense depuis une trouvaille « Acheté » ; import CSV (idée 25) ; étiquettes de rangement (idée 38) ; actions groupées locales (idée 20).
 
 À ne pas lancer sans le propriétaire : tout ce qui touche Leboncoin ou une nouvelle requête Vinted (HAR obligatoire), la publication automatique, l'IA ou l'OCR via un service externe (idées 45 à 48), et toute extension de la republication en masse (voir « P0 — conformité »).
 

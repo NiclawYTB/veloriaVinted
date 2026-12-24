@@ -248,6 +248,7 @@ try {
   await panel.fill('#sale-search', 'Article 1');
   check('vue Ventes : recherche dans l’historique', await panel.locator('#sales-list .sale-row').count() === 1);
   await panel.fill('#sale-search', 'introuvable');
+  await panel.waitForFunction(() => document.querySelector('#sales-list .sale-empty')); // la recherche attend la pause de saisie
   check('vue Ventes : recherche sans résultat gérée', /Aucune vente/.test(await panel.textContent('#sales-list')));
   await panel.locator('#sale-form [name="title"]').fill('Console test');
   const soldAt = new Date().toISOString().slice(0, 10);
