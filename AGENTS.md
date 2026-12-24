@@ -43,6 +43,7 @@ L'interface et les messages sont **en français**, en tutoiement, en langage sim
 | `customer-crm-lib.js`, `customer-crm-ui.js`, `customer-crm.css` | CRM local (`vp_customer_crm`) : fiches acheteurs, associations de ventes sans modifier `vp_sales`, interactions manuelles et indicateurs. Aucun accès à la messagerie ni récupération de données personnelles. |
 | `sales-lib.js`, `sales-ui.js`, `sales-lifecycle-ui.js` | Onglet Ventes (`vp_sales`, `vp_sales_goals`). **Deux axes indépendants, à ne pas mélanger** : le **versement** (`financialStatus` : `concluded`, `pending`, `received`) et l'**après-vente** (`lifecycle.status` : annulation, retour, remboursement, clôture ; `lifecycle.refundedAmount`, `lifecycle.history`, `lifecycle.restock`). Le chiffre d'affaires = versement reçu − remboursements effectués ; un remboursement exige un versement reçu ; une vente annulée est exclue. Ne pas recréer de statut de remboursement côté versement. |
 | `sales-bundle-lib.js`, `sales-bundle-ui.js` | Vente en lot (onglet Ventes). Chaque article est une vente normale de `vp_sales` avec `bundle: { id, method, size }` : pas de nouvelle clé de stockage. `allocate` répartit en centimes (plus grands restes) : la somme des parts doit **toujours** égaler la transaction. `sales-ui.js` émet `vp:sales-render` à chaque rendu. |
+| `shipping-lib.js`, `shipping-ui.js` | Bloc « À expédier » (onglet Ventes). Suivi saisi à la main dans `sale.shipping` (`null` = non suivie), pas de nouvelle clé de stockage ; un lot = un colis. Ne jamais y stocker d’adresse. |
 | `pricing-lib.js`, `pricing-ui.js` | Assistant de prix (PR #7) : calculs purs, comparaison avec les ventes réelles, simulateur, suggestions et historique local. Aucun accès réseau ni écriture sur Vinted. |
 | `nav-ui.js` | Onglets du panel (Accueil, Annonces, Analyse, Opérations, Ventes, Acheteurs, Dépenses, Approvisionnement, Prix) : `.pane[data-pane]`, `body[data-tab]`. Émet `vp:tab` ; les modules s'y abonnent pour se charger quand leur onglet s'affiche. `vp:go` (depuis l'Accueil) → `vp:filter` géré par `panel.js`. Une nouvelle rubrique = un nouvel onglet, pas un bloc empilé. |
 | `operations-lib.js`, `operations-ui.js` | Centre de contrôle : alertes calculées à partir des données locales, tâches manuelles et historique des actions (`vp_ops_state`). Aucune requête réseau et aucune modification Vinted. |
@@ -197,6 +198,7 @@ Cette section est la **mémoire produit du projet**. Les agents doivent conserve
 | Ventes réelles, bénéfice, marge, ROI, recherche, filtres par date et statut, export CSV | `sales-*` | fait (idées 1 et 2, sauf filtre catégorie) |
 | Versements et rapprochement ; après-vente : annulations, retours, remboursements, remise en stock | `sales-*` | fait (idées 18 et 34) |
 | Vente en lot : répartition égale ou proportionnelle, total de contrôle, versement global | `sales-bundle-*` | fait (v1.25.0, idée 33) |
+| Préparation des expéditions : cases, date limite, numéro de suivi manuel, rappel dans « À faire » | `shipping-*` | fait (v1.26.0, idée 40) |
 | Temps avant vente | `sales-*` | fait (idée 3) |
 | Objectifs mensuels, comparaison au mois précédent, historique 12 mois | `sales-*` | fait (idée 5) |
 | Assistant de prix, négociation, historique d'estimations et scénarios comparatifs | `pricing-*` | fait (idées 6 et 50) |
@@ -222,7 +224,7 @@ Chacune est **locale** (aucune nouvelle requête Vinted), testable avec `node --
 4. ~~Étiquettes privées~~ — fait (v1.8.0). Reste possible : plusieurs étiquettes par annonce, notes libres.
 5. ~~Vente en lot~~ (idée 33) — fait (v1.25.0). Reste possible : remboursement global d’un lot, choix de la quantité par article.
 6. ~~Rapport mensuel exportable~~ — fait (v1.10.0). Reste possible : rapport sur une période libre ou à l'année.
-7. **Préparation des expéditions** (idée 40) — liste des ventes à expédier avec checklist ; aucune adresse récupérée.
+7. ~~Préparation des expéditions~~ (idée 40) — fait (v1.26.0) ; aucune adresse récupérée.
 8. **Personnaliser l'Accueil** — blocs faits (v1.8.0) ; reste : choisir les lignes « À faire » et les tuiles.
 9. **Filtres avancés des ventes** — par versement et après-vente faits ; reste : par catégorie.
 10. **Diagnostic** (idée 30) — version, taille du stockage par clé, dernières erreurs expurgées.
@@ -385,7 +387,7 @@ Le rapport détaillé, les sources et les critères de priorité sont dans `docs
     - Définir des règles personnelles (âge de l'annonce, nombre de favoris, prix plancher, date de prochaine revue) et générer une liste de tâches.
     - L'utilisateur décide et applique lui-même chaque changement sur la plateforme.
     - Complète l'analyse et l'historique des prix sans automatiser les modifications.
-40. **Tableau de préparation des expéditions**
+40. **Tableau de préparation des expéditions — réalisé en v1.26.0**
     - Regrouper les ventes à préparer, checklist, date limite saisie ou connue, statut d'emballage et numéro de suivi saisi manuellement.
     - Ne pas récupérer d'adresses ou d'étiquettes par des endpoints non documentés ; limiter les données conservées.
 41. **Modèles de réponses et journal d'offres manuel**

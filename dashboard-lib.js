@@ -3,6 +3,7 @@
 (function (root) {
   const isNode = typeof module !== 'undefined' && module.exports;
   const Sales = isNode ? require('./sales-lib.js') : root.VPSales;
+  const Shipping = isNode ? require('./shipping-lib.js') : root.VPShipping; // absent de report.html : utilisé par todo() seulement
   const Expenses = isNode ? require('./expenses-lib.js') : root.VPExpenses;
   const Checklist = isNode ? require('./checklist-lib.js') : root.VPChecklist;
 
@@ -44,6 +45,7 @@
     for (const s of Sales.normalizeCollection(sales)) { if (!Sales.calculate(s).complete) incompleteSales++; if ((s.financialStatus === 'concluded' || s.financialStatus === 'pending') && !(s.lifecycle && s.lifecycle.status === 'annulation')) pendingPayments++; }
     const rows = [
       { key: 'reserved', count: list.filter((it) => it.status === 'reserved').length, label: ['annonce réservée : pense à préparer l’envoi', 'annonces réservées : pense à préparer les envois'], go: { tab: 'listings', status: 'reserved' } },
+      { key: 'toShip', count: Shipping.toShipCount(sales), label: ['colis à expédier', 'colis à expédier'], go: { tab: 'sales' } },
       { key: 'stale', count: staleIds.length, label: ['annonce endormie à relancer', 'annonces endormies à relancer'], go: { tab: 'listings', status: 'stale' } },
       { key: 'drafts', count: list.filter((it) => it.status === 'draft').length, label: ['brouillon à publier sur Vinted', 'brouillons à publier sur Vinted'], go: { tab: 'listings', status: 'draft' } },
       { key: 'checklist', count: checklist.incomplete, label: ['fiche à compléter (photos, prix d’achat, défauts…)', 'fiches à compléter (photos, prix d’achat, défauts…)'], go: { tab: 'listings', status: 'all', manage: true } },
