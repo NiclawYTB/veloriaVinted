@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { mkdtempSync, readdirSync, readFileSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
@@ -20,9 +21,9 @@ if (!chromePath) throw new Error('Chromium introuvable : CHROME_PATH=…\\chrome
 const results = [];
 const check = (name, ok, detail = '') => { results.push(!!ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? ' — ' + detail : ''}`); };
 const ME = 4242;
-const items = [501, 502, 503].map((id, i) => ({
-  id, title: ['Manette DualShock 4', 'Pull laine <b>mérinos</b>', 'Jeu Zelda Switch'][i], url: `/items/${id}-x`, user_id: ME, can_edit: true,
-  is_draft: false, is_closed: false, is_reserved: false, view_count: 5, favourite_count: 1, price: { amount: String([40, 30, 35][i]), currency_code: 'EUR' },
+const items = [501, 502, 503, 504, 505].map((id, i) => ({
+  id, title: ['Manette DualShock 4', 'Pull laine <b>mérinos</b>', 'Jeu Zelda Switch', 'PS4', 'PS4 Pro'][i], url: `/items/${id}-x`, user_id: ME, can_edit: true,
+  is_draft: false, is_closed: false, is_reserved: false, view_count: 5, favourite_count: 1, price: { amount: String([40, 30, 35, 100, 180][i]), currency_code: 'EUR' },
   brand: 'Marque', size: '', status: 'Très bon état', photos: [{ id: 1, url: 'https://images1.vinted.net/p.jpg', thumbnails: [{ type: 'thumb310x430', url: 'https://images1.vinted.net/t.jpg' }] }],
 }));
 const requests = [];
@@ -39,7 +40,7 @@ try {
     requests.push(route.request().method() + ' ' + u.pathname);
     const json = (b) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(b) });
     if (u.pathname === '/api/v2/users/current') return json({ user: { id: ME, login: 'nico_test' } });
-    if (u.pathname === `/api/v2/wardrobe/${ME}/items`) return json({ items, pagination: { current_page: 1, total_pages: 1, total_entries: 3 } });
+    if (u.pathname === `/api/v2/wardrobe/${ME}/items`) return json({ items, pagination: { current_page: 1, total_pages: 1, total_entries: 5 } });
     return route.fulfill({ contentType: 'text/html', body: '<html><head><meta name="csrf-token" content="c"></head><body>Vinted</body></html>' });
   });
   let [sw] = context.serviceWorkers();
@@ -47,14 +48,14 @@ try {
   const extId = new URL(sw.url()).host;
   const store = (k) => sw.evaluate((key) => chrome.storage.local.get(key).then((x) => x[key]), k);
   const put = (o) => sw.evaluate((x) => chrome.storage.local.set(x), o);
-  await put({ vp_purchase_costs: { 501: 12 }, lbc_ads: { 501: { title: 'Manette', price: 44, vintedPrice: 40, status: 'online', at: 1, updatedAt: 1 } } });
+  await put({ vp_purchase_costs: { 501: 12, 504: 60 }, lbc_ads: { 501: { title: 'Manette', price: 44, vintedPrice: 40, status: 'online', at: 1, updatedAt: 1 } } });
   const vt = await context.newPage(); await vt.goto('https://www.vinted.fr/');
   const panel = await context.newPage();
   let answer = true; const dialogs = [];
   panel.on('dialog', (d) => { dialogs.push(d.message()); return answer ? d.accept() : d.dismiss(); });
   panel.on('pageerror', (e) => check('aucune erreur dans le panel', false, e.message));
   await panel.goto(`chrome-extension://${extId}/panel.html`);
-  await panel.waitForFunction(() => document.querySelectorAll('.card').length === 3 && !document.querySelector('#refresh').disabled, null, { timeout: 30000 });
+  await panel.waitForFunction(() => document.querySelectorAll('.card').length === 5 && !document.querySelector('#refresh').disabled, null, { timeout: 30000 });
   const before = requests.length;
   const shot = async (name, opt = {}) => { if (process.env.SHOT_DIR) { await panel.mouse.move(2, 2); if (opt.fullPage !== false) await panel.evaluate(() => scrollTo(0, 0)); await panel.waitForTimeout(400); await panel.screenshot({ path: path.join(process.env.SHOT_DIR, name), fullPage: true, ...opt }); } };
   const card = (id) => panel.locator(`.rpl-tpl[data-rpl-id="${id}"]`);
@@ -99,7 +100,7 @@ try {
   await panel.evaluate(() => document.querySelector('#paste').remove());
   await panel.fill('#rpl-contre', '15');
   check('contre-offre changée à la main : gardée, et l’avertissement s’affiche', /Sous ta marge minimale/.test(await nego()) && /plus basse que l’offre/.test(await nego()));
-  await put({ vp_purchase_costs: { 501: 13 } });
+  await put({ vp_purchase_costs: { 501: 13, 504: 60 } });
   await until(() => /13 €/.test(document.querySelector('#rpl-nego').textContent));
   check('rafraîchissement : aucune saisie effacée', await panel.inputValue('#rpl-contre') === '15' && await panel.inputValue('#rpl-offre') === '20 €');
   await panel.click('[data-rpl-act="suggest"]');
@@ -112,7 +113,7 @@ try {
   await panel.check('input[name="rpl-platform"][value="vinted"]');
   await panel.click('#rpl-settings summary');
   await panel.fill('#rpl-max', '10'); await panel.fill('#rpl-delay', 'sous 2 jours');
-  await put({ vp_purchase_costs: { 501: 12 } });
+  await put({ vp_purchase_costs: { 501: 12, 504: 60 } });
   await until(() => /12 €/.test(document.querySelector('#rpl-nego').textContent));
   check('réglages en cours de saisie : gardés malgré un rafraîchissement', await panel.inputValue('#rpl-max') === '10');
   await panel.click('#rpl-settings-form button');
@@ -187,6 +188,67 @@ try {
   const csv = readFileSync(await dl.path(), 'utf8');
   check('filtre et export CSV : seulement l’offre affichée', await panel.locator('.rpl-offer').count() === 1 && csv.split('\r\n').length === 2 && /"30,00";"Acceptée";"lea_75"/.test(csv), csv);
   await panel.selectOption('#rpl-ostatus', '');
+
+  // ---- Défauts trouvés en relecture
+  await panel.fill('#rpl-prix', '40'); await panel.fill('#rpl-offre', '25€50');
+  check('« 25€50 » lu 25,50 €, jamais 2550', /Bénéfice estimé à 25,50 €/.test(await nego()) && /descendre à 25,50 €/.test(await card('low-firm').textContent()));
+  await panel.fill('#rpl-offre', '25 50'); await act('low-firm', 'copy');
+  check('« 25 50 » : erreur près du champ, rien de copié', /Montant illisible/.test(await panel.textContent('#rpl-offre-err')) && /Pas copié/.test(await card('low-firm').textContent()) && !/2550/.test(await panel.textContent('#rpl-list')));
+
+  await panel.click('#rpl-add'); await panel.locator('#rpl-o-title').pressSequentially('PS4', { delay: 10 });
+  const first = await panel.inputValue('#rpl-o-price'); await panel.locator('#rpl-o-title').pressSequentially(' Pro', { delay: 10 });
+  check('journal : le prix automatique suit l’annonce (PS4 puis PS4 Pro)', first === '100' && await panel.inputValue('#rpl-o-price') === '180', first + ' → ' + await panel.inputValue('#rpl-o-price'));
+  await panel.locator('#rpl-o-title').press('End'); await panel.locator('#rpl-o-title').pressSequentially(' x');
+  const none = await panel.inputValue('#rpl-o-price');
+  await panel.fill('#rpl-o-price', '150'); await panel.fill('#rpl-o-title', 'PS4');
+  check('journal : plus d’annonce, plus de prix automatique ; un prix tapé reste', none === '' && await panel.inputValue('#rpl-o-price') === '150' && /Liée/.test(await panel.textContent('#rpl-o-link')));
+  await panel.click('#rpl-offer [data-rpl-close]');
+
+  await panel.click('#rpl-clear'); await panel.fill('#rpl-search', 'ps4'); await panel.click('[data-rpl-pick="504"]'); await panel.fill('#rpl-offre', '80');
+  const withCost = await nego();
+  await panel.fill('#rpl-article', 'Manette PS5');
+  check('article retapé : annonce déliée et c’est dit, prix de l’ancienne retiré', /prix d’achat de 60 €/.test(withCost) && /« PS4 » déliée/.test(await panel.textContent('#rpl-dropped')) && await panel.inputValue('#rpl-prix') === '' && await panel.locator('#rpl-linked').isHidden());
+  await panel.fill('#rpl-prix', '90'); await shot('messages-deliee.png', { fullPage: false });
+  const unknownCost = /Inconnu/.test(await nego()) && !/60 €/.test(await nego());
+  await panel.click('[data-rpl-act="log"]');
+  check('article retapé : coût inconnu, et « Noter cette offre » note le nouvel article', unknownCost && await panel.inputValue('#rpl-o-title') === 'Manette PS5' && /Non liée/.test(await panel.textContent('#rpl-o-link')));
+  await panel.click('#rpl-offer [data-rpl-close]');
+  await panel.fill('#rpl-article', 'La PS4'); await panel.click('[data-rpl-act="relink"]');
+  check('« Garder le lien » : ton texte et le coût de l’annonce', await panel.inputValue('#rpl-article') === 'La PS4' && /prix d’achat de 60 €/.test(await nego()) && await panel.locator('#rpl-dropped').isHidden());
+
+  // Écriture pendant l'appui : sans changement, le bouton reste le même ; avec changement, le clic compte quand même.
+  const press = async (sel, write) => { const b = panel.locator(sel); await b.scrollIntoViewIfNeeded(); const r = await b.boundingBox(); await b.evaluate((e) => { window.pressedButton = e; }); await panel.mouse.move(r.x + 6, r.y + 6); await panel.mouse.down(); await write(); await panel.waitForTimeout(250); const same = await panel.evaluate(() => window.pressedButton.isConnected); await panel.mouse.up(); await panel.waitForTimeout(150); return same; };
+  await panel.fill('#rpl-prenom', 'Léa');
+  const cache = await store('vp_cache');
+  await panel.evaluate(() => { window.kept = document.querySelector('.rpl-tpl'); });
+  await put({ vp_cache: { ...cache, at: cache.at + 1 } }); await panel.waitForTimeout(250);
+  check('même contenu : la liste n’est pas redessinée', await panel.evaluate(() => window.kept.isConnected));
+  const held = await press('[data-rpl-id="last-firm"] [data-rpl-act="edit"]', () => put({ vp_cache: { ...cache, at: cache.at + 2 } }));
+  check('clic gardé si vp_cache est écrit pendant l’appui', held && await panel.locator('#rpl-editor').isVisible());
+  await panel.keyboard.press('Escape');
+  const state = await store('vp_replies');
+  const held2 = await press('[data-rpl-id="last-firm"] [data-rpl-act="edit"]', () => put({ vp_replies: { ...state, favourites: ['thanks'] } }));
+  check('clic gardé même si la liste change, puis liste mise à jour', held2 && await panel.locator('#rpl-editor').isVisible() && await panel.locator('.rpl-tpl').first().getAttribute('data-rpl-id') === 'thanks');
+  await panel.keyboard.press('Escape'); await put({ vp_replies: state });
+
+  // Entrées illisibles gardées, puis annonce 501 republiée sous le numéro 601.
+  const good = await store('vp_offers'), weird = { id: 'vieux', title: 'Ancien', amount: 5, status: 'received', date: '01/12/2026' };
+  await put({ vp_offers: [...good, weird] });
+  await until(() => /1 entrée illisible/.test(document.querySelector('#rpl-offers').textContent));
+  await panel.locator('.rpl-offer select').first().selectOption('refused');
+  await until(() => document.querySelector('#rpl-journal-msg').textContent === 'Statut enregistré.');
+  check('entrée illisible : signalée, et gardée telle quelle après une écriture', isDeepStrictEqual((await store('vp_offers')).at(-1), weird));
+  const moved = cache.items.map((x) => (x.id === '501' ? { ...x, id: '601' } : x)), oldDrafts = await store('vr_drafts');
+  const linkedIds = async () => (await store('vp_offers')).filter((o) => o.title === 'Manette DualShock 4').map((o) => o.itemId).join();
+  await panel.click('.tabs [data-tab="home"]');
+  await put({ vr_drafts: [{ oldId: '501', draftId: '601' }], vp_cache: { ...cache, partial: true, items: moved } }); await panel.waitForTimeout(400);
+  const partial = await linkedIds();
+  await put({ vp_cache: { ...cache, items: moved } }); await panel.waitForTimeout(400);
+  check('annonce republiée : offre passée au nouveau numéro après une lecture complète, pas avant', partial === '501' && await linkedIds() === '601', partial + ' → ' + await linkedIds());
+  await put({ vp_offers: good, vp_cache: cache, vr_drafts: oldDrafts || [] });
+  await panel.click('.tabs [data-tab="replies"]');
+  await panel.click('#rpl-clear'); await panel.fill('#rpl-search', 'manette'); await panel.click('[data-rpl-pick="501"]'); await panel.fill('#rpl-offre', '20');
+  await until(() => document.querySelectorAll('.rpl-offer').length === 2);
 
   // ---- Captures, mobile et sombre
   await panel.click('#rpl-settings summary');

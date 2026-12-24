@@ -22,6 +22,7 @@
 
   let data = {}, items = [], byId = new Map(), tpls = [], offers = [];
   let linked = null, platform = 'vinted', limit = PAGE, allItems = false, copied = null, blocked = null, settingsDirty = false;
+  let dropped = null, keepLink = false; // annonce déliée parce que l'article a été retapé ; lien gardé à la demande
   const touched = new Set(); // champs changés à la main : prix, contre, delai, article
   const settings = () => R.normalizeSettings(data[STATE] && data[STATE].settings);
   const resolve = (id) => { const it = L.currentItem(id, byId, data.vr_drafts); return it ? String(it.id) : String(id); };
@@ -37,6 +38,7 @@
             <label><input type="radio" name="rpl-platform" value="vinted" checked> Vinted</label><label><input type="radio" name="rpl-platform" value="lbc"> Leboncoin</label></fieldset>
           <div id="rpl-pick" class="rpl-field"><label for="rpl-search">Choisir une annonce</label><input id="rpl-search" type="search" autocomplete="off" placeholder="Titre ou marque"><div id="rpl-results" aria-live="polite"></div></div>
           <div id="rpl-linked" class="rpl-linked" hidden></div>
+          <div id="rpl-dropped" class="rpl-warn" role="status" hidden></div>
           <div class="rpl-fields">
             ${field('article', 'Article', 'maxlength="200" placeholder="Ex. Manette PS4"')}
             ${field('prix', 'Ton prix (€)', 'inputmode="decimal" placeholder="Ex. 40"', '<p id="rpl-prix-hint" class="rpl-hint" hidden></p>')}
@@ -128,9 +130,26 @@
     byId = new Map(items.map((it) => [String(it.id), it]));
     tpls = R.templates(data[STATE]);
     offers = R.cleanOffers(data[OFFERS]).value;
-    if (!visible()) return;
+    if (visible()) idle(draw);
+  }
+  function draw() {
     if (linked) linked = byId.get(resolve(linked.id)) || linked; // republiée ou prix changé
     renderSettings(); syncContext(); renderTemplates(); renderJournal();
+  }
+
+  // Entre l'appui et le relâchement de la souris, redessiner ferait disparaître le bouton visé et perdrait le clic.
+  // Une liste déroulante ne signale pas toujours le relâchement : elle ne bloque rien.
+  let pressing = false;
+  const waiting = new Set();
+  const idle = (fn) => { if (pressing) waiting.add(fn); else fn(); };
+  root.addEventListener('pointerdown', (e) => { pressing = !e.target.closest('select'); });
+  for (const type of ['pointerup', 'pointercancel', 'dragend', 'blur']) window.addEventListener(type, () => { if (pressing) setTimeout(() => { pressing = false; const list = [...waiting]; waiting.clear(); for (const fn of list) fn(); }); });
+
+  // Offres d'une annonce republiée : elles passent au nouveau numéro après une lecture complète, onglet ouvert ou non.
+  async function follow() {
+    const d = await chrome.storage.local.get([OFFERS, 'vp_cache', 'vr_drafts']), c = d.vp_cache || {};
+    const arg = { items: Array.isArray(c.items) ? c.items : [], drafts: d.vr_drafts, partial: !!c.partial };
+    if (R.migrateOffers({ offers: d[OFFERS], ...arg })) await save(OFFERS, (offers) => R.migrateOffers({ offers, ...arg }) || offers);
   }
 
   // Ne redessine que ce qui a changé, et rend le focus au même bouton.
@@ -170,8 +189,21 @@
     const box = $('#rpl-linked');
     box.hidden = !linked;
     if (linked) setHtml(box, `${linked.thumb ? `<img src="${esc(linked.thumb)}" alt="" referrerpolicy="no-referrer">` : '<span class="rpl-ph"></span>'}<div><b>${esc(linked.title)}</b><span class="rpl-hint">${esc(linked.price == null ? 'Prix inconnu' : R.euro(linked.price))} sur Vinted · ${ITEM_STATUS[linked.status] || 'statut inconnu'}</span></div><button type="button" class="btn" data-rpl-act="unlink">Changer</button>`);
+    const gone = $('#rpl-dropped');
+    gone.hidden = !dropped;
+    setHtml(gone, dropped ? `<p>Annonce « ${esc(dropped.title)} » déliée : tu as changé l’article. Son prix d’achat n’est plus utilisé.</p><button type="button" class="btn" data-rpl-act="relink">Garder le lien</button>` : '');
     refreshContext();
   }
+  // Un autre article ne doit pas reprendre le prix, le coût ni le numéro de l'annonce choisie avant.
+  function articleTyped() {
+    const text = input('article').value;
+    if (linked && !keepLink && !R.sameTitle(text, linked.title)) {
+      dropped = linked; linked = null;
+      if (!touched.has('prix')) input('prix').value = '';
+      syncContext();
+    } else if (!linked && dropped && R.sameTitle(text, dropped.title)) relink(false);
+  }
+  function relink(keep) { linked = byId.get(resolve(dropped.id)) || dropped; dropped = null; keepLink = keep; syncContext(); }
   // À chaque lettre : montants, proposition et aperçus. Aucun champ n'est redessiné.
   function refreshContext() {
     const n = negotiation(), contre = input('contre');
@@ -220,7 +252,7 @@
         : `<ul class="rpl-results">${list.map((it) => `<li><button type="button" data-rpl-pick="${esc(it.id)}">${it.thumb ? `<img src="${esc(it.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<span class="rpl-ph"></span>'}<span><b>${esc(it.title)}</b><span class="rpl-hint">${esc(it.price == null ? 'Prix inconnu' : R.euro(it.price))}${it.status !== 'online' ? ' · ' + (ITEM_STATUS[it.status] || '') : ''}</span></span></button></li>`).join('')}</ul>${total > list.length ? `<p class="rpl-hint">${total - list.length} de plus : précise ta recherche.</p>` : ''}`;
   }
   function clearContext() {
-    touched.clear(); blocked = null; linked = null;
+    touched.clear(); blocked = dropped = linked = null; keepLink = false;
     for (const v of R.VARIABLES) input(v.key).value = '';
     input('search').value = ''; renderResults(); syncContext();
   }
@@ -235,16 +267,17 @@
   }
   function renderTemplates() {
     const filter = { q: input('q').value, situation: input('situation').value, platform, favourites: $('#rpl-fav').classList.contains('on') };
-    const list = R.filterTemplates(tpls, filter), { values } = R.contextValues(fields());
+    const list = R.filterTemplates(tpls, filter);
     const removed = R.clean(data[STATE]).value.removed || [];
     $('#rpl-count').textContent = `${plural(list.length, 'modèle', 'modèles')} pour ${R.PLATFORMS[platform]}`;
-    setHtml($('#rpl-list'), (list.length ? list.map((x) => { const m = tplMessage(x, values); return `<article class="rpl-tpl" data-rpl-id="${x.id}">
+    setHtml($('#rpl-list'), (list.length ? list.map((x) => `<article class="rpl-tpl" data-rpl-id="${x.id}">
       <header><div><span class="rpl-hint">${esc(SITUATION.get(x.situation))}${x.platform === 'all' ? '' : ' · ' + R.PLATFORMS[x.platform]}${x.builtin ? (x.edited ? ' · modifié' : '') : ' · perso'}</span><h4>${esc(x.label)}</h4></div>
         <button type="button" class="rpl-star" data-rpl-act="fav" aria-pressed="${x.favourite}" aria-label="Favori : ${esc(x.label)}" title="Favori">${x.favourite ? '★' : '☆'}</button></header>
-      <p class="rpl-text">${previewHtml(x, values)}</p><p class="rpl-tpl-msg" role="status">${esc(m)}</p>
-      <div class="rpl-row"><button type="button" class="btn rpl-copy${copied === x.id ? ' is-done' : ''}" data-rpl-act="copy">${copied === x.id ? 'Copié ✓' : 'Copier'}</button><button type="button" class="rpl-link" data-rpl-act="edit">Modifier</button><button type="button" class="rpl-link" data-rpl-act="dup">Dupliquer</button><button type="button" class="rpl-link" data-rpl-act="del">Supprimer</button></div></article>`; }).join('')
+      <p class="rpl-text"></p><p class="rpl-tpl-msg" role="status"></p>
+      <div class="rpl-row"><button type="button" class="btn rpl-copy" data-rpl-act="copy">Copier</button><button type="button" class="rpl-link" data-rpl-act="edit">Modifier</button><button type="button" class="rpl-link" data-rpl-act="dup">Dupliquer</button><button type="button" class="rpl-link" data-rpl-act="del">Supprimer</button></div></article>`).join('')
       : `<p class="sales-hint">${filter.favourites ? 'Aucun favori ici : clique sur ☆ dans un modèle.' : 'Aucun modèle ne correspond.'}</p>`)
       + (removed.length ? `<p class="rpl-removed"><button type="button" class="rpl-link" data-rpl-act="restore">Remettre ${plural(removed.length, 'modèle supprimé', 'modèles supprimés')}</button></p>` : ''));
+    refreshPreviews(); markCopied(); // hors du dessin ci-dessus : une lettre tapée ne le rend pas périmé
   }
   // Aperçus seulement : les boutons et le focus restent en place.
   function refreshPreviews() {
@@ -257,7 +290,10 @@
       if (p.textContent !== m) p.textContent = m;
       el.classList.toggle('is-blocked', !!(m && blocked && blocked.id === tpl.id));
     }
-    $('#rpl-list').rpHtml = null; // le contenu a bougé : le prochain rendu complet doit repartir de zéro
+  }
+
+  function markCopied() {
+    for (const b of root.querySelectorAll('.rpl-copy')) { const on = b.closest('[data-rpl-id]').dataset.rplId === copied; b.textContent = on ? 'Copié ✓' : 'Copier'; b.classList.toggle('is-done', on); }
   }
 
   async function writeClipboard(text) {
@@ -282,10 +318,8 @@
     }
     blocked = null; refreshContext();
     if (!(await writeClipboard(f.text))) { $('#rpl-manual-text').value = f.text; $('#rpl-manual').showModal(); $('#rpl-manual-text').select(); return; }
-    copied = id;
-    const mark = () => root.querySelectorAll('.rpl-copy').forEach((b) => { const on = b.closest('[data-rpl-id]').dataset.rplId === copied; b.textContent = on ? 'Copié ✓' : 'Copier'; b.classList.toggle('is-done', on); });
-    mark();
-    clearTimeout(copyTimer); copyTimer = setTimeout(() => { copied = null; mark(); }, 2500);
+    copied = id; markCopied();
+    clearTimeout(copyTimer); copyTimer = setTimeout(() => { copied = null; markCopied(); }, 2500);
   }
 
   // ---------------------------------------------------------------- fenêtres
@@ -333,14 +367,20 @@
     editor.rpDirty = true;
   });
 
-  let offerEdit = null, offerItem = null;
+  let offerEdit = null, offerItem = null, autoPrice = false; // autoPrice : prix rempli par l'extension, il suit l'annonce
   const offerForm = $('form', offerDlg).elements;
   function offerLink() {
     $('#rpl-o-link').textContent = offerItem ? 'Liée à ton annonce Vinted.' : 'Non liée à une annonce : choisis un titre proposé pour la lier.';
     $('#rpl-o-agreed-row').hidden = offerForm.status.value !== 'accepted';
   }
-  function openOffer(o, old = null) {
-    offerEdit = old; offerItem = o.itemId || null;
+  function syncOfferPrice() {
+    if (!autoPrice) return;
+    const it = offerItem && byId.get(resolve(offerItem));
+    offerForm.price.value = it ? fr(R.money(offerForm.platform.value === 'lbc' ? lbcPrice(it) : it.price)) : '';
+    fieldError(offerForm.price.closest('[data-f]'), '');
+  }
+  function openOffer(o, old = null, auto = false) {
+    offerEdit = old; autoPrice = auto || (!old && o.price == null); offerItem = o.itemId || null;
     $('#rpl-offer-title').textContent = old ? 'Modifier l’offre' : 'Noter une offre';
     for (const k of ['title', 'date', 'platform', 'status', 'pseudo', 'note']) offerForm[k].value = o[k] || '';
     for (const k of ['amount', 'price', 'counter', 'agreed']) offerForm[k].value = fr(o[k] ?? null);
@@ -356,9 +396,10 @@
     // Lien seulement si le titre est exactement celui d'une seule annonce.
     const same = v ? items.filter((it) => it.status !== 'draft' && String(it.title).trim() === v) : [];
     offerItem = same.length === 1 ? String(same[0].id) : null;
-    if (offerItem && !offerForm.price.value) offerForm.price.value = fr(R.money((offerForm.platform.value === 'lbc' ? lbcPrice(same[0]) : null) ?? (offerForm.platform.value === 'lbc' ? null : same[0].price)));
-    offerLink();
+    syncOfferPrice(); offerLink();
   });
+  offerForm.price.addEventListener('input', () => { autoPrice = !offerForm.price.value.trim(); }); // tapé à la main : on n'y touche plus
+  offerForm.platform.addEventListener('change', syncOfferPrice);
   offerForm.status.addEventListener('change', () => {
     offerLink();
     const f = offerForm;
@@ -378,19 +419,20 @@
   const shownOffers = () => R.filterOffers(offers, { q: input('oq').value, status: input('ostatus').value, platform: input('oplatform').value });
   const average = (v, n) => (v == null ? 'Inconnue' : (v < 0 ? '+' : '−') + pct(v)) + ` <small>(${plural(n, 'cas', 'cas')})</small>`;
   function renderJournal() {
-    const s = R.offerStats(offers, resolve), list = shownOffers();
+    const s = R.offerStats(offers, resolve), list = shownOffers(), lost = R.unreadableOffers(data[OFFERS]);
     setHtml($('#rpl-stats'), !s.count ? '' : `<div class="sales-summary"><div class="sales-stat"><b>${s.count}</b><span>Offres notées</span></div><div class="sales-stat"><b>${s.accepted}</b><span>Acceptées</span></div>
       <div class="sales-stat"><b>${average(s.asked, s.askedCount)}</b><span>Remise moyenne demandée</span></div><div class="sales-stat"><b>${average(s.agreed, s.agreedCount)}</b><span>Remise moyenne acceptée</span></div></div>
       <p class="rpl-hint">Moyennes calculées sur tout ton journal, seulement avec les offres dont le prix affiché est noté.${s.askedCount && s.askedCount < 5 ? ' Moins de 5 cas : à prendre avec prudence.' : ''}</p>
       <div class="rpl-table"><table><thead><tr><th scope="col">Article</th><th scope="col">Offres</th><th scope="col">Meilleure offre</th><th scope="col">Remise demandée</th><th scope="col">Remise acceptée</th></tr></thead><tbody>
       ${(allItems ? s.items : s.items.slice(0, 5)).map((g) => `<tr><th scope="row">${esc(g.title)}</th><td>${g.count}</td><td>${R.euro(g.best)}</td><td>${average(g.asked, g.askedCount)}</td><td>${g.accepted ? average(g.agreed, g.agreedCount) : '—'}</td></tr>`).join('')}</tbody></table></div>
       ${s.items.length > 5 ? `<button type="button" class="rpl-link" data-rpl-act="items">${allItems ? 'Voir moins' : `Voir les ${s.items.length} articles`}</button>` : ''}`);
-    setHtml($('#rpl-offers'), list.length ? list.slice(0, limit).map((o) => { const d = R.discount(o.price, o.amount); return `<article class="rpl-offer" data-rpl-id="${esc(o.id)}">
+    setHtml($('#rpl-offers'), (list.length ? list.slice(0, limit).map((o) => { const d = R.discount(o.price, o.amount); return `<article class="rpl-offer" data-rpl-id="${esc(o.id)}">
       <div class="rpl-offer-main"><b>${esc(o.title)}</b><span class="rpl-hint">${day(o.date)} · ${R.PLATFORMS[o.platform]}${o.pseudo ? ' · ' + esc(o.pseudo) : ''}</span>${o.note ? `<span class="rpl-hint">${esc(o.note)}</span>` : ''}</div>
       <div class="rpl-offer-sum"><b>${R.euro(o.amount)}</b><span class="rpl-hint">${o.price == null ? 'Prix affiché inconnu' : `sur ${R.euro(o.price)} (${d < 0 ? '+' : '−'}${pct(d)})`}</span>${o.counter != null ? `<span class="rpl-hint">Contre-offre : ${R.euro(o.counter)}</span>` : ''}${o.status === 'accepted' ? `<span class="rpl-hint">${o.agreed == null ? 'Prix conclu inconnu' : 'Conclu à ' + R.euro(o.agreed)}</span>` : ''}</div>
       <div class="rpl-row"><select data-rpl-act="status" aria-label="Statut de l’offre : ${esc(o.title)}">${options(Object.entries(R.STATUSES), o.status)}</select><button type="button" class="rpl-link" data-rpl-act="offer-edit">Modifier</button><button type="button" class="rpl-link" data-rpl-act="offer-del">Supprimer</button></div></article>`; }).join('')
       + (list.length > limit ? `<button type="button" class="btn" data-rpl-act="more">Voir plus (${list.length - limit})</button>` : '')
-      : `<p class="sales-hint">${offers.length ? 'Aucune offre ne correspond à ces filtres.' : 'Aucune offre notée. Ajoute la première quand un acheteur te propose un prix.'}</p>`);
+      : `<p class="sales-hint">${offers.length ? 'Aucune offre ne correspond à ces filtres.' : 'Aucune offre notée. Ajoute la première quand un acheteur te propose un prix.'}</p>`)
+      + (lost ? `<p class="rpl-hint">${plural(lost, 'entrée illisible n’est pas affichée, mais reste', 'entrées illisibles ne sont pas affichées, mais restent')} dans tes données.</p>` : ''));
   }
   function exportCsv() {
     const list = shownOffers();
@@ -412,7 +454,7 @@
   root.addEventListener('click', async (e) => {
     const pick = e.target.closest('[data-rpl-pick]');
     if (pick) {
-      linked = byId.get(pick.dataset.rplPick) || null; blocked = null;
+      linked = byId.get(pick.dataset.rplPick) || null; blocked = dropped = null; keepLink = false;
       touched.delete('article'); touched.delete('prix');
       input('search').value = ''; renderResults(); syncContext(); input('offre').focus();
       return;
@@ -421,10 +463,11 @@
     if (!b) return;
     const id = b.closest('[data-rpl-id]')?.dataset.rplId, act = b.dataset.rplAct, tpl = tpls.find((x) => x.id === id), offer = offers.find((x) => x.id === id);
     if (act === 'unlink') { clearContext(); input('search').focus(); }
+    else if (act === 'relink') { relink(true); input('article').focus(); }
     else if (act === 'suggest') { touched.delete('contre'); refreshContext(); }
     else if (act === 'log') {
       const v = fields();
-      openOffer({ ...blankOffer(), itemId: linked ? String(linked.id) : null, title: linked ? linked.title : v.article.trim(), price: R.money(v.prix), amount: R.money(v.offre), counter: touched.has('contre') ? R.money(v.contre) : null });
+      openOffer({ ...blankOffer(), itemId: linked ? String(linked.id) : null, title: linked ? linked.title : v.article.trim(), price: R.money(v.prix), amount: R.money(v.offre), counter: touched.has('contre') ? R.money(v.contre) : null }, null, !!linked && !touched.has('prix'));
     } else if (act === 'restore') await save(STATE, R.restoreRemoved);
     else if (act === 'items') { allItems = !allItems; renderJournal(); }
     else if (act === 'more') { limit += PAGE * 2; renderJournal(); }
@@ -450,10 +493,10 @@
     }
   });
   let timer = 0;
-  const later = (fn) => { clearTimeout(timer); timer = setTimeout(fn, 150); };
+  const later = (fn) => { clearTimeout(timer); timer = setTimeout(() => idle(fn), 150); };
   root.addEventListener('input', (e) => {
     const box = e.target.closest('[data-rpl-field]');
-    if (box) { touched.add(box.dataset.rplField); if (box.dataset.rplField === 'prix') $('#rpl-prix-hint').hidden = true; refreshContext(); }
+    if (box) { touched.add(box.dataset.rplField); if (box.dataset.rplField === 'prix') $('#rpl-prix-hint').hidden = true; if (box.dataset.rplField === 'article') articleTyped(); refreshContext(); }
     else if (e.target.id === 'rpl-search') later(renderResults);
     else if (e.target.id === 'rpl-q') later(renderTemplates);
     else if (e.target.id === 'rpl-oq') later(() => { limit = PAGE; renderJournal(); });
@@ -474,5 +517,7 @@
   root.addEventListener('error', (e) => { if (e.target.tagName === 'IMG') { const ph = document.createElement('span'); ph.className = 'rpl-ph'; e.target.replaceWith(ph); } }, true);
 
   document.addEventListener('vp:tab', (e) => { if (e.detail.tab === 'replies') load(); });
+  follow();
+  chrome.storage.onChanged.addListener((ch, area) => { if (area === 'local' && ch.vp_cache) follow(); });
   chrome.storage.onChanged.addListener((ch, area) => { if (area === 'local' && visible() && KEYS.some((k) => ch[k])) load(); });
 })();
