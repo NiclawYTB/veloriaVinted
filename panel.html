@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="panel.css">
   <link rel="stylesheet" href="customer-crm.css">
   <link rel="stylesheet" href="procurement.css">
+  <link rel="stylesheet" href="money.css">
 </head>
 <body>
   <!-- En-tête : marque, plateformes, compte et actions globales -->
@@ -89,6 +90,7 @@
 
     <!-- 📊 Analyse des performances -->
     <div class="pane" data-pane="analytics">
+      <section id="money-app" class="money-app" aria-label="Argent"></section>
       <section id="analytics-app" class="analytics-app" aria-label="Analyse des performances des annonces"></section>
     </div>
 
@@ -392,6 +394,8 @@
   <script src="checklist-ui.js"></script>
   <script src="expenses-lib.js"></script>
   <script src="expenses-ui.js"></script>
+  <script src="money-lib.js"></script> <!-- après sales-lib, expenses-lib, inventory-lib et stock-lib, avant backup-lib -->
+  <script src="money-ui.js"></script>
   <script src="ai-lib.js"></script>
   <script src="home-lib.js"></script> <!-- avant backup-lib et dashboard-ui -->
   <script src="lbc-ui.js"></script>

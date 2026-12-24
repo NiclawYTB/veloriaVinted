@@ -179,7 +179,7 @@
     if (act === 'forget') { if (confirm('Oublier cette annonce dans Veloria ? Rien ne change sur Leboncoin.')) await save((ads) => L.removeAd(ads, id)); return; }
     if (act === 'sold') await patch(id, { status: 'sold' });
     if (act === 'sold' || act === 'sale') {
-      document.dispatchEvent(new CustomEvent('vp:sale-prefill', { detail: { itemId: r.item ? String(r.item.id) : id, title: r.title, saleAmount: r.price, notes: 'Vendu sur Leboncoin' } }));
+      document.dispatchEvent(new CustomEvent('vp:sale-prefill', { detail: { itemId: r.item ? String(r.item.id) : id, title: r.title, saleAmount: r.price, platform: 'leboncoin', notes: 'Vendu sur Leboncoin' } }));
       document.dispatchEvent(new CustomEvent('vp:go', { detail: { tab: 'sales' } }));
     }
   });

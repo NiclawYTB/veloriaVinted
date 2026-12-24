@@ -7,6 +7,10 @@ function normalizeBundle(raw){if(!raw||typeof raw!=='object'||Array.isArray(raw)
 // Suivi d'envoi saisi à la main (shipping-lib.js) ; null = vente non suivie. Une date illisible ou antérieure à la vente est ignorée.
 function normalizeShipping(raw,soldAt){if(!raw||typeof raw!=='object'||Array.isArray(raw))return null;const date=v=>validDate(v)&&v>=soldAt?v:null;return {packed:raw.packed===true,labelled:raw.labelled===true,deadline:date(raw.deadline),shippedAt:date(raw.shippedAt),tracking:String(raw.tracking??'').trim().slice(0,80)}}
 const round=n=>Math.round((n+Number.EPSILON)*100)/100;
+// Site de la vente. Vide = « Non précisée » (anciennes ventes) : jamais deviné, seulement proposé (platformProposals).
+const PLATFORMS={vinted:'Vinted',leboncoin:'Leboncoin',autre:'Autre'},NO_PLATFORM='sans',NO_PLATFORM_LABEL='Non précisée';
+function normalizePlatform(value){const v=String(value??'').trim().toLowerCase();return Object.prototype.hasOwnProperty.call(PLATFORMS,v)?v:''}
+function platformLabel(value){return PLATFORMS[normalizePlatform(value)]||NO_PLATFORM_LABEL}
 function amount(v){if(v==null||String(v).trim()==='')return null;const n=Number(String(v).trim().replace(',','.'));if(!Number.isFinite(n)||n<0||n>1000000000)return null;return round(n)}
 function validDate(v){if(typeof v!=='string'||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(v))return false;const d=new Date(v+'T00:00:00.000Z');return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===v}
 function normalizeSale(raw){
@@ -28,7 +32,7 @@ function normalizeSale(raw){
  const quantity=raw.quantity==null||String(raw.quantity).trim()===''?1:Number(raw.quantity);
  if(!Number.isSafeInteger(quantity)||quantity<1||quantity>1000000)throw Error('Quantité vendue invalide.');
  const lifecycle=normalizeLifecycle(raw.lifecycle,{receivedAmount,createdAt:raw.createdAt});
- return {id,itemId:raw.itemId==null||String(raw.itemId).trim()==''?null:String(raw.itemId).trim().slice(0,128),sku:String(raw.sku||'').trim().slice(0,64),title:String(raw.title||'').trim().slice(0,240),category:String(raw.category||'').trim().slice(0,80),listedAt,soldAt,quantity,saleAmount,financialStatus,receivedAmount,actualFees,paidAt,paymentMethod:String(raw.paymentMethod||'').trim().slice(0,80),paymentReference:String(raw.paymentReference||'').trim().slice(0,160),privateNotes:String(raw.privateNotes||'').trim().slice(0,2000),...optional,notes:String(raw.notes||'').trim().slice(0,2000),lifecycle,bundle:normalizeBundle(raw.bundle),shipping:normalizeShipping(raw.shipping,soldAt),createdAt:raw.createdAt||new Date().toISOString()};
+ return {id,itemId:raw.itemId==null||String(raw.itemId).trim()==''?null:String(raw.itemId).trim().slice(0,128),sku:String(raw.sku||'').trim().slice(0,64),title:String(raw.title||'').trim().slice(0,240),category:String(raw.category||'').trim().slice(0,80),platform:normalizePlatform(raw.platform),listedAt,soldAt,quantity,saleAmount,financialStatus,receivedAmount,actualFees,paidAt,paymentMethod:String(raw.paymentMethod||'').trim().slice(0,80),paymentReference:String(raw.paymentReference||'').trim().slice(0,160),privateNotes:String(raw.privateNotes||'').trim().slice(0,2000),...optional,notes:String(raw.notes||'').trim().slice(0,2000),lifecycle,bundle:normalizeBundle(raw.bundle),shipping:normalizeShipping(raw.shipping,soldAt),createdAt:raw.createdAt||new Date().toISOString()};
 }
 // Deux axes indépendants, sans chevauchement :
 // - versement (financialStatus) : vente conclue → paiement en attente → versement reçu ;
@@ -70,13 +74,30 @@ function saleCategories(rows){
  for(const s of Array.isArray(rows)?rows:[]){const key=categoryKey(s.category),g=groups.get(key)||{key,label:key===NO_CATEGORY?'Sans catégorie':String(s.category).trim(),count:0};g.count++;groups.set(key,g)}
  return [...groups.values()].sort((a,b)=>(a.key===NO_CATEGORY)-(b.key===NO_CATEGORY)||a.label.localeCompare(b.label,'fr'));
 }
+// Choix du filtre : tous les sites, puis « Non précisée », avec le nombre de ventes de chacun.
+function salePlatforms(rows){
+ const count=new Map();for(const s of Array.isArray(rows)?rows:[]){const k=normalizePlatform(s.platform)||NO_PLATFORM;count.set(k,(count.get(k)||0)+1)}
+ return [...Object.entries(PLATFORMS),[NO_PLATFORM,NO_PLATFORM_LABEL]].map(([key,label])=>({key,label,count:count.get(key)||0}));
+}
+// Ventes sans site, à classer sur confirmation. Une note « Vendu sur Leboncoin » (posée par l'onglet Leboncoin) les range à part.
+function platformProposals(rows){
+ const out={vinted:[],leboncoin:[]};
+ for(const s of Array.isArray(rows)?rows:[])if(!normalizePlatform(s.platform))out[/vendue? sur leboncoin/i.test((s.notes||'')+'\n'+(s.privateNotes||''))?'leboncoin':'vinted'].push(s.id);
+ return out;
+}
+// Ne change que les ventes demandées dont le site est encore `from` : une vente corrigée entre-temps est laissée telle quelle.
+function setPlatform(rows,ids,to,from=''){
+ const wanted=new Set(ids),target=normalizePlatform(to),changed=[];
+ const next=normalizeCollection(rows).map(s=>{if(!wanted.has(s.id)||s.platform!==normalizePlatform(from)||s.platform===target)return s;changed.push(s.id);return {...s,platform:target}});
+ return {rows:next,changed};
+}
 // Filtres de l'historique : la liste, le rapprochement et l'export CSV passent tous par ici. Une vente encaissée est datée de son versement.
-function filterSales(rows,{q='',status='',lifecycle='',category='',from='',to=''}={}){
+function filterSales(rows,{q='',status='',lifecycle='',category='',platform='',from='',to=''}={}){
  const text=String(q).trim().toLocaleLowerCase('fr');
  return (Array.isArray(rows)?rows:[]).filter(s=>{
   const date=s.financialStatus==='received'?(s.paidAt||s.soldAt):s.soldAt;
   return (!text||[s.title,s.itemId,s.sku,s.category,s.notes,s.privateNotes,s.paymentReference].join(' ').toLocaleLowerCase('fr').includes(text))
-   &&(!status||s.financialStatus===status)&&(!lifecycle||s.lifecycle?.status===lifecycle)&&(!category||categoryKey(s.category)===category)
+   &&(!status||s.financialStatus===status)&&(!lifecycle||s.lifecycle?.status===lifecycle)&&(!category||categoryKey(s.category)===category)&&(!platform||(normalizePlatform(s.platform)||NO_PLATFORM)===platform)
    &&(!from||date>=from)&&(!to||date<=to);
  });
 }
@@ -85,7 +106,8 @@ function toCSV(rows){
  const columns=[
   ['Date vente',s=>s.soldAt,true],['Article',s=>s.title,true],['Identifiant annonce',s=>s.itemId,true],['SKU',s=>s.sku,true],['Catégorie',s=>s.category,true],
   ['Statut financier',s=>s.financialStatus,true],['Montant vente (€)',s=>s.saleAmount,false],['Montant versé (€)',s=>s.financialStatus==='received'?s.receivedAmount:null,false],['Date versement',s=>s.paidAt,true],['Moyen de paiement',s=>s.paymentMethod,true],['Référence paiement',s=>s.paymentReference,true],['Frais constatés (€)',s=>s.actualFees,false],['Notes privées',s=>s.privateNotes,true],['Encaissé (€)',s=>s.financialStatus==='received'?s.receivedAmount:null,false],['Coût achat (€)',s=>s.purchaseCost,false],['Frais plateforme (€)',s=>s.platformFees,false],['Port (€)',s=>s.shippingCost,false],
-  ['Total frais (€)',s=>calculate(s).feesTotal,false],['Bénéfice (€)',s=>calculate(s).profit,false],['Marge (%)',s=>calculate(s).marginPercent,false],['ROI (%)',s=>calculate(s).roiPercent,false],['Notes',s=>s.notes,true],['Lot',s=>s.bundle?.id,true]
+  ['Total frais (€)',s=>calculate(s).feesTotal,false],['Bénéfice (€)',s=>calculate(s).profit,false],['Marge (%)',s=>calculate(s).marginPercent,false],['ROI (%)',s=>calculate(s).roiPercent,false],['Notes',s=>s.notes,true],['Lot',s=>s.bundle?.id,true],
+  ['Plateforme',s=>PLATFORMS[s.platform]||'',true]
  ];
  const lines=[columns.map(([label])=>csvCell(label,{text:true})).join(';')];
  for(const raw of Array.isArray(rows)?rows:[]){const s=normalizeSale(raw);lines.push(columns.map(([,read,text])=>csvCell(read(s),{text})).join(';'))}
@@ -115,6 +137,6 @@ function monthlyHistory(rows,goals={},limit=12){
 }
 
 function financialSummary(rows,filters={}){const all=normalizeCollection(rows).filter(s=>!isCancelled(s)&&(!filters.from||s.soldAt>=filters.from)&&(!filters.to||s.soldAt<=filters.to)),pending=all.filter(s=>s.financialStatus==='concluded'||s.financialStatus==='pending'),received=all.filter(s=>s.financialStatus==='received'&&s.receivedAmount!=null),expectedRows=all.filter(s=>s.saleAmount!=null),expected=expectedRows.reduce((n,s)=>n+s.saleAmount,0),collected=received.reduce((n,s)=>n+effectiveRevenue(s),0);return {salesCount:all.length,pendingCount:pending.length,receivedCount:received.length,refundPendingCount:all.filter(s=>s.lifecycle.status==='remboursement_en_attente').length,refundedCount:all.filter(s=>s.lifecycle.refundedAmount>0).length,refundedAmount:round(all.reduce((n,s)=>n+s.lifecycle.refundedAmount,0)),expectedAmount:expectedRows.length?round(expected):null,collectedAmount:received.length?round(collected):null,discrepancies:received.filter(s=>s.saleAmount!=null&&round(s.saleAmount-s.receivedAmount)!==0).map(s=>({id:s.id,expected:s.saleAmount,received:s.receivedAmount,difference:round(s.receivedAmount-s.saleAmount)})),incompleteCount:all.filter(s=>s.saleAmount==null||(s.financialStatus==='received'&&!s.paidAt)).length};}
-const api={BUNDLE_METHODS,amount,validDate,FINANCIAL_STATUSES,normalizeSale,normalizeLifecycle,updateLifecycle,confirmRestock,isCancelled,effectiveRevenue,SALE_STATUSES,LIFECYCLE_LABELS,RETURN_STATES,NO_CATEGORY,categoryKey,saleCategories,filterSales,calculate,summarize,financialSummary,analyzeTimeToSale,normalizeGoals,monthlyProgress,shiftMonth,monthlyComparison,monthlyHistory,findDuplicate,normalizeCollection,toCSV};
+const api={PLATFORMS,NO_PLATFORM,NO_PLATFORM_LABEL,normalizePlatform,platformLabel,salePlatforms,platformProposals,setPlatform,BUNDLE_METHODS,amount,validDate,FINANCIAL_STATUSES,normalizeSale,normalizeLifecycle,updateLifecycle,confirmRestock,isCancelled,effectiveRevenue,SALE_STATUSES,LIFECYCLE_LABELS,RETURN_STATES,NO_CATEGORY,categoryKey,saleCategories,filterSales,calculate,summarize,financialSummary,analyzeTimeToSale,normalizeGoals,monthlyProgress,shiftMonth,monthlyComparison,monthlyHistory,findDuplicate,normalizeCollection,toCSV};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.VPSales=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
