@@ -196,6 +196,7 @@
     const fix = () => { const c = grid.querySelector(`[data-item-id="${CSS.escape(id)}"]`); const d = c ? c.getBoundingClientRect().top - y : 0; if (Math.abs(d) > 1) window.scrollBy(0, d); };
     const mine = anchoring = { id, y };
     let frames = 10; // les cartes proches prennent leur vraie hauteur en quelques images (content-visibility)
+    for (const ev of ['wheel', 'touchmove', 'keydown']) window.addEventListener(ev, () => { if (anchoring === mine) anchoring = null; }, { once: true, passive: true }); // tu défiles : on ne retient plus
     const next = () => { if (anchoring !== mine) return; fix(); if (frames-- > 0) requestAnimationFrame(next); else anchoring = null; };
     next();
   }
