@@ -54,6 +54,11 @@ function analyzeTimeToSale(rows,filters={}){
 }
 function findDuplicate(rows,candidate){const n=normalizeSale(candidate);if(!n.itemId)return null;return (rows||[]).find(raw=>{const s=normalizeSale(raw);return s.id!==n.id&&s.itemId===n.itemId&&s.soldAt===n.soldAt&&s.receivedAmount===n.receivedAmount})||null}
 function normalizeCollection(value){if(!Array.isArray(value))return [];const seen=new Set(),out=[];for(const raw of value){try{const s=normalizeSale(raw);if(!seen.has(s.id)){seen.add(s.id);out.push(s)}}catch(_){}}return out}
+// Une vente illisible (date impossible, versement avant la vente…) n'est pas affichée, mais jamais effacée : toute écriture la reprend.
+function withUnreadable(sales,stored){
+ const lost=(Array.isArray(stored)?stored:[]).filter(raw=>{if(raw==null||typeof raw!=='object')return false;try{normalizeSale(raw);return false}catch(_){return true}});
+ return lost.length?[...sales,...lost]:sales;
+}
 function normalizeGoals(raw={}){if(!raw||typeof raw!=='object'||Array.isArray(raw))throw Error('Objectifs invalides.');const out={};for(const k of ['salesCount','revenue','profit']){const v=raw[k];if(v==null||String(v).trim()===''){out[k]=null;continue}const n=amount(v);if(n==null||n<=0||(k==='salesCount'&&!Number.isInteger(n)))throw Error('Objectif invalide : '+k+'.');out[k]=n}return out}
 function monthlyProgress(rows,goals,month){
  if(typeof month!=='string'||!/^[0-9]{4}-(0[1-9]|1[0-2])$/.test(month))throw Error('Mois invalide.');
@@ -115,6 +120,6 @@ function monthlyHistory(rows,goals={},limit=12){
 }
 
 function financialSummary(rows,filters={}){const all=normalizeCollection(rows).filter(s=>!isCancelled(s)&&(!filters.from||s.soldAt>=filters.from)&&(!filters.to||s.soldAt<=filters.to)),pending=all.filter(s=>s.financialStatus==='concluded'||s.financialStatus==='pending'),received=all.filter(s=>s.financialStatus==='received'&&s.receivedAmount!=null),expectedRows=all.filter(s=>s.saleAmount!=null),expected=expectedRows.reduce((n,s)=>n+s.saleAmount,0),collected=received.reduce((n,s)=>n+effectiveRevenue(s),0);return {salesCount:all.length,pendingCount:pending.length,receivedCount:received.length,refundPendingCount:all.filter(s=>s.lifecycle.status==='remboursement_en_attente').length,refundedCount:all.filter(s=>s.lifecycle.refundedAmount>0).length,refundedAmount:round(all.reduce((n,s)=>n+s.lifecycle.refundedAmount,0)),expectedAmount:expectedRows.length?round(expected):null,collectedAmount:received.length?round(collected):null,discrepancies:received.filter(s=>s.saleAmount!=null&&round(s.saleAmount-s.receivedAmount)!==0).map(s=>({id:s.id,expected:s.saleAmount,received:s.receivedAmount,difference:round(s.receivedAmount-s.saleAmount)})),incompleteCount:all.filter(s=>s.saleAmount==null||(s.financialStatus==='received'&&!s.paidAt)).length};}
-const api={BUNDLE_METHODS,amount,validDate,FINANCIAL_STATUSES,normalizeSale,normalizeLifecycle,updateLifecycle,confirmRestock,isCancelled,effectiveRevenue,SALE_STATUSES,LIFECYCLE_LABELS,RETURN_STATES,NO_CATEGORY,categoryKey,saleCategories,filterSales,calculate,summarize,financialSummary,analyzeTimeToSale,normalizeGoals,monthlyProgress,shiftMonth,monthlyComparison,monthlyHistory,findDuplicate,normalizeCollection,toCSV};
+const api={BUNDLE_METHODS,amount,validDate,FINANCIAL_STATUSES,normalizeSale,normalizeLifecycle,updateLifecycle,confirmRestock,isCancelled,effectiveRevenue,SALE_STATUSES,LIFECYCLE_LABELS,RETURN_STATES,NO_CATEGORY,categoryKey,saleCategories,filterSales,withUnreadable,calculate,summarize,financialSummary,analyzeTimeToSale,normalizeGoals,monthlyProgress,shiftMonth,monthlyComparison,monthlyHistory,findDuplicate,normalizeCollection,toCSV};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.VPSales=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

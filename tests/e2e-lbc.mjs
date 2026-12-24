@@ -62,7 +62,8 @@ try {
   // Les photos sont lues par le service worker : fausse image, aucun accès réseau.
   await sw.evaluate(() => {
     const update = chrome.tabs.update.bind(chrome.tabs), create = chrome.tabs.create.bind(chrome.tabs);
-    chrome.tabs.update = async (id, o) => { if (o && o.url) await new Promise((r) => setTimeout(r, 700)); return update(id, o); };
+    self.navigated = [];
+    chrome.tabs.update = async (id, o) => { if (o && o.url) self.navigated.push(o.url); if (o && /leboncoin/.test(o.url)) return {}; if (o && o.url) await new Promise((r) => setTimeout(r, 700)); return update(id, o); };
     self.opened = [];
     chrome.tabs.create = (o) => { self.opened.push(o); return /leboncoin/.test(o.url) ? Promise.resolve({ id: -1 }) : create(o); };
     self.fetch = async (url) => { if (!/^https:\/\/images1\.vinted\.net\//.test(url)) throw new Error('réseau interdit : ' + url);
@@ -98,26 +99,41 @@ try {
   check('préparation : prix illisible refusé avec un message', /Prix illisible/.test(await panel.textContent('#lbc-prep-status')) && await panel.locator('#lbc-prep').isVisible());
   await panel.fill('#lbc-prep [name=price]', '25,5'); await panel.click('#lbc-prep [name=go]');
   await panel.waitForFunction(() => !document.querySelector('#lbc-prep').open);
-  check('la page de dépôt officielle est ouverte', (await sw.evaluate(() => self.opened.at(-1).url)) === 'https://www.leboncoin.fr/deposer-une-annonce');
+  check('la page de dépôt officielle est ouverte', (await sw.evaluate(() => self.navigated.at(-1))) === 'https://www.leboncoin.fr/deposer-une-annonce');
   check('suivi : annonce notée « Préparée »', (await store('lbc_ads'))[501].status === 'prepared');
 
   // ---- Page de dépôt
+  // Une autre annonce préparée entre-temps ne doit jamais prêter ses photos à celle-ci : chaque volet nomme la sienne.
+  const autre = { itemId: '503', title: 'Jeu Zelda Switch', price: 39, description: 'x', photos: ['https://images1.vinted.net/AUTRE.jpg'] };
   const dep = await context.newPage(); await dep.goto('https://www.leboncoin.fr/deposer-une-annonce');
   const box = dep.locator('#veloria-lbc'), msg = () => box.locator('#msg').textContent();
   await box.locator('#photos').waitFor();
   await box.getByRole('button', { name: 'Insérer : Titre' }).click();
   check('volet : sans champ choisi, il explique quoi faire', /Clique d’abord/.test(await msg()));
   await dep.click('#t'); await box.getByRole('button', { name: 'Insérer : Titre' }).click();
+  await box.getByRole('button', { name: 'Insérer : Prix (€)' }).click(); // aussitôt : rien ne doit partir dans le titre
+  await dep.waitForTimeout(150);
+  await box.getByRole('button', { name: 'Insérer : Prix (€)' }).click();
+  await dep.waitForTimeout(150);
+  check('volet : après une insertion, le champ suivant doit être choisi', await dep.inputValue('#t') === 'Manette DualShock 4' && await dep.inputValue('#p') === '' && /Clique d’abord/.test(await msg()));
+  // Un champ qui ne garde que les chiffres ferait de 25,50 € un prix de 255 €.
+  await dep.evaluate(() => { const i = document.createElement('input'); i.id = 'chiffres'; i.addEventListener('input', () => { i.value = i.value.replace(/\D/g, ''); }); document.body.append(i); });
+  await dep.click('#chiffres'); await box.getByRole('button', { name: 'Insérer : Prix (€)' }).click(); await dep.waitForTimeout(150);
+  check('volet : prix déformé par le champ, refusé', await dep.inputValue('#chiffres') === '' && /Prix refusé/.test(await msg()), await msg());
   await dep.click('#p'); await box.getByRole('button', { name: 'Insérer : Prix (€)' }).click();
-  await dep.click('#d'); await box.getByRole('button', { name: 'Insérer : Description' }).click();
+  await dep.click('#d'); await box.getByRole('button', { name: 'Insérer : Description' }).click(); await dep.waitForTimeout(150);
   check('volet : titre, prix décimal et description insérés dans le champ choisi', await dep.inputValue('#t') === 'Manette DualShock 4' && await dep.inputValue('#p') === '25.5' && await dep.inputValue('#d') === desc);
   check('volet : le formulaire du site est prévenu de chaque saisie', await dep.evaluate(() => window.ev.t >= 1 && window.ev.p >= 1 && window.ev.d >= 1));
   await dep.fill('#t', ''); await dep.click('#t'); await box.getByRole('button', { name: 'Insérer : Description' }).click();
   check('volet : texte trop long pour le champ, refusé et expliqué', await dep.inputValue('#t') === '' && /Trop long/.test(await msg()));
   await dep.click('#t'); await box.getByRole('button', { name: 'Insérer : Titre' }).click();
+  await dep.waitForTimeout(150);
+  await sw.evaluate(async (kit) => { const { lbc_kits } = await chrome.storage.session.get('lbc_kits'); lbc_kits.kits[kit.itemId] = { kit, at: Date.now() }; await chrome.storage.session.set({ lbc_kits }); self.seen = []; const f = self.fetch; self.fetch = (u) => { self.seen.push(u); return f(u); }; }, autre);
   await box.locator('#photos').click();
   await dep.waitForFunction(() => document.querySelector('#ph').files.length === 7, null, { timeout: 15000 });
   check('volet : 7 photos JPEG données au formulaire, dans l’ordre', await dep.evaluate(() => [...document.querySelector('#ph').files].every((f, i) => f.type === 'image/jpeg' && f.size > 0 && f.name === `photo-${i + 1}.jpg`)));
+  check('volet : deux annonces préparées, les photos restent à la bonne', await sw.evaluate(() => self.seen.length === 7 && !self.seen.some((u) => /AUTRE/.test(u))));
+  await sw.evaluate(async () => { const { lbc_kits } = await chrome.storage.session.get('lbc_kits'); delete lbc_kits.kits[503]; await chrome.storage.session.set({ lbc_kits }); });
   await shot(dep, 'lbc-volet.png');
   check('rien n’est envoyé à ta place', await dep.evaluate(() => window.sent) === 0 && lbcHits.every((h) => h === 'GET /deposer-une-annonce'), lbcHits.join(', '));
   await box.locator('#done').click();
@@ -130,6 +146,11 @@ try {
   await panel.bringToFront();
   const row = panel.locator('[data-lbc-id="501"]');
   await row.locator('.s-online').waitFor();
+  // Prix modifié puis clic normal (bouton enfoncé 90 ms) : la liste se redessine sans avaler le clic.
+  await row.locator('[data-lbc-field=price]').fill('24'); await row.locator('[data-lbc-act="sold"]').hover(); await panel.mouse.down(); await panel.waitForTimeout(90); await panel.mouse.move(5, 5); await panel.mouse.up(); await panel.waitForTimeout(200);
+  await row.locator('[data-lbc-field=price]').fill('26'); await panel.locator('#lbc-settings summary').click({ delay: 90 }); await panel.waitForTimeout(200);
+  check('suivi : prix enregistré et clic gardé', (await store('lbc_ads'))[501].price === 26 && !(await panel.evaluate(() => document.querySelector('#lbc-settings').open)));
+  await panel.locator('#lbc-settings summary').click();
   await row.locator('[data-lbc-field=url]').fill('https://exemple.com/123456789'); await row.locator('[data-lbc-field=url]').press('Tab');
   check('lien étranger refusé', !(await store('lbc_ads'))[501].url);
   await row.locator('[data-lbc-field=url]').fill('https://www.leboncoin.fr/ad/consoles/2912345678?x=1'); await row.locator('[data-lbc-field=url]').press('Tab');

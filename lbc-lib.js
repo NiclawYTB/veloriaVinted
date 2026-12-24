@@ -8,7 +8,7 @@
   const STATUSES = { prepared: 'Préparée', online: 'En ligne', sold: 'Vendue', removed: 'Retirée' };
   const ID_RE = /^\d{1,32}$/;
   const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
-  const money = (v) => { const n = typeof v === 'string' ? Number(v.trim().replace(/\s/g, '').replace(',', '.') || NaN) : typeof v === 'number' ? v : NaN; return Number.isFinite(n) && n >= 0 && n <= 1e6 ? Math.round(n * 100) / 100 : null; };
+  const money = (v) => { const n = typeof v === 'string' ? Number(v.replace(/[\s€]/g, '').replace(/^(\d{1,3})((?:\.\d{3})+)(?=,|$)/, (_, a, b) => a + b.replace(/\./g, '')).replace(',', '.') || NaN) : typeof v === 'number' ? v : NaN; return Number.isFinite(n) && n >= 0 && n <= 1e6 ? Math.round(n * 100) / 100 : null; };
   const clamp = (v, min, max, def) => (v !== '' && v != null && Number.isFinite(Number(v)) ? Math.min(max, Math.max(min, Math.round(Number(v)))) : def);
 
   function normalizeSettings(raw) {
@@ -37,7 +37,7 @@
   function describe(text, settings) {
     const s = normalizeSettings(settings);
     let out = String(text || '').replace(/\r\n?/g, '\n');
-    if (s.hashtags) out = out.replace(/(^|\s)#(?=[^\s#]*\p{L})[\p{L}\p{N}_-]+/gu, '$1');
+    if (s.hashtags) out = out.replace(/(^|\s)(?:#(?=[^\s#]*\p{L})[\p{L}\p{N}_-]+)+/gu, '$1');
     out = out.replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim();
     return s.footer ? (out ? out + '\n\n' + s.footer : s.footer) : out;
   }
@@ -110,16 +110,18 @@
   function removeAd(ads, id) { const out = { ...cleanAds(ads).value }; delete out[String(id)]; return out; }
 
   // Une republication donne un nouveau numéro : on suit le brouillon issu de l'annonce, puis le suivant.
+  // Toutes les annonces connues du même objet, de la plus ancienne à la plus récente. Une étape absente (annonce
+  // supprimée, brouillon jeté) n'arrête pas la recherche : une même annonce peut avoir donné plusieurs brouillons.
+  function chain(id, byId, drafts) {
+    const next = new Map();
+    for (const d of Array.isArray(drafts) ? drafts : []) if (d && d.oldId != null && d.draftId != null) { const k = String(d.oldId); if (!next.has(k)) next.set(k, []); next.get(k).push(String(d.draftId)); }
+    const seen = new Set([String(id)]);
+    for (const cur of seen) for (const n of next.get(cur) || []) seen.add(n); // un Set se parcourt avec ce qu'on y ajoute
+    return [...seen].map((x) => byId.get(x)).filter(Boolean);
+  }
   function currentItem(id, byId, drafts) {
-    let cur = String(id), best = byId.get(cur) || null;
-    const seen = new Set([cur]);
-    for (;;) {
-      const next = (Array.isArray(drafts) ? drafts : []).filter((d) => d && String(d.oldId) === cur && !seen.has(String(d.draftId))).pop();
-      if (!next) return best;
-      cur = String(next.draftId); seen.add(cur);
-      const it = byId.get(cur); // absente si elle a été republiée à son tour, ou si le brouillon a été jeté
-      if (it && (it.status !== 'draft' || !best)) best = it; // l'ancienne reste la référence tant que la nouvelle est un brouillon
-    }
+    const list = chain(id, byId, drafts);
+    return list.filter((it) => it.status !== 'draft').pop() || list[0] || null; // l'ancienne reste la référence tant que la nouvelle est un brouillon
   }
 
   const same = (a, b) => a != null && b != null && Math.abs(a - b) < 0.005;
@@ -128,7 +130,9 @@
     const byId = new Map(items.map((it) => [String(it.id), it]));
     const order = { double: 0, reserved: 1, missing: 2, price: 3 };
     return Object.values(cleanAds(ads).value).map((ad) => {
-      const item = currentItem(ad.itemId, byId, drafts);
+      const all = chain(ad.itemId, byId, drafts), having = (...st) => all.filter((it) => st.includes(it.status)).pop();
+      // L'ancienne annonce peut se vendre alors que la nouvelle est encore en ligne : la vente l'emporte.
+      const item = (ad.status === 'online' ? having('sold') || having('reserved') : ad.status === 'sold' ? having('online', 'reserved') : null) || currentItem(ad.itemId, byId, drafts);
       let action = null;
       if (ad.status === 'online') {
         if (item && item.status === 'sold') action = 'double';
@@ -138,6 +142,23 @@
       } else if (ad.status === 'sold' && item && (item.status === 'online' || item.status === 'reserved')) action = 'vinted';
       return { ...ad, item, action };
     }).sort((a, b) => rank(a, order) - rank(b, order) || b.updatedAt - a.updatedAt);
+  }
+  // Le lien ancien → nouveau numéro (vr_drafts) est limité et n'est pas sauvegardé : une fois la nouvelle annonce vue en
+  // ligne et l'ancienne disparue, le suivi passe sous le nouveau numéro. Renvoie null s'il n'y a rien à changer.
+  function migrate({ ads, items = [], drafts = [], partial = false }) {
+    if (partial || !items.length) return null;
+    const cur = cleanAds(ads).value, byId = new Map(items.map((it) => [String(it.id), it])), out = { ...cur };
+    let changed = false;
+    for (const ad of Object.values(cur)) {
+      if (byId.has(ad.itemId)) continue;
+      const it = currentItem(ad.itemId, byId, drafts);
+      if (!it || it.status === 'draft') continue;
+      const id = String(it.id);
+      if (!out[id] || out[id].updatedAt < ad.updatedAt) out[id] = { ...ad, itemId: id };
+      delete out[ad.itemId];
+      changed = true;
+    }
+    return changed ? out : null;
   }
   const rank = (r, order) => (r.action === 'vinted' ? 0 : r.action ? order[r.action] : r.status === 'prepared' ? 4 : r.status === 'online' ? 5 : 6);
 
@@ -161,7 +182,7 @@
       .sort((a, b) => b.stale - a.stale || (b.price || 0) - (a.price || 0));
   }
 
-  const api = { DEPOSIT_URL, DEFAULTS, STATUSES, money, normalizeSettings, price, describe, buildKit, cleanKit, warnings, cleanUrl, cleanAds, patchAd, removeAd, currentItem, overview, summary, candidates };
+  const api = { DEPOSIT_URL, DEFAULTS, STATUSES, money, normalizeSettings, price, describe, buildKit, cleanKit, warnings, cleanUrl, cleanAds, patchAd, removeAd, chain, currentItem, migrate, overview, summary, candidates };
   if (isNode) module.exports = api;
   else root.VPLbc = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

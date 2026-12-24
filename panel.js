@@ -26,7 +26,7 @@
 
   let data = null; // { uid, login, origin, items, at }
   let ui = { q: '', status: 'all', sort: 'vinted', view: 'grid', theme: null, manage: false, staleDays: 14 };
-  let seen = {}, snaps = [], relistAt = {}, queue = null, listingTags = {}, lbcAds = {}, lbcOnline = new Set(); // lbc_ads : annonces suivies sur Leboncoin (lbc-ui.js)
+  let seen = {}, snaps = [], relistAt = {}, queue = null, listingTags = {}, lbcAds = {}, lbcOnline = new Set(), lastShown = null, anchoring = null; // lbc_ads : annonces suivies sur Leboncoin (lbc-ui.js)
   let acceptingAll = false, stopAll = false; // « Tout accepter » en cours / arrêt demandé
   let drafts = []; // vr_drafts : brouillons créés par la republication
   let tagFilter = 'all';
@@ -176,13 +176,28 @@
     $('#count').textContent = data ? `${list.length} annonce${list.length > 1 ? 's' : ''} affichée${list.length > 1 ? 's' : ''}` : '';
     const grid = $('#grid');
     grid.className = 'grid' + (ui.view === 'list' ? ' list' : '');
+    // Même liste redessinée (étiquette, suivi…) : la carte en haut de l'écran ne doit pas bouger.
+    const shown = list.map((it) => it.id).join(), top = shown === lastShown && window.scrollY > 0 ? [...grid.children].find((c) => c.getBoundingClientRect().bottom > 0) : null;
+    // Deux redessins de suite (enregistrement puis notification) : on garde le repère du premier.
+    const anchor = top && (anchoring || { id: top.dataset.itemId, y: top.getBoundingClientRect().top });
+    lastShown = shown;
     grid.innerHTML = list.map(card).join('');
+    if (anchor) keepInPlace(grid, anchor);
     const empty = $('#empty');
     empty.hidden = !!list.length;
     empty.textContent = !data ? 'Clique sur « Actualiser » pour lire tes annonces Vinted.'
       : ui.status === 'stale' ? `Aucune annonce endormie : rien n’est en ligne depuis ${ui.staleDays} jours ou plus avec 2 favoris ou moins.` : 'Aucune annonce ne correspond.';
     renderSelbar();
     renderQueue();
+  }
+
+  // Les modules (stock, prix d'achat…) complètent les cartes juste après : on recale aussi à l'image suivante.
+  function keepInPlace(grid, { id, y }) {
+    const fix = () => { const c = grid.querySelector(`[data-item-id="${CSS.escape(id)}"]`); const d = c ? c.getBoundingClientRect().top - y : 0; if (Math.abs(d) > 1) window.scrollBy(0, d); };
+    const mine = anchoring = { id, y };
+    let frames = 10; // les cartes proches prennent leur vraie hauteur en quelques images (content-visibility)
+    const next = () => { if (anchoring !== mine) return; fix(); if (frames-- > 0) requestAnimationFrame(next); else anchoring = null; };
+    next();
   }
 
   function sparkline(values) {

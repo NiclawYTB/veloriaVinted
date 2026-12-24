@@ -10,17 +10,32 @@
 
   document.addEventListener('focusin', (e) => { if (isField(e.target)) last = e.target; }, true);
 
-  function insert(value) {
-    const el = last && last.isConnected ? last : null;
-    if (!el) return 'Clique d’abord dans le champ du formulaire, puis sur Insérer.';
+  const shown = (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+  const number = (v) => { const t = String(v).replace(/[^\d,.]/g, '').replace(',', '.'); return t ? Number(t) : NaN; };
+  let sure = null; // champ déjà rempli : un second clic confirme le remplacement
+
+  async function insert(value, isPrice) {
+    const el = last && last.isConnected && shown(last) ? last : null; // une étape précédente peut rester cachée dans la page
+    if (!el) { last = null; return 'Clique d’abord dans le champ du formulaire, puis sur Insérer.'; }
+    const before = el.value;
+    if (before.trim() && before !== value && !(sure && sure.el === el && sure.value === value)) {
+      sure = { el, value };
+      return `Ce champ contient déjà « ${before.trim().slice(0, 40)} ». Reclique sur Insérer pour le remplacer.`;
+    }
+    sure = null;
     const max = el.maxLength;
     if (max > 0 && value.length > max) return `Trop long : ce champ accepte ${max} caractères, ton texte en fait ${value.length}. Raccourcis-le puis colle-le.`;
     const text = el.type === 'number' ? value.replace(',', '.') : value;
+    const write = (v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
     el.focus();
-    el.value = text;
-    el.dispatchEvent(new Event('input', { bubbles: true }));
-    el.dispatchEvent(new Event('change', { bubbles: true }));
-    return el.value === text ? null : 'Le champ a changé le texte : vérifie, ou utilise Copier.';
+    last = null; // le champ suivant doit être choisi, même si on clique très vite : jamais deux textes dans le même
+    const again = (text2) => { if (!last) last = el; return text2; };
+    write(text);
+    await new Promise((r) => setTimeout(r, 60)); // le site peut reformater juste après
+    // Un champ qui retire la virgule transformerait 25,50 € en 2550 € : dans ce cas, on ne laisse rien.
+    if (isPrice && number(el.value) !== number(value)) { write(before); return again(`Prix refusé par ce champ : tape ${value} € toi-même.`); }
+    if (!isPrice && el.value !== text) return again('Le champ a changé le texte : vérifie, ou utilise Copier.');
+    return null;
   }
 
   const toFile = async (dataUrl, name) => {
@@ -30,7 +45,10 @@
     const type = (head.match(/data:([^;]+)/) || [])[1] || 'image/jpeg';
     return new File([bytes], name, { type });
   };
-  const photoInput = () => [...document.querySelectorAll('input[type="file"]')].find((i) => !i.disabled && (!i.accept || /image|\.jpe?g/i.test(i.accept)));
+  // L'input est souvent caché exprès ; son bloc, lui, doit être affiché. Un champ à plusieurs photos passe d'abord.
+  const photoInput = () => [...document.querySelectorAll('input[type="file"]')]
+    .filter((i) => !i.disabled && (!i.accept || /image|\.jpe?g/i.test(i.accept)) && i.parentElement && shown(i.parentElement))
+    .sort((a, b) => b.multiple - a.multiple)[0];
 
   function build(kit) {
     const host = document.createElement('div');
@@ -65,7 +83,7 @@
       const btns = document.createElement('div'); btns.className = 'btns';
       const ins = document.createElement('button'); ins.className = 'main'; ins.textContent = 'Insérer'; ins.setAttribute('aria-label', 'Insérer : ' + label);
       const copy = document.createElement('button'); copy.textContent = 'Copier'; copy.setAttribute('aria-label', 'Copier : ' + label);
-      ins.onclick = () => { const err = insert(value); say(err || label + ' : inséré.', !err); };
+      ins.onclick = async () => { const err = await insert(value, label.startsWith('Prix')); say(err || label + ' : inséré.', !err); };
       copy.onclick = () => navigator.clipboard.writeText(value).then(() => say(label + ' : copié.', true), () => say('Copie refusée par le navigateur.'));
       btns.append(ins, copy); row.append(l, v, btns); $('#rows').append(row);
     }
@@ -82,7 +100,7 @@
         const files = []; let failed = 0;
         for (let i = 0; i < n; i++) {
           say(`Photo ${i + 1}/${n}…`, true);
-          const r = await send({ type: 'lbcPhoto', index: i });
+          const r = await send({ type: 'lbcPhoto', itemId: kit.itemId, index: i });
           if (r && r.ok) files.push(await toFile(r.dataUrl, `photo-${i + 1}.jpg`)); else failed++;
         }
         const input = photoInput(); // l'étape a pu changer pendant le chargement
@@ -92,11 +110,11 @@
         input.files = dt.files;
         input.dispatchEvent(new Event('input', { bubbles: true }));
         input.dispatchEvent(new Event('change', { bubbles: true }));
-        say(`${dt.files.length} photo${dt.files.length > 1 ? 's' : ''} donnée${dt.files.length > 1 ? 's' : ''} au formulaire : vérifie l’ordre.${failed ? ` ${failed} illisible(s).` : ''}`, !failed);
+        say(`${dt.files.length} photo${dt.files.length > 1 ? 's' : ''} donnée${dt.files.length > 1 ? 's' : ''} au formulaire : vérifie l’ordre.${failed ? ` ${failed} illisible(s).` : ''}${dt.files.length < files.length ? ` Ce champ n’en prend qu’une : il en reste ${files.length - dt.files.length} à ajouter à la main.` : ''}`, !failed && dt.files.length === files.length);
       } finally { btn.disabled = false; }
     };
     $('#min').onclick = (e) => { const box = $('.box'), min = box.classList.toggle('min'); e.currentTarget.textContent = min ? 'Ouvrir' : 'Réduire'; e.currentTarget.setAttribute('aria-expanded', String(!min)); };
-    $('#close').onclick = async () => { await send({ type: 'lbcClear' }); host.remove(); };
+    $('#close').onclick = async () => { await send({ type: 'lbcClear', itemId: kit.itemId }); host.remove(); };
     $('#done').onclick = async () => {
       const r = await send({ type: 'lbcDeposited', itemId: kit.itemId });
       if (!r || !r.ok) { say((r && r.error) || 'Non enregistré : marque-la « En ligne » dans Veloria.'); return; }

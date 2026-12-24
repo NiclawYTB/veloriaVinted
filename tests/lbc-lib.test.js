@@ -82,6 +82,30 @@ test('republication Vinted : l’annonce suivie passe au nouveau numéro, même 
   assert.equal(one({ ads: ad(1), items: [it(1), it(2, { status: 'draft' })], drafts }).item.id, '1');
 });
 
+test('l’ancienne annonce se vend alors que la nouvelle est en ligne : double vente signalée', () => {
+  const drafts = [{ oldId: '1', draftId: '2' }];
+  assert.equal(one({ ads: ad(1), items: [it(1, { status: 'sold' }), it(2)], drafts }).action, 'double');
+  assert.equal(one({ ads: ad(1), items: [it(1, { status: 'reserved' }), it(2)], drafts }).action, 'reserved');
+  assert.equal(one({ ads: ad(1, { status: 'sold' }), items: [it(1, { status: 'sold' }), it(2)], drafts }).action, 'vinted');
+  // Deux brouillons issus de la même annonce, le dernier jeté.
+  assert.equal(one({ ads: ad(1), items: [it(2)], drafts: [...drafts, { oldId: '1', draftId: '9' }] }).item.id, '2');
+});
+
+test('suivi déplacé sous le nouveau numéro, seulement quand c’est sûr', () => {
+  const drafts = [{ oldId: '1', draftId: '2' }];
+  const moved = L.migrate({ ads: ad(1), items: [it(2)], drafts });
+  assert.deepEqual([Object.keys(moved), moved[2].itemId, moved[2].price], [['2'], '2', 25]);
+  assert.equal(L.migrate({ ads: ad(1), items: [it(1), it(2)], drafts }), null);
+  assert.equal(L.migrate({ ads: ad(1), items: [it(2)], drafts, partial: true }), null);
+  assert.equal(L.migrate({ ads: ad(1), items: [it(2, { status: 'draft' })], drafts }), null);
+  assert.equal(L.migrate({ ads: ad(1), items: [it(3)], drafts }), null);
+});
+
+test('prix tapés à la française et hashtags collés', () => {
+  assert.deepEqual(['45 €', '1.200', '1 200,50', '12.5', '1.200,50 €', '-3', '1,2,3'].map(L.money), [45, 1200, 1200.5, 12.5, 1200.5, null, null]);
+  assert.equal(L.describe('Manette #ps4#manette#sony', {}), 'Manette');
+});
+
 test('suivi : modification, oubli et entrées illisibles', () => {
   let ads = L.patchAd({}, '7', { title: 'T', price: 10, status: 'prepared' }, 100);
   ads = L.patchAd(ads, '7', { status: 'online' }, 200);

@@ -22,10 +22,20 @@
 
   async function load() {
     data = await chrome.storage.local.get(KEYS);
-    const c = data.vp_cache || {};
-    rows = L.overview({ ads: data[ADS], items: Array.isArray(c.items) ? c.items : [], drafts: data.vr_drafts, partial: !!c.partial });
+    const c = data.vp_cache || {}, items = Array.isArray(c.items) ? c.items : [];
+    rows = L.overview({ ads: data[ADS], items, drafts: data.vr_drafts, partial: !!c.partial });
     if (visible()) render();
   }
+  // Annonces republiées : le suivi passe sous le nouveau numéro dès que la lecture le permet, onglet ouvert ou non.
+  async function follow() {
+    const d = await chrome.storage.local.get([ADS, 'vp_cache', 'vr_drafts']), c = d.vp_cache || {};
+    const arg = { items: Array.isArray(c.items) ? c.items : [], drafts: d.vr_drafts, partial: !!c.partial };
+    if (L.migrate({ ads: d[ADS], ...arg })) await save((ads) => L.migrate({ ads, ...arg }) || ads);
+  }
+  // Entre l'appui et le relâchement de la souris, redessiner ferait disparaître le bouton visé et perdrait le clic.
+  let pressing = false, waiting = null;
+  root.addEventListener('pointerdown', () => { pressing = true; });
+  for (const ev of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(ev, () => { if (pressing) setTimeout(() => { pressing = false; const w = waiting; waiting = null; if (w) render(w); }, 0); });
 
   const ACTIONS = {
     double: ['bad', 'Vendue sur Vinted : retire-la de Leboncoin.'],
@@ -41,7 +51,7 @@
     const btn = (what, label, main) => `<button type="button" class="btn${main ? ' primary' : ''}" data-lbc-act="${what}">${label}</button>`;
     const buttons = {
       prepared: btn('online', 'Elle est en ligne', true) + btn('open', 'Reprendre') + btn('forget', 'Oublier'),
-      online: btn('sold', 'Vendue ici', !r.action || r.action === 'price') + btn('removed', 'Retirée', r.action && r.action !== 'price') + (r.action === 'price' ? btn('price-ok', 'Prix ajusté') : ''),
+      online: btn('sold', 'Vendue ici', !r.action || r.action === 'price') + btn('removed', 'Retirée', r.action && r.action !== 'price') + (r.action === 'price' ? btn('price-ok', 'C’est ajusté') : ''),
       sold: (r.action === 'vinted' && it ? `<a class="btn primary" href="${esc(it.url)}" target="_blank" rel="noopener">Voir sur Vinted ↗</a>` : '') + btn('sale', 'Noter la vente') + btn('forget', 'Oublier'),
       removed: btn('open', 'Remettre en vente') + btn('forget', 'Oublier'),
     }[r.status];
@@ -70,18 +80,21 @@
   }
 
   function render({ keepSettings = true } = {}) {
+    if (pressing) { waiting = { keepSettings: keepSettings && (!waiting || waiting.keepSettings) }; return; }
     const s = L.summary(rows), set = L.normalizeSettings(data[SETTINGS]);
     const active = root.contains(document.activeElement) ? document.activeElement : null;
     const holder = active && active.closest('[data-lbc-id]');
     // Une saisie en cours n'est jamais effacée par un rafraîchissement.
-    if (active && active.matches('input, textarea, select') && active.value !== active.defaultValue && !active.matches('select, #lbc-q, [type=checkbox]')) return;
-    const focus = active && (active.id ? '#' + active.id : holder && active.dataset.lbcField ? `[data-lbc-id="${holder.dataset.lbcId}"] [data-lbc-field="${active.dataset.lbcField}"]` : null);
+    if (keepSettings && active && active.matches('input, textarea, select') && active.value !== active.defaultValue && !active.matches('select, #lbc-q, [type=checkbox]') && !active.closest('#lbc-settings-form')) return;
+    const focus = active && (active.id ? '#' + active.id : holder && active.dataset.lbcField ? `[data-lbc-id="${holder.dataset.lbcId}"] [data-lbc-field="${active.dataset.lbcField}"]` : active.name && active.closest('#lbc-settings-form') ? `#lbc-settings-form [name="${active.name}"]` : null);
+    const line = holder && holder.dataset.lbcId; // bouton d'une ligne : le clavier reste sur cette ligne
+    let caret = null; try { caret = active && active.selectionStart; } catch (_) {}
     const open = $('#lbc-settings', root)?.open;
     const typed = keepSettings && open ? [...$('#lbc-settings-form', root).elements].filter((el) => el.name).map((el) => [el.name, el.type === 'checkbox' ? 'checked' : 'value', el.type === 'checkbox' ? el.checked : el.value]) : [];
     const count = (k) => (k === 'all' ? rows.length : k === 'todo' ? rows.filter((r) => r.action || r.status === 'prepared').length : rows.filter((r) => r.status === k).length);
     const shown = rows.filter((r) => filter === 'all' || (filter === 'todo' ? r.action || r.status === 'prepared' : r.status === filter));
     root.innerHTML = `<div class="sales-head"><h2>Leboncoin</h2><span class="sales-hint">Veloria prépare, tu déposes. Rien n’est lu ni envoyé sur ton compte Leboncoin.</span></div>
-      ${s.urgent ? `<p class="lbc-urgent" role="alert"><b>${s.urgent} annonce${s.urgent > 1 ? 's' : ''} à retirer</b> : déjà vendue${s.urgent > 1 ? 's' : ''} sur l’autre site.</p>` : ''}
+      ${s.urgent ? `<p class="lbc-urgent" role="status"><b>${s.urgent} annonce${s.urgent > 1 ? 's' : ''} à retirer</b> : déjà vendue${s.urgent > 1 ? 's' : ''} sur l’autre site.</p>` : ''}
       ${note ? `<p class="msg" role="status">${esc(note)}</p>` : ''}
       <div class="sales-summary"><div class="sales-stat"><b>${s.online}</b><span>En ligne</span></div><div class="sales-stat"><b>${esc(euro(s.value))}</b><span>Valeur en ligne</span></div><div class="sales-stat"><b>${s.prepared}</b><span>Préparées</span></div><div class="sales-stat"><b>${s.sold}</b><span>Vendues ici</span></div></div>
       <section class="lbc-block"><div class="lbc-line"><h3>Mes annonces suivies</h3><select id="lbc-filter" aria-label="Filtrer les annonces suivies">${[['all', 'Toutes'], ['todo', 'À traiter'], ['online', 'En ligne'], ['prepared', 'Préparées'], ['sold', 'Vendues'], ['removed', 'Retirées']].map(([k, l]) => `<option value="${k}"${k === filter ? ' selected' : ''}>${l} (${count(k)})</option>`).join('')}</select></div>
@@ -95,7 +108,8 @@
         <label class="lbc-wide">Texte ajouté à la fin de chaque description <textarea name="footer" rows="3" maxlength="1000" placeholder="Ex. Remise en main propre possible, envoi rapide.">${esc(set.footer)}</textarea></label>
         <button class="btn primary" type="submit">Enregistrer</button><span id="lbc-settings-msg" class="sales-hint" role="status">${settingsNote}</span></form></details>`;
     for (const [name, prop, value] of typed) $('#lbc-settings-form', root).elements[name][prop] = value; // réglages pas encore enregistrés
-    if (focus) $(focus, root)?.focus({ preventScroll: true });
+    const to = (focus && $(focus, root)) || (line && ($(`[data-lbc-id="${line}"] .lbc-acts :is(button, a)`, root) || $('#lbc-filter', root)));
+    if (to) { to.focus({ preventScroll: true }); try { if (focus && caret != null) to.setSelectionRange(caret, caret); } catch (_) {} }
   }
 
   // ---------------------------------------------------------------- préparation
@@ -116,7 +130,13 @@
     $('#lbc-prep-count').textContent = `${n} photo${n > 1 ? 's' : ''}, converties en JPEG à l’ajout`;
   }
   // adId : annonce déjà suivie, reprise sous un nouveau numéro après une republication sur Vinted.
+  let reading = false;
   async function prepare(id, adId = null) {
+    if (reading || dlg.open) return; // double-clic : une seule lecture sur Vinted
+    reading = true;
+    try { await openPrep(id, adId); } finally { reading = false; }
+  }
+  async function openPrep(id, adId) {
     data = await chrome.storage.local.get(KEYS);
     const c = data.vp_cache || {}, it = (c.items || []).find((x) => String(x.id) === String(id));
     if (!it) { note = 'Annonce absente de la dernière lecture : actualise le panel.'; render(); return; }
@@ -125,15 +145,16 @@
     $('#lbc-prep-status').textContent = 'Lecture de la description et des photos sur Vinted…';
     form.elements.go.disabled = true;
     dlg.showModal();
-    const typed = form.elements.description.value;
+    const typed = form.elements.description.value, priceBefore = form.elements.price.value;
     const r = await send({ type: 'lbcRead', itemId: String(it.id), origin: c.origin || new URL(it.url).origin });
     if (prep !== me || !dlg.open) return; // fermé, ou une autre annonce entre-temps
     me.reading = false;
     form.elements.go.disabled = false;
     if (r && r.ok) {
       const kit = L.buildKit(it, r, data[SETTINGS]), now = current();
-      const touched = form.elements.description.value !== typed;
-      fill({ ...kit, title: now.title || kit.title, price: now.price, description: touched ? now.description : kit.description });
+      const touched = form.elements.description.value !== typed, price = form.elements.price.value;
+      fill({ ...kit, title: now.title || kit.title, description: touched ? now.description : kit.description });
+      if (price !== priceBefore) { form.elements.price.value = price; showWarnings(); } // tapé pendant la lecture : gardé tel quel
       $('#lbc-prep-status').textContent = 'Relis, corrige si besoin, puis ouvre Leboncoin.';
     } else {
       showWarnings();
@@ -156,7 +177,7 @@
       if (adId && adId !== kit.itemId) ads = L.removeAd(ads, adId);
       const old = L.cleanAds(ads).value[kit.itemId];
       // Déjà en ligne (dépôt confirmé entre-temps) : on ne revient pas en arrière.
-      return L.patchAd(ads, kit.itemId, { title: kit.title, price: kit.price, vintedPrice: item.price, status: old && old.status === 'online' ? 'online' : 'prepared' }, Date.now());
+      return L.patchAd(ads, kit.itemId, { title: kit.title, price: kit.price, vintedPrice: item.price, ...(old && old.status !== 'online' ? { url: '' } : {}), status: old && old.status === 'online' ? 'online' : 'prepared' }, Date.now());
     });
     dlg.close();
   });
@@ -174,7 +195,7 @@
     note = '';
     if (act === 'online') return patch(id, { status: 'online', vintedPrice: r.item ? r.item.price : r.vintedPrice });
     if (act === 'removed') return patch(id, { status: 'removed' });
-    if (act === 'price-ok') return patch(id, { vintedPrice: r.item.price });
+    if (act === 'price-ok') return patch(id, { vintedPrice: r.item.price, price: L.price(r.item.price, data[SETTINGS]) });
     if (act === 'open') return prepare(r.item ? r.item.id : id, id);
     if (act === 'forget') { if (confirm('Oublier cette annonce dans Veloria ? Rien ne change sur Leboncoin.')) await save((ads) => L.removeAd(ads, id)); return; }
     if (act === 'sold') await patch(id, { status: 'sold' });
@@ -212,8 +233,20 @@
   });
   document.addEventListener('error', (e) => { if (e.target.tagName !== 'IMG' || !e.target.closest('#lbc-app, #lbc-prep')) return; const ph = document.createElement('span'); ph.className = 'lbc-ph'; e.target.replaceWith(ph); }, true);
   // « → Leboncoin » sur une carte de l'onglet Annonces.
-  document.getElementById('grid')?.addEventListener('click', (e) => { const b = e.target.closest('[data-lbc-card]'); if (b) prepare(b.dataset.lbcCard); });
+  document.getElementById('grid')?.addEventListener('click', (e) => { const b = e.target.closest('[data-lbc-card]'); if (b) fromCard(b.dataset.lbcCard); });
+  async function fromCard(id) {
+    await load();
+    const r = rows.find((x) => x.itemId === id || (x.item && String(x.item.id) === id)); // peut être suivie sous son ancien numéro
+    if (!r || r.status !== 'online') return prepare(id, r ? r.itemId : null);
+    filter = 'all';
+    document.dispatchEvent(new CustomEvent('vp:go', { detail: { tab: 'lbc' } }));
+    await load();
+    const line = $(`[data-lbc-id="${r.itemId}"]`, root);
+    if (line) { line.scrollIntoView({ block: 'center' }); $('input', line).focus({ preventScroll: true }); }
+  }
 
   document.addEventListener('vp:tab', (e) => { if (e.detail.tab === 'lbc') { note = settingsNote = ''; load(); } });
+  follow();
+  chrome.storage.onChanged.addListener((ch, area) => { if (area === 'local' && ch.vp_cache) follow(); });
   chrome.storage.onChanged.addListener((ch, area) => { if (area === 'local' && visible() && KEYS.some((k) => ch[k])) load(); });
 })();

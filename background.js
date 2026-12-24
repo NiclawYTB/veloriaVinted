@@ -633,13 +633,30 @@ HANDLERS.publishDone = (msg, sender) => locked(async () => {
 // ------------------------------------------------------------------ Leboncoin
 // Aucune requête vers Leboncoin : on lit TON annonce Vinted, on ouvre la page de dépôt, et lbc-deposit.js
 // y affiche les textes et photos à insérer. Le kit vit dans storage.session (oublié à la fermeture du navigateur).
-const LBC_KIT_KEY = 'lbc_kit';
+const LBC_KIT_KEY = 'lbc_kits'; // { kits: { itemId: { kit, at } }, tabs: { tabId: itemId } } : plusieurs dépôts peuvent être ouverts
 const LBC_KIT_MS = 3 * 60 * 60 * 1000;
 const fromLbc = (sender) => { try { return !!sender.tab && new URL(sender.url).origin === 'https://www.leboncoin.fr'; } catch (_) { return false; } };
-async function lbcKit() {
-  const k = (await chrome.storage.session.get(LBC_KIT_KEY))[LBC_KIT_KEY];
-  return k && Date.now() - k.at < LBC_KIT_MS ? k.kit : null;
+async function lbcKits() {
+  const s = (await chrome.storage.session.get(LBC_KIT_KEY))[LBC_KIT_KEY] || {};
+  const kits = Object.fromEntries(Object.entries(s.kits || {}).filter(([, k]) => k && Date.now() - k.at < LBC_KIT_MS));
+  return { kits, tabs: s.tabs || {} };
 }
+// Le kit de CET onglet. Onglet ouvert par toi à la main : la dernière annonce préparée.
+async function lbcKitFor(sender) {
+  if (!fromLbc(sender)) return null;
+  const { kits, tabs } = await lbcKits(), known = tabs[sender.tab.id];
+  const entry = known ? kits[known] : Object.values(kits).sort((a, b) => b.at - a.at)[0];
+  if (!entry) return null;
+  // Déjà notée « En ligne » depuis le panel après la préparation : rien à proposer.
+  const ad = ((await chrome.storage.local.get('lbc_ads')).lbc_ads || {})[entry.kit.itemId];
+  return ad && ad.status === 'online' && ad.updatedAt > entry.at ? null : entry.kit;
+}
+// Chaque message du volet nomme son annonce : jamais les photos d'un objet dans l'annonce d'un autre.
+async function lbcKitNamed(msg, sender) {
+  const entry = fromLbc(sender) ? (await lbcKits()).kits[String(msg.itemId || '')] : null;
+  return entry ? entry.kit : null;
+}
+const lbcForget = async (itemId) => { const s = await lbcKits(); delete s.kits[String(itemId)]; await chrome.storage.session.set({ [LBC_KIT_KEY]: s }); };
 
 // Description et photos : seulement sur la page « Modifier » de l'annonce, ouverte une fois dans un onglet inactif puis fermée.
 HANDLERS.lbcRead = async (msg, sender) => {
@@ -682,13 +699,19 @@ HANDLERS.lbcOpen = async (msg, sender) => {
   if (!fromPanelPage(sender)) return { ok: false, error: 'réservé au panel' };
   const kit = self.VPLbc.cleanKit(msg.kit);
   if (!kit) return { ok: false, error: 'Annonce incomplète : il faut au moins un titre.' };
-  await chrome.storage.session.set({ [LBC_KIT_KEY]: { kit, at: Date.now() } });
-  await chrome.tabs.create({ url: self.VPLbc.DEPOSIT_URL });
-  return { ok: true };
+  return locked(async () => {
+    const s = await lbcKits();
+    s.kits[kit.itemId] = { kit, at: Date.now() };
+    await chrome.storage.session.set({ [LBC_KIT_KEY]: s });
+    const t = await chrome.tabs.create({ url: 'about:blank' });
+    await chrome.storage.session.set({ [LBC_KIT_KEY]: { ...s, tabs: { ...s.tabs, [t.id]: kit.itemId } } });
+    await chrome.tabs.update(t.id, { url: self.VPLbc.DEPOSIT_URL });
+    return { ok: true };
+  });
 };
-HANDLERS.lbcKit = async (msg, sender) => ({ kit: fromLbc(sender) ? await lbcKit() : null });
+HANDLERS.lbcKit = async (msg, sender) => ({ kit: await lbcKitFor(sender) });
 HANDLERS.lbcPhoto = async (msg, sender) => {
-  const kit = fromLbc(sender) ? await lbcKit() : null;
+  const kit = await lbcKitNamed(msg, sender);
   const url = kit && kit.photos[Number(msg.index)];
   if (!url) return { ok: false, error: 'photo inconnue' };
   try {
@@ -697,13 +720,14 @@ HANDLERS.lbcPhoto = async (msg, sender) => {
     return { ok: true, dataUrl: await blobToDataUrl(await toListingJpeg(await r.blob())) };
   } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
 };
-HANDLERS.lbcClear = async (msg, sender) => { if (fromLbc(sender)) await chrome.storage.session.remove(LBC_KIT_KEY); return { ok: true }; };
+HANDLERS.lbcClear = (msg, sender) => locked(async () => { if (fromLbc(sender)) await lbcForget(msg.itemId); return { ok: true }; });
 HANDLERS.lbcDeposited = (msg, sender) => locked(async () => {
-  const kit = fromLbc(sender) ? await lbcKit() : null;
-  if (!kit || kit.itemId !== String(msg.itemId)) return { ok: false, error: 'Annonce préparée oubliée : marque-la « En ligne » dans Veloria.' };
+  const kit = await lbcKitNamed(msg, sender);
+  if (!kit) return { ok: false, error: 'Annonce préparée oubliée : marque-la « En ligne » dans Veloria.' };
   const ads = (await chrome.storage.local.get('lbc_ads')).lbc_ads;
-  await chrome.storage.local.set({ lbc_ads: self.VPLbc.patchAd(ads, kit.itemId, { title: kit.title, price: kit.price, status: 'online' }, Date.now()) });
-  await chrome.storage.session.remove(LBC_KIT_KEY);
+  // Un prix corrigé dans le panel depuis la préparation l'emporte sur celui du kit.
+  await chrome.storage.local.set({ lbc_ads: self.VPLbc.patchAd(ads, kit.itemId, { ...((ads || {})[kit.itemId] ? {} : { title: kit.title, price: kit.price }), status: 'online' }, Date.now()) });
+  await lbcForget(kit.itemId);
   return { ok: true };
 });
 

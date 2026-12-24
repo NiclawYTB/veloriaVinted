@@ -75,10 +75,11 @@
     try {
       const id = 'lot-' + (globalThis.crypto?.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2));
       const { sales } = B.build(draft(id));
-      const current = S.normalizeCollection((await chrome.storage.local.get(KEY))[KEY]);
+      const stored = (await chrome.storage.local.get(KEY))[KEY];
+      const current = S.normalizeCollection(stored);
       const again = sales.filter((s) => s.itemId && current.some((c) => c.itemId === s.itemId && !S.isCancelled(c)));
       if (again.length && !confirm('Déjà vendu d’après ton historique : ' + again.map((s) => s.title || s.itemId).join(', ') + '. Enregistrer quand même ?')) return;
-      await chrome.storage.local.set({ [KEY]: [...sales, ...current] }); // sales-ui.js se redessine sur ce changement
+      await chrome.storage.local.set({ [KEY]: S.withUnreadable([...sales, ...current], stored) }); // sales-ui.js se redessine sur ce changement
       rows = []; fields = emptyFields(); message = 'Lot de ' + sales.length + ' articles enregistré.';
       render();
     } catch (err) {
@@ -91,7 +92,7 @@
     const data = Object.fromEntries(new FormData(form).entries());
     try {
       const stored = (await chrome.storage.local.get(KEY))[KEY];
-      await chrome.storage.local.set({ [KEY]: B.settle(stored, form.dataset.bundleSettle, data) });
+      await chrome.storage.local.set({ [KEY]: S.withUnreadable(B.settle(stored, form.dataset.bundleSettle, data), stored) });
     } catch (err) { form.querySelector('.bundle-settle-message').textContent = err.message; }
   }
 

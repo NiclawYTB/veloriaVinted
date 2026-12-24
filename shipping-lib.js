@@ -54,7 +54,7 @@
       return Sales.normalizeSale({ ...sale, shipping: change(sale) });
     });
     if (!found) throw Error('Colis introuvable.');
-    return out;
+    return Sales.withUnreadable(out, rows);
   }
 
   const track = (rows, ids) => apply(rows, ids, (sale) => sale.shipping || {});
