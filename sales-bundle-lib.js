@@ -47,7 +47,7 @@
     });
   }
 
-  // draft : { id, method, soldAt, createdAt?, financialStatus?, paidAt?, notes?, montants partagés, items: [{ itemId, title, sku, listedPrice, purchaseCost, … }] }
+  // draft : { id, method, soldAt, platform?, createdAt?, financialStatus?, paidAt?, notes?, montants partagés, items: [{ itemId, title, sku, listedPrice, purchaseCost, … }] }
   function build(draft) {
     const items = Array.isArray(draft && draft.items) ? draft.items : [];
     if (items.length < 2) throw Error('Ajoute au moins 2 articles pour une vente en lot.');
@@ -67,7 +67,7 @@
       const sale = {
         id: draft.id + '-' + (i + 1), itemId: it.itemId, title: it.title, sku: it.sku, category: it.category, listedAt: it.listedAt,
         listedPrice: it.listedPrice, purchaseCost: it.purchaseCost, quantity: 1,
-        soldAt: draft.soldAt, financialStatus: draft.financialStatus, paidAt: draft.paidAt, notes: draft.notes, createdAt,
+        soldAt: draft.soldAt, platform: draft.platform, financialStatus: draft.financialStatus, paidAt: draft.paidAt, notes: draft.notes, createdAt,
         bundle: { id: draft.id, method: draft.method, size: items.length },
       };
       for (const key of SHARED) sale[key] = shares[key][i];

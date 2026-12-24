@@ -7,6 +7,12 @@
     "test:e2e": "node tests/e2e.mjs",
     "test:e2e-panel": "node tests/e2e-panel.mjs",
     "test:e2e-autodelete": "node tests/e2e-autodelete.mjs",
+    "test:e2e-sourcing": "node tests/e2e-sourcing.mjs",
+    "test:e2e-lbc": "node tests/e2e-lbc.mjs",
+    "test:e2e-repricing": "node tests/e2e-repricing.mjs",
+    "test:e2e-replies": "node tests/e2e-replies.mjs",
+    "test:e2e-money": "node tests/e2e-money.mjs",
+    "test:e2e-health": "node tests/e2e-health.mjs",
     "test:e2e-accept": "node tests/e2e-accept.mjs",
     "test:e2e-studio": "node tests/e2e-studio.mjs"
   }

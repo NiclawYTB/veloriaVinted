@@ -1,0 +1,49 @@
+/* Diagnostic (menu Outils) : état, stockage, qualité des données, rapport. */
+.health-dlg { width: min(760px, 96vw); max-height: min(860px, 92vh); overflow: hidden; }
+.health-dlg[open] { display: flex; flex-direction: column; }
+.health-head { display: flex; flex: none; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-5); border-bottom: 1px solid var(--line); }
+.health-body { min-height: 0; overflow-y: auto; padding: var(--space-4) var(--space-5) var(--space-5); font-size: var(--text-sm); overscroll-behavior: contain; }
+.health-body section + section { margin-top: var(--space-5); padding-top: var(--space-4); border-top: 1px solid var(--line); }
+.health-body h3 { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); margin: 0 0 var(--space-3); font-size: var(--text-md); }
+.health-body h3 .muted { font-size: var(--text-sm); font-weight: var(--weight-medium); }
+.health-body ul { margin: 0; padding: 0; list-style: none; }
+.health-body p { margin: var(--space-2) 0 0; }
+.health-body p:empty { display: none; }
+.health-body summary { cursor: pointer; }
+
+.health-list { margin: 0 0 var(--space-3); }
+.health-row { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: var(--space-1) var(--space-3); padding: var(--space-2) 0; border-bottom: 1px solid var(--line); }
+.health-row dt { color: var(--muted); }
+.health-row dd { margin: 0; overflow-wrap: anywhere; }
+.health-row dd .muted { display: block; font-size: var(--text-xs); }
+.health-row.is-warn dd { color: var(--orange); }
+
+.health-sizes li { display: grid; grid-template-columns: minmax(0, 1fr) 120px 72px; gap: var(--space-3); align-items: center; padding: 3px 0; }
+.health-sizes i { height: 6px; border-radius: var(--radius-pill); background: linear-gradient(var(--teal), var(--teal)) no-repeat left / var(--w) 100% var(--tint); }
+.health-sizes b { font-weight: var(--weight-medium); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.health-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin-top: var(--space-3); }
+.health-clean { margin-top: var(--space-3); padding: var(--space-3); border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--surface-2); }
+.health-clean p { margin-top: 0; }
+.health-clean ul { margin-top: var(--space-2); }
+
+.health-issue { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: var(--space-3); padding: var(--space-3) 0; border-bottom: 1px solid var(--line); }
+.health-n { font-size: var(--text-lg); line-height: 1.2; font-variant-numeric: tabular-nums; }
+.health-issue p { margin: 2px 0 var(--space-1); color: var(--muted); }
+.health-issue summary { color: var(--accent-text); }
+.health-issue details li { padding: 2px 0; overflow-wrap: anywhere; }
+.health-issue .health-acts { flex-direction: column; align-self: start; margin: 0; }
+.health-ok { color: var(--green); font-weight: var(--weight-medium); }
+.health-wait { padding: var(--space-2) var(--space-3); border-radius: var(--radius); background: var(--orange-soft); color: var(--orange); }
+.health-ignored { margin-top: var(--space-3); color: var(--muted); }
+.health-ignored li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-1) var(--space-3); padding: var(--space-1) 0; }
+
+#health-report { max-height: 320px; margin: var(--space-3) 0 0; padding: var(--space-3); overflow: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-2); color: var(--text); font: var(--text-xs)/1.6 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+@media (max-width: 600px) {
+  .health-head, .health-body { padding-inline: var(--space-4); }
+  .health-row { grid-template-columns: 1fr; }
+  .health-sizes li { grid-template-columns: minmax(0, 1fr) auto; }
+  .health-sizes i { display: none; }
+  .health-issue { grid-template-columns: 28px minmax(0, 1fr); }
+  .health-issue .health-acts { grid-column: 2; flex-direction: row; }
+}

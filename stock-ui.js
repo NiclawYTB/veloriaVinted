@@ -25,6 +25,7 @@
     const summary = S.summarize(records);
     const card = document.createElement('div');
     card.className = 'stat stock-stats';
+    card.dataset.tile = 'stock';
     const value = document.createElement('b');
     value.textContent = String(summary.totalUnits);
     const label = document.createElement('span');

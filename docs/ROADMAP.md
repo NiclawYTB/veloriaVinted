@@ -84,7 +84,7 @@ Objectif : une interface de logiciel métier réellement conçue, cohérente et 
 - [ ] Définir un modèle d'annonce commun sans perdre les champs spécifiques à chaque plateforme.
 - [ ] Ajouter un connecteur de lecture et un inventaire multi-plateforme.
 - [ ] Étudier le dépôt d'annonce uniquement après analyse des flux réels et des règles applicables.
-- [ ] Prévoir une préparation en brouillon et une validation humaine avant toute publication.
+- [x] Prévoir une préparation en brouillon et une validation humaine avant toute publication (v1.29.0).
 - [ ] Ajouter le suivi de la plateforme source, de l'identifiant externe et du statut de synchronisation.
 
 ### CRM et documents

@@ -36,17 +36,21 @@
   }
 
   // Liste « À faire » : chaque ligne dit combien, quoi, et où aller pour le traiter.
-  function todo({ items = [], staleIds = [], costs = {}, stock = {}, manual = {}, sales = [] }) {
+  function todo({ items = [], staleIds = [], costs = {}, stock = {}, manual = {}, sales = [], crossSold = 0, repricing = 0 }) {
     const list = Array.isArray(items) ? items : [];
     const online = list.filter((it) => it.status === 'online');
     const has = (o, id) => Object.prototype.hasOwnProperty.call(o || {}, id) && o[id] != null;
     const checklist = Checklist.summarize(list, { costs, stock, manual });
     let incompleteSales = 0, pendingPayments = 0;
-    for (const s of Sales.normalizeCollection(sales)) { if (!Sales.calculate(s).complete) incompleteSales++; if ((s.financialStatus === 'concluded' || s.financialStatus === 'pending') && !(s.lifecycle && s.lifecycle.status === 'annulation')) pendingPayments++; }
+    for (const s of Sales.normalizeCollection(sales)) { if (!Sales.calculate(s).complete) incompleteSales++; if ((s.financialStatus === 'concluded' || s.financialStatus === 'pending') && !Sales.isCancelled(s)) pendingPayments++; }
     const rows = [
       { key: 'reserved', count: list.filter((it) => it.status === 'reserved').length, label: ['annonce réservée : pense à préparer l’envoi', 'annonces réservées : pense à préparer les envois'], go: { tab: 'listings', status: 'reserved' } },
+      // Vendue sur un site, encore en vente sur l'autre (compté par lbc-lib.js).
+      { key: 'crossSold', count: crossSold, label: ['annonce vendue encore en ligne sur l’autre site : à retirer', 'annonces vendues encore en ligne sur l’autre site : à retirer'], go: { tab: 'lbc' } },
       { key: 'toShip', count: Shipping.toShipCount(sales), label: ['colis à expédier', 'colis à expédier'], go: { tab: 'sales' } },
       { key: 'stale', count: staleIds.length, label: ['annonce endormie à relancer', 'annonces endormies à relancer'], go: { tab: 'listings', status: 'stale' } },
+      // Compté par repricing-lib.js : en ligne sans vente depuis le délai choisi.
+      { key: 'repricing', count: repricing, label: ['annonce dont le prix est à revoir', 'annonces dont le prix est à revoir'], go: { tab: 'pricing', anchor: 'repricing-app' } },
       { key: 'drafts', count: list.filter((it) => it.status === 'draft').length, label: ['brouillon à publier sur Vinted', 'brouillons à publier sur Vinted'], go: { tab: 'listings', status: 'draft' } },
       { key: 'checklist', count: checklist.incomplete, label: ['fiche à compléter (photos, prix d’achat, défauts…)', 'fiches à compléter (photos, prix d’achat, défauts…)'], go: { tab: 'listings', status: 'all', manage: true } },
       { key: 'noCost', count: online.filter((it) => !has(costs, String(it.id))).length, label: ['annonce en ligne sans prix d’achat', 'annonces en ligne sans prix d’achat'], go: { tab: 'listings', status: 'online', manage: true } },

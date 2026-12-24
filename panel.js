@@ -26,7 +26,7 @@
 
   let data = null; // { uid, login, origin, items, at }
   let ui = { q: '', status: 'all', sort: 'vinted', view: 'grid', theme: null, manage: false, staleDays: 14 };
-  let seen = {}, snaps = [], relistAt = {}, queue = null, listingTags = {};
+  let seen = {}, snaps = [], relistAt = {}, queue = null, listingTags = {}, lbcAds = {}, lbcOnline = new Set(), lastShown = null, anchoring = null; // lbc_ads : annonces suivies sur Leboncoin (lbc-ui.js)
   let acceptingAll = false, stopAll = false; // « Tout accepter » en cours / arrêt demandé
   let drafts = []; // vr_drafts : brouillons créés par la republication
   let tagFilter = 'all';
@@ -151,14 +151,14 @@
     const gainTot = base && base.totals ? s.views - base.totals.views : null;
     const favTot = base && base.totals ? s.favourites - base.totals.favourites : null;
     const tiles = [
-      [s.online, 'En ligne'],
-      [P.money(s.value), 'Valeur en ligne'],
-      [fmt(s.views), 'Vues (en ligne)', gainTot, sparkline(snaps.map((x) => x.totals && x.totals.views))],
-      [fmt(s.favourites), 'Favoris (en ligne)', favTot],
-      [staleN, `Endormies (${ui.staleDays} j et +)`, null, null, staleN ? 'warn' : ''],
-      [s.draft, 'Brouillons'], [s.reserved, 'Réservées'], [s.sold, 'Vendues'],
+      ['online', s.online, 'En ligne'],
+      ['value', P.money(s.value), 'Valeur en ligne'],
+      ['views', fmt(s.views), 'Vues (en ligne)', gainTot, sparkline(snaps.map((x) => x.totals && x.totals.views))],
+      ['favourites', fmt(s.favourites), 'Favoris (en ligne)', favTot],
+      ['stale', staleN, `Endormies (${ui.staleDays} j et +)`, null, null, staleN ? 'warn' : ''],
+      ['draft', s.draft, 'Brouillons'], ['reserved', s.reserved, 'Réservées'], ['sold', s.sold, 'Vendues'],
     ];
-    $('#stats').innerHTML = tiles.map(([v, l, d, spark, cls]) => `<div class="stat ${cls || ''}"><b>${esc(v)}</b><span>${l}</span>${
+    $('#stats').innerHTML = tiles.map(([key, v, l, d, spark, cls]) => `<div class="stat ${cls || ''}" data-tile="${key}"><b>${esc(v)}</b><span>${l}</span>${
       d != null ? `<em class="${d >= 0 ? 'up' : 'down'}" title="depuis ${esc(ago(base.at))}">${esc(signed(d))}</em>` : ''}${spark || ''}</div>`).join('');
 
     $('#brands-body').innerHTML = brandsTable(items);
@@ -169,18 +169,36 @@
       return `<button class="chip${ui.status === k ? ' on' : ''}${k === 'stale' ? ' stale' : ''}" data-status="${k}">${l} · ${n}</button>`;
     }).join('');
 
+    // Suit aussi une annonce republiée (nouveau numéro).
+    lbcOnline = new Set(self.VPLbc.overview({ ads: lbcAds, items, drafts }).filter((r) => r.status === 'online' && r.item).map((r) => String(r.item.id)));
     const list = Tags.filter(P.filterSort(items, ui), listingTags, tagFilter);
     $('#tag-filter').value = tagFilter;
     $('#count').textContent = data ? `${list.length} annonce${list.length > 1 ? 's' : ''} affichée${list.length > 1 ? 's' : ''}` : '';
     const grid = $('#grid');
     grid.className = 'grid' + (ui.view === 'list' ? ' list' : '');
+    // Même liste redessinée (étiquette, suivi…) : la carte en haut de l'écran ne doit pas bouger.
+    const shown = list.map((it) => it.id).join(), top = shown === lastShown && window.scrollY > 0 ? [...grid.children].find((c) => c.getBoundingClientRect().bottom > 0) : null;
+    // Deux redessins de suite (enregistrement puis notification) : on garde le repère du premier.
+    const anchor = top && (anchoring || { id: top.dataset.itemId, y: top.getBoundingClientRect().top });
+    lastShown = shown;
     grid.innerHTML = list.map(card).join('');
+    if (anchor) keepInPlace(grid, anchor);
     const empty = $('#empty');
     empty.hidden = !!list.length;
     empty.textContent = !data ? 'Clique sur « Actualiser » pour lire tes annonces Vinted.'
       : ui.status === 'stale' ? `Aucune annonce endormie : rien n’est en ligne depuis ${ui.staleDays} jours ou plus avec 2 favoris ou moins.` : 'Aucune annonce ne correspond.';
     renderSelbar();
     renderQueue();
+  }
+
+  // Les modules (stock, prix d'achat…) complètent les cartes juste après : on recale aussi à l'image suivante.
+  function keepInPlace(grid, { id, y }) {
+    const fix = () => { const c = grid.querySelector(`[data-item-id="${CSS.escape(id)}"]`); const d = c ? c.getBoundingClientRect().top - y : 0; if (Math.abs(d) > 1) window.scrollBy(0, d); };
+    const mine = anchoring = { id, y };
+    let frames = 10; // les cartes proches prennent leur vraie hauteur en quelques images (content-visibility)
+    for (const ev of ['wheel', 'touchmove', 'keydown']) window.addEventListener(ev, () => { if (anchoring === mine) anchoring = null; }, { once: true, passive: true }); // tu défiles : on ne retient plus
+    const next = () => { if (anchoring !== mine) return; fix(); if (frames-- > 0) requestAnimationFrame(next); else anchoring = null; };
+    next();
   }
 
   function sparkline(values) {
@@ -207,6 +225,7 @@
     const edit = `${data.origin}/items/${it.id}/edit`;
     const can = it.canEdit && it.status === 'online';
     const ageTxt = it.age == null ? '' : `${it.ageFrom === 'relist' ? 'republiée' : 'vue'} il y a ${it.age} j`;
+    const onLbc = lbcOnline.has(String(it.id));
     const tagId = listingTags[String(it.id)] || '';
     const tagOptions = '<option value="">Aucune</option>' + Tags.DEFINITIONS.map((tag) => `<option value="${tag.id}"${tag.id === tagId ? ' selected' : ''}>${esc(tag.label)}</option>`).join('');
     return `<article class="card${selected.has(it.id) ? ' picked' : ''}${it.stale ? ' is-stale' : ''}" data-item-id="${esc(it.id)}">
@@ -225,6 +244,7 @@
           ${it.canEdit && it.status !== 'sold' ? `<a href="${esc(edit)}" target="_blank" rel="noopener" title="Ouvrir la page Modifier sur Vinted">Modifier ↗</a>` : ''}
           ${it.thumb ? `<button type="button" data-studio-one="${esc(it.id)}" title="Couverture studio IA : voir et télécharger, sans republier (payant, ta clé Replicate)">✨ Studio</button>` : ''}
           ${can ? `<button type="button" data-relist-one="${esc(it.id)}" title="Republier cette annonce (brouillon à valider ensuite)">↻ Republier</button>` : ''}
+          ${can ? `<button type="button" data-lbc-card="${esc(it.id)}" title="${onLbc ? 'Déjà suivie en ligne sur Leboncoin' : 'Préparer cette annonce pour Leboncoin'}">${onLbc ? '✓' : '→'} Leboncoin</button>` : ''}
         </div>
       </div></article>`;
   }
@@ -558,7 +578,9 @@
   // Fusion avec l’existant : vp_ui porte aussi les blocs de l’Accueil (dashboardWidgets), qu’on effaçait.
   const saveUi = async () => { const prev = (await chrome.storage.local.get(UI_KEY))[UI_KEY]; await chrome.storage.local.set({ [UI_KEY]: { ...(prev && typeof prev === 'object' ? prev : {}), status: ui.status, sort: ui.sort, view: ui.view, theme: ui.theme, manage: ui.manage, staleDays: ui.staleDays } }); };
   $('#refresh').onclick = load;
-  $('#q').oninput = (e) => { ui.q = e.target.value; render(); };
+  // Redessiner toute la grille à chaque lettre bloquait la saisie avec beaucoup d'annonces : une seule fois, à la pause.
+  let typing = null;
+  $('#q').oninput = (e) => { ui.q = e.target.value; clearTimeout(typing); typing = setTimeout(render, 150); };
   $('#sort').onchange = (e) => { ui.sort = e.target.value; saveUi(); render(); };
   $('#chips').onclick = (e) => { const b = e.target.closest('[data-status]'); if (b) { ui.status = b.dataset.status; saveUi(); render(); } };
   $('#tag-filter').onchange = (e) => { tagFilter = e.target.value; render(); };
@@ -681,6 +703,7 @@
       if (drafts.some((d) => d.published && !was.has(d.draftId)) && !loading) setTimeout(load, 1500); // la nouvelle en ligne, l’ancienne retirée
     }
     if (ch[TAGS_KEY]) { listingTags = Tags.normalize(ch[TAGS_KEY].newValue); render(); }
+    if (ch.lbc_ads) { lbcAds = ch.lbc_ads.newValue || {}; render(); }
     if (ch[HISTORY_KEY]) { relistAt = P.lastRelist(ch[HISTORY_KEY].newValue || []); render(); }
   });
   setInterval(renderQueue, 30000);
@@ -698,7 +721,7 @@
 
   // Au démarrage : affiche la dernière lecture tout de suite, relit si elle date de plus de 30 min.
   (async () => {
-    const st = await chrome.storage.local.get([CACHE_KEY, UI_KEY, SEEN_KEY, SNAPS_KEY, QUEUE_KEY, HISTORY_KEY, REMINDER_KEY, TAGS_KEY, 'vr_drafts']);
+    const st = await chrome.storage.local.get([CACHE_KEY, UI_KEY, SEEN_KEY, SNAPS_KEY, QUEUE_KEY, HISTORY_KEY, REMINDER_KEY, TAGS_KEY, 'vr_drafts', 'lbc_ads']);
     data = st[CACHE_KEY] || null;
     drafts = st.vr_drafts || [];
     renderRefusal();
@@ -707,6 +730,7 @@
     seen = st[SEEN_KEY] || {};
     snaps = st[SNAPS_KEY] || [];
     listingTags = Tags.normalize(st[TAGS_KEY]);
+    lbcAds = st.lbc_ads || {};
     queue = st[QUEUE_KEY] || null;
     relistAt = P.lastRelist(st[HISTORY_KEY] || []);
     $('#sort').value = ui.sort;

@@ -11,6 +11,12 @@
   const Checklist = isNode ? require('./checklist-lib.js') : root.VPChecklist;
   const ListingTags = isNode ? require('./listing-tags-lib.js') : root.VPListingTags;
   const Ai = isNode ? require('./ai-lib.js') : root.VPAi;
+  const Home = isNode ? require('./home-lib.js') : root.VPHome;
+  const Lbc = isNode ? require('./lbc-lib.js') : root.VPLbc;
+  const Sourcing = isNode ? require('./sourcing-lib.js') : root.VPSourcing;
+  const Repricing = isNode ? require('./repricing-lib.js') : root.VPRepricing;
+  const Replies = isNode ? require('./replies-lib.js') : root.VPReplies;
+  const Money = isNode ? require('./money-lib.js') : root.VPMoney;
   const Operations = isNode ? require('./operations-lib.js') : root.VPOperations;
 
   const APP = 'veloria-vinted';
@@ -23,10 +29,36 @@
   const isPlainObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
   const validId = (id) => ID_RE.test(id) && !RESERVED.has(id);
 
+  // ---- Ventes illisibles gardées telles quelles : l'onglet Ventes ne les efface jamais, la sauvegarde non plus.
+  // Un fichier importé n'est pas fiable : taille et profondeur bornées, clés dangereuses refusées. Ces entrées ne sont
+  // jamais affichées sans esc().
+  const MAX_ENTRY = 256 * 1024, MAX_DEPTH = 8, MAX_KEPT = 1000;
+  function safeRaw(value, max = MAX_ENTRY) {
+    const stack = [[value, 0]]; let size = 0;
+    while (stack.length) {
+      const [v, depth] = stack.pop();
+      size += 8 + (typeof v === 'string' ? v.length : 0);
+      if (size > max || depth > MAX_DEPTH) return false;
+      if (v === null || typeof v === 'string' || typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v))) continue;
+      if (typeof v !== 'object') return false;
+      for (const k of Object.keys(v)) {
+        if (RESERVED.has(k)) return false;
+        size += k.length; stack.push([v[k], depth + 1]);
+      }
+    }
+    return true;
+  }
+  // Liste : les entrées lisibles nettoyées, puis les illisibles (readable(raw) faux) telles quelles.
+  function keepRows(value, cleaned, readable) {
+    const kept = value.filter((raw) => raw != null && !readable(raw) && safeRaw(raw)).slice(0, MAX_KEPT);
+    return { value: [...cleaned, ...kept], kept: kept.length, skipped: value.length - cleaned.length - kept.length };
+  }
+
   function cleanCosts(value) {
     const out = {}; let skipped = 0;
     if (!isPlainObject(value)) return { value: out, skipped: 0, invalid: value != null };
     for (const [id, raw] of Object.entries(value)) {
+      if (raw == null || raw === '') continue; // coût effacé, pas illisible
       const cost = Inv.normalizeCost(raw);
       if (!validId(id) || cost == null) { skipped++; continue; }
       out[id] = cost;
@@ -53,8 +85,7 @@
 
   function cleanSales(value) {
     if (!Array.isArray(value)) return { value: [], skipped: 0, invalid: value != null };
-    const out = Sales.normalizeCollection(value);
-    return { value: out, skipped: value.length - out.length };
+    return keepRows(value, Sales.normalizeCollection(value), (raw) => { if (typeof raw !== 'object') return true; try { Sales.normalizeSale(raw); return true; } catch (_) { return false; } });
   }
 
   function cleanCustomerCRM(value) {
@@ -196,7 +227,16 @@
     { key: 'vp_listing_tags', label: 'Étiquettes privées des annonces', clean: (v) => ListingTags.clean(v) },
     { key: 'vp_pricing_settings', label: 'Réglages de l’assistant de prix', clean: cleanPricingSettings },
     { key: 'vp_pricing_history', label: 'Historique des estimations de prix', clean: cleanPricingHistory },
+    { key: 'vp_sourcing', label: 'Avant d’acheter (objectif et trouvailles)', clean: (v) => Sourcing.clean(v) },
+    { key: 'vp_repricing', label: 'Prix à revoir (règles, planchers, mises de côté)', clean: (v) => Repricing.cleanState(v) },
+    { key: 'vp_price_log', label: 'Historique des prix observés', clean: (v) => Repricing.cleanLog(v) },
     { key: 'vp_ui', label: 'Préférences d’affichage', clean: cleanUi },
+    { key: 'vp_home', label: 'Accueil (lignes et tuiles masquées)', clean: (v) => Home.clean(v) },
+    { key: 'lbc_ads', label: 'Annonces suivies sur Leboncoin', clean: (v) => Lbc.cleanAds(v) },
+    { key: 'lbc_settings', label: 'Réglages Leboncoin', clean: (v) => (isPlainObject(v) ? { value: Lbc.normalizeSettings(v), skipped: 0 } : { value: {}, skipped: 0, invalid: v != null }) },
+    { key: 'vp_replies', label: 'Modèles de messages (modifiés, créés, réglages)', clean: (v) => Replies.clean(v) },
+    { key: 'vp_offers', label: 'Journal des offres', clean: (v) => Replies.cleanOffers(v) },
+    { key: 'vp_money', label: 'Période du bloc Argent', clean: (v) => Money.clean(v) },
     { key: 'vp_modules', label: 'Mon activité (modules affichés)', clean: (v) => { const out = {}; let skipped = 0; if (!isPlainObject(v)) return { value: out, skipped: 0, invalid: v != null }; for (const k of ['pro', 'procurement', 'customers', 'operations']) { if (v[k] === undefined) continue; if (typeof v[k] === 'boolean') out[k] = v[k]; else skipped++; } return { value: out, skipped }; } },
     { key: 'vp_reminder_settings', label: 'Rappels quotidiens', clean: cleanReminderSettings },
     { key: 'vp_seen', label: 'Dates de première observation des annonces', clean: cleanSeen },
@@ -216,9 +256,16 @@
     const data = {};
     for (const s of SECTIONS) {
       if (stored == null || stored[s.key] === undefined) continue;
-      data[s.key] = s.clean(stored[s.key]).value;
+      const cleaned = s.clean(stored[s.key]);
+      if (!cleaned.invalid) data[s.key] = cleaned.value; // illisible en entier : dite par exportNotes, jamais exportée vide
     }
     return JSON.stringify({ app: APP, kind: KIND, schemaVersion: SCHEMA_VERSION, exportedAt, extensionVersion: String(extensionVersion).slice(0, 20), data }, null, 2);
+  }
+
+  // Ce que la sauvegarde ne contient pas normalement, à dire au moment de l'export : gardé tel quel, ou laissé de côté.
+  function exportNotes(stored) {
+    const rows = SECTIONS.filter((s) => stored && stored[s.key] != null).map((s) => { const c = s.clean(stored[s.key]); return { label: s.label, kept: c.kept || 0, skipped: c.skipped || 0, invalid: !!c.invalid }; });
+    return { kept: rows.filter((r) => r.kept), lost: rows.filter((r) => r.invalid || r.skipped > 0) };
   }
 
   function parseFullBackup(text) {
@@ -241,7 +288,7 @@
       const cleaned = s.clean(payload.data[s.key]);
       if (cleaned.invalid) throw new Error('Section illisible dans la sauvegarde : ' + s.label + '.');
       data[s.key] = cleaned.value;
-      sections.push({ key: s.key, label: s.label, count: count(cleaned.value), skipped: cleaned.skipped });
+      sections.push({ key: s.key, label: s.label, count: count(cleaned.value), skipped: cleaned.skipped, kept: cleaned.kept || 0 });
     }
     if (!sections.length) throw new Error('Cette sauvegarde ne contient aucune donnée à importer.');
     const ignored = Object.keys(payload.data).filter((k) => !KEYS.includes(k));
@@ -267,7 +314,7 @@
     return { at, data };
   }
 
-  const api = { SCHEMA_VERSION, KEYS, SECTIONS, count, createFullBackup, parseFullBackup, compare, restorePoint };
+  const api = { SCHEMA_VERSION, KEYS, SECTIONS, count, safeRaw, createFullBackup, exportNotes, parseFullBackup, compare, restorePoint };
   if (isNode) module.exports = api;
   else root.VPBackup = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

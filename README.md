@@ -39,7 +39,7 @@ Réglages du formulaire (mémorisés) :
 
 ![Formulaire](docs/3-formulaire.png)
 
-## Le panel en détail (v1.26.0)
+## Le panel en détail (v1.30.0)
 
 **✨ Couverture studio IA** (fenêtre Republier, case à cocher) : la photo de couverture est refaite par l’IA avec **ta clé Replicate** : fond blanc, gris clair, bois clair, ou pour les vêtements **mannequin invisible, buste, mannequin complet, cintre, à plat sur tapis**. Qualité Standard (Kontext Pro) ou Max (Kontext Max, détails plus fins), option **Netteté +** (recraft-crisp-upscale) et consigne perso ; tes réglages sont retenus. Dans l’aperçu : **↻ Refaire** (nouvelle génération si le résultat ne va pas) et **⬇ Télécharger** (pour réutiliser l’image ailleurs) ; un compteur 📊 affiche les générations du mois. Sur chaque carte, **✨ Studio** refait la couverture avec tes derniers réglages, juste pour la voir et la télécharger, sans republier. Pour les **objets** (consoles, jeux, manettes, téléphones…) : fond noir premium, bureau ou plantes. L’extension devine au titre s’il s’agit d’un vêtement, de chaussures ou d’un objet et protège ce qui compte (écran, ports, boutons et rayures d’une console ; semelle et lacets d’une basket) ; un mannequin demandé pour un objet devient un fond blanc. Les consignes suivent les conseils officiels de FLUX Kontext : l’article est nommé par le titre de l’annonce, et tout ce qui ne doit pas changer (couleurs, logos, étiquettes, défauts) est listé. Tu vois chaque photo **avant/après** et tu gardes seulement celles où l’article est identique ; la couverture gardée passe en tête du brouillon et **toutes les vraies photos restent derrière**. La clé reste sur ce PC (jamais dans la sauvegarde). Vinted demande des photos fidèles : vérifie bien chaque image.
 
@@ -53,7 +53,7 @@ Refonte visuelle (v1.1.0) : interface type tableau de bord, système de design u
 |---|---|
 | **Mon activité** (Accueil) | Cases « Je suis en micro-entreprise » (onglet Dépenses, résultat net après dépenses, partie Dépenses du rapport), « J’achète auprès de fournisseurs » (Approvisionnement), « Je suis mes acheteurs » (Acheteurs), « Centre de contrôle » (Opérations). Décochées, ces rubriques sont masquées, rien n’est effacé. Par défaut : l’essentiel Vinted seulement (un module qui contient déjà des données reste affiché tant qu’il n’est pas réglé). |
 | **Onglets** | Une rubrique à la fois : 🏠 **Accueil** · 📦 **Annonces** · 📊 **Analyse** · 🎯 **Opérations** · 💶 **Ventes** · 👥 **Acheteurs** · 🧾 **Dépenses** · 🚚 **Approvisionnement** · 🏷️ **Prix**. Flèches ← → pour passer d'un onglet à l'autre. Le panel s'ouvre sur l'Accueil. |
-| **🏠 Accueil** | Tableau de bord : **Ce mois-ci** (ventes, encaissé, bénéfice des ventes, résultat net après dépenses, barres d'objectifs, raccourcis « + Noter une vente / dépense ») ; **À faire** (réservées à expédier, colis à expédier, endormies, brouillons, fiches à compléter, annonces sans prix d'achat, stock à 0, ventes en attente de versement, ventes au bénéfice inconnu) : un clic ouvre le bon onglet avec le bon filtre ; **Évolution des annonces** (courbes vues / favoris sur les 45 dernières lectures) ; puis les chiffres des annonces Vinted. « Personnaliser l’accueil » affiche ou masque chaque bloc (mémorisé, réinitialisable). |
+| **🏠 Accueil** | Tableau de bord : **Ce mois-ci** (ventes, encaissé, bénéfice des ventes, résultat net après dépenses, barres d'objectifs, raccourcis « + Noter une vente / dépense ») ; **À faire** (réservées à expédier, colis à expédier, endormies, brouillons, fiches à compléter, annonces sans prix d'achat, stock à 0, ventes en attente de versement, ventes au bénéfice inconnu) : un clic ouvre le bon onglet avec le bon filtre ; **Évolution des annonces** (courbes vues / favoris sur les 45 dernières lectures) ; puis les chiffres des annonces Vinted. « Personnaliser l’accueil » affiche ou masque chaque bloc, chaque **ligne « À faire »** et chaque **chiffre** (mois et annonces) ; mémorisé, « Tout réafficher » remet tout. Si seules des lignes masquées ont quelque chose à traiter, l’Accueil le dit au lieu d’annoncer que tout est à jour. |
 | **🎯 Opérations** | Centre de contrôle des interventions : annonces à vérifier/photographier, annonces anciennes, vues sans nouveaux favoris (uniquement si deux relevés existent), prix à réexaminer d'après une estimation enregistrée, incohérences de stock et ventes à suivre. Priorités, tâches manuelles, clôture et historique. Les signaux reposent sur les données locales disponibles ; aucune statistique ou référence de marché n'est inventée. Marquer une tâche comme terminée ne modifie jamais Vinted. |
 | **📊 Analyse** | Classements des annonces par vues et favoris, évolution sur 7 / 14 / 30 jours à partir des lectures réelles, signaux (faible progression, vues sans nouveaux favoris, favoris sans vente enregistrée). **Indice de visibilité** : vues quotidiennes comparées à la médiane de la même marque, avec au moins 3 annonces comparables et 3 jours d’observation. L’âge est calculé depuis la première observation locale ou la dernière republication connue, jamais présenté comme la date officielle de mise en ligne. Aucun score n’est attribué si les données sont insuffisantes. |
 | **Chiffres** | En ligne, valeur, vues et favoris avec l'**écart depuis la veille** (+60) et une mini-courbe des vues sur les dernières lectures (une photo par jour, 45 jours, gardée dans le navigateur). |
@@ -68,7 +68,7 @@ Refonte visuelle (v1.1.0) : interface type tableau de bord, système de design u
 | **Liste de contrôle** | En mode Gestion, sur chaque annonce en ligne ou brouillon : « Préparation 5/9 ». Points vérifiés automatiquement (au moins 3 photos, prix, marque, état ; prix d'achat et emplacement) et points à cocher toi-même (description relue, défauts vérifiés, mesures indiquées). Rien n'est modifié sur Vinted. |
 | **Outils ▾** | Exports CSV (inventaire, stock), sauvegarde / import des prix d'achat, **sauvegarde complète**, réglage « Endormie après » et **rappel quotidien**. |
 | **Rappel quotidien** | Activation et heure dans Outils. Une notification au plus une fois par jour s'il y a des annonces endormies dans la dernière lecture complète ; un clic ouvre le panel. Aucune republication n'est lancée. |
-| **Ventes** | Historique manuel des ventes : coût d’achat figé, réduction, frais, bénéfice, marge et ROI si les données sont complètes, bénéfice coloré. Deux suivis indépendants : **versement** (vente conclue → paiement en attente → versement reçu ; montant de vente distinct du montant versé, frais constatés, date et référence du paiement) et **après-vente** (annulation, retour demandé / reçu, remboursement en attente / effectué, dossier clôturé, avec historique daté). Le chiffre d'affaires ne compte que l'argent reçu, moins les remboursements effectués ; un remboursement ne porte que sur un versement reçu ; les ventes annulées sont exclues. Remise en stock après réception confirmée d'un retour, une seule fois. Rapprochement : versements en attente, écarts vente / versé, encaissements de la période. Recherche, filtres (date, versement, après-vente), **Exporter CSV**. |
+| **Ventes** | Historique manuel des ventes : coût d’achat figé, réduction, frais, bénéfice, marge et ROI si les données sont complètes, bénéfice coloré. Deux suivis indépendants : **versement** (vente conclue → paiement en attente → versement reçu ; montant de vente distinct du montant versé, frais constatés, date et référence du paiement) et **après-vente** (annulation, retour demandé / reçu, remboursement en attente / effectué, dossier clôturé, avec historique daté). Le chiffre d'affaires ne compte que l'argent reçu, moins les remboursements effectués ; un remboursement ne porte que sur un versement reçu ; les ventes annulées sont exclues. Remise en stock après réception confirmée d'un retour, une seule fois. Rapprochement : versements en attente, écarts vente / versé, encaissements de la période. Recherche, filtres (date, versement, après-vente, **catégorie**), **Exporter CSV**. La liste, le rapprochement et l’export suivent les mêmes filtres ; un rappel « N ventes affichées sur M » reste visible avec « Effacer les filtres ». La catégorie se note à la vente (proposée d’après ta catégorie privée de l’annonce) et se corrige ensuite dans « Rapprocher / modifier le versement ». |
 | **📦 Vente en lot** | Dans l’onglet Ventes : plusieurs articles vendus avec un seul paiement (annonces du panel ou articles hors annonces). Le montant, le versement, la réduction, les frais et le port sont répartis en **parts égales** ou **proportionnellement au prix de chaque article** ; aperçu avant enregistrement et **total de contrôle** égal à la transaction au centime près. Chaque article garde son propre coût d’achat et devient une vente normale (il compte donc pour une vente dans les statistiques et objectifs). Un lot en attente se solde en une fois avec le total versé ; s’il a été modifié entre-temps (article supprimé, annulé ou déjà versé), complète les articles un par un. Le stock n’est pas modifié. |
 | **🚚 À expédier** | Dans l’onglet Ventes : ajoute une vente (ou toutes celles en attente de versement) pour suivre son envoi : emballé, étiquette collée, date limite, numéro de suivi, puis « Colis déposé ». Un lot forme un seul colis. Tri par date limite, avec les retards signalés, et rappel dans « À faire ». Tout est saisi à la main : aucune adresse, aucune étiquette et aucun suivi ne sont récupérés, et rien n’est modifié sur Vinted. |
 | **👥 CRM acheteurs** | Fiches créées manuellement à partir d’un pseudonyme ou identifiant, notes privées, association manuelle aux ventes existantes, historique des transactions et journal d’interactions datées. Indicateurs : acheteurs distincts, récurrents, chiffre d’affaires encaissé connu et intervalle moyen entre achats ; évolution mensuelle des acheteurs ayant fait au moins deux achats dans le mois. Recherche, filtres et export CSV protégé contre les formules. Supprimer une fiche détache les ventes sans supprimer l’historique des ventes. Aucune adresse, aucun téléphone, aucune récupération automatique et aucun message envoyé. Données locales uniquement. |
@@ -89,6 +89,66 @@ Refonte visuelle (v1.1.0) : interface type tableau de bord, système de design u
 ![Rapport du mois](docs/9-rapport.png)
 
 Idées et pistes étudiées : [docs/IDEES.md](docs/IDEES.md).
+
+### Leboncoin (v1.29.0)
+
+Veloria **prépare**, tu **déposes**. Aucune requête n’est faite vers Leboncoin et rien n’est lu sur ton compte Leboncoin.
+
+1. **Préparer** — onglet « 🟠 Leboncoin » ou bouton « → Leboncoin » d’une carte. La description et les photos sont lues sur la page « Modifier » de ton annonce Vinted (un onglet en arrière-plan, un seul essai, refermé aussitôt). Prix calculé avec ta marge et ton arrondi, hashtags retirés, texte de fin ajouté. Tout est modifiable ; une alerte apparaît si le texte cite Vinted.
+2. **Déposer** — « Ouvrir Leboncoin » ouvre la page de dépôt officielle avec un petit volet : clique dans un champ, puis « Insérer » (ou « Copier »). « Ajouter les photos » les donne au formulaire en JPEG. Le volet ne clique sur aucun bouton du site.
+3. **Suivre** — « J’ai déposé l’annonce » la note en ligne. Tu peux coller son lien. Veloria signale : vendue sur un site mais encore en ligne sur l’autre (**double vente**, aussi dans « À faire »), réservée, introuvable, ou prix Vinted changé. Le suivi continue après une republication sur Vinted. « Vendue ici » préremplit la vente, à vérifier avant d’enregistrer.
+
+Limites : Veloria ne sait pas si une annonce est vraiment en ligne sur Leboncoin, il se fie à ce que tu notes. La catégorie, l’état et la livraison se choisissent sur Leboncoin.
+
+### Pack revendeur (v1.30.0)
+
+**🏷️ Prix → Avant d'acheter** : tu hésites devant un article (brocante, Leboncoin, Vinted) ? Tape son nom, le prix demandé et le prix de revente visé, plus le port, la remise en état, les frais de revente et la quantité si besoin. Tu vois aussitôt le bénéfice estimé, le ROI, le prix d'achat maximum pour tenir ton objectif (bénéfice et/ou ROI minimum, gardé en mémoire) et un verdict : « Bon achat », « Négocie à X € ou moins » ou « Laisse tomber », avec la règle qui bloque. Le panel montre tes ventes passées et tes annonces actuelles ressemblantes (médiane, nombre de cas, délai et bénéfice s'ils sont connus) ; un bouton reprend la médiane, jamais tout seul. « Mes trouvailles » garde les articles repérés : À décider, Acheté (avec le prix réellement payé) ou Laissé. Aucune requête : tout vient de ce que tu saisis et de tes données locales.
+
+**Prix à revoir** (onglet 🏷️ Prix) : à chaque lecture de tes annonces, Veloria note localement les changements de prix. Quand une annonce est en ligne depuis trop longtemps sans vente (21 jours par défaut), elle entre dans une liste, la plus en retard d'abord, avec un prix proposé et la raison : petite baisse si elle a beaucoup de favoris, baisse plus franche (et photo/titre à revoir) si personne ne l'a vue. Jamais sous ton prix d'achat plus ta marge minimale, ni sous le plancher que tu fixes ; prix d'achat inconnu = avertissement visible. Tu peux ouvrir la page Modifier, copier le prix, revoir plus tard (7, 14 ou 30 jours) ou laisser ce prix. Dès que la lecture suivante montre un nouveau prix, l'annonce sort de la liste et le délai repart. Rien n'est modifié sur Vinted. Une ligne « À faire » de l'Accueil donne le nombre d'annonces à revoir.
+
+**💬 Messages** : des modèles de réponses prêts à copier pour Vinted et Leboncoin (offre trop basse, dernier prix, lot, délai d’envoi, colis en retard, paiement hors du site…). Choisis une annonce, tape l’offre reçue : l’aperçu se remplit, avec l’écart en %, ton bénéfice estimé (si le prix d’achat est noté) et une contre-offre possible selon tes règles. Chaque modèle se modifie, se duplique, se supprime et peut retrouver son texte d’origine ; tu peux créer les tiens et mettre des favoris. Un message incomplet n’est pas copié. En dessous, le journal des offres : statut, statistiques avec le nombre de cas, filtres et export CSV. Veloria n’envoie rien, ne relance personne et ne lit pas ta messagerie.
+
+**💰 Argent (onglet Analyse) et plateforme des ventes.** Chaque vente peut noter sa plateforme : Vinted, Leboncoin, Autre, ou « Non précisée ». Elle se choisit dans le formulaire, la vente en lot et la modification d'une vente ; elle se filtre dans l'historique et sort en dernière colonne du CSV. Pour les anciennes ventes, Veloria pose la question une fois pour toutes (« Ces N ventes sans plateforme viennent de Vinted ? ») : rien ne change sans ton clic, et c'est annulable. Le bloc « Argent » compare Vinted et Leboncoin (ventes, encaissé, bénéfice moyen, marge, délai médian, chacun avec son nombre de cas), montre l'argent bloqué dans ton stock et sa part endormie, puis l'argent entré et sorti sur la période, avec des barres par mois. Aucun gagnant n'est annoncé sous 5 ventes au bénéfice connu de chaque côté. Ce qui manque est marqué « Partiel » ou « Inconnu », avec la raison.
+
+**Diagnostic** (menu Outils → Aide → « Diagnostic… ») : une fenêtre qui montre l'état de l'extension (version, navigateur, dernière lecture Vinted, dernière sauvegarde complète avec un rappel après 30 jours, refus récents, lot en cours), la place prise par chaque type de données, et les problèmes repérés dans tes données : ventes en double, datées dans le futur, illisibles ou sans coût, SKU en double, stock à 0 sur une annonce en ligne, coût supérieur au prix affiché, annonces identiques, données d'une annonce disparue. Chaque problème a un bouton vers le bon onglet et peut être ignoré. Rien n'est corrigé ni supprimé tout seul. « Vider ce qui ne sert plus » n'efface que les couvertures studio IA qu'aucun lot n'attend, après un aperçu. Un rapport à copier ou télécharger (aperçu avant) aide à demander de l'aide, sans titre, prix, numéro d'annonce, pseudo, lien ni note.
+
+<details><summary>Limites de ces modules</summary>
+
+- Rapprochement par mots du titre : un titre mal écrit est manqué, un titre ambigu peut être compté. Les cas retenus sont affichés pour vérifier.
+- Pas de prix du marché : seulement ses ventes et ses annonces. Une vente sans versement noté est montrée mais pas comptée.
+- « Laisse tomber » au lieu de « Négocie » dès qu'il faudrait plus de 50 % de remise : seuil choisi, `DROP_PERCENT`.
+- « Acheté » ne crée ni stock, ni prix d'achat, ni dépense.
+- L'aperçu d'import affiche « 2 » pour cette section (objectif + liste), pas le nombre de trouvailles : `count()` de `backup-lib.js` compte les clés.
+- 2 000 trouvailles au plus.
+- L'historique commence à la première lecture après la mise à jour : « premier prix observé », pas prix de départ. Les changements faits entre deux lectures ne sont pas vus.
+- Vinted ne donne pas la date de mise en ligne : l'âge vient de `vp_seen` (« au moins N jours ») ou de la date de republication connue de l'extension (création du brouillon, pas sa publication).
+- Tout changement de prix observé, hausse comprise, fait repartir le délai.
+- Les propositions suivent des règles simples et tes seules données : ni prix de marché, ni promesse de vente. Valeurs par défaut choisies à la main, à ajuster.
+- Une annonce absente seulement d'une lecture partielle, ou sans date connue, n'est pas listée (le nombre sans date est affiché).
+- Une republication faite sans l'extension ne peut pas être reliée à l'ancienne annonce.
+- Le plancher ne se saisit que sur une annonce de la liste (ou « Déjà au plancher »).
+- Jamais de proposition sous 1 €, ni de baisse de plus de la moitié d'un coup (garde-fous du module, pas des règles Vinted).
+- Un nom complet ou une adresse écrits dans « Pseudo » ou « Note » ne sont pas détectés : seule une phrase le rappelle.
+- Bénéfice estimé = montant − prix d’achat, sans emballage ni autres frais.
+- Une offre n’est liée à une annonce que par le bouton « Noter cette offre » ou si le titre tapé est exactement celui d’une seule annonce.
+- Quand une offre passe à « Acceptée » depuis la liste, le prix conclu est prérempli (contre-offre si le statut était « Contre-offre », sinon l’offre) : à corriger si besoin.
+- Prix Leboncoin connu seulement s’il est noté dans l’onglet Leboncoin ; sinon le prix Vinted est affiché avec un avertissement.
+- L'argent bloqué ne voit que les annonces de la dernière lecture Vinted : un article jamais mis sur Vinted n'y est pas.
+- Une republication faite à la main, hors extension, ou sortie des 200 derniers `vr_drafts`, n'est pas reconnue : l'objet peut compter deux fois si les deux annonces sont encore là.
+- Le prix d'achat est pris comme un prix à l'unité, multiplié par la quantité en stock.
+- Avec une quantité supérieure à 1, le stock noté fait foi : une vente ne le diminue pas toute seule.
+- Le solde ne contient que les dépenses notées ; les frais et ports saisis sur les ventes sont signalés, pas déduits.
+- Un lot compte pour autant de ventes que d'articles.
+- Le seuil de 5 ventes évite les conclusions hâtives, ce n'est pas une preuve statistique.
+- La date de sauvegarde n'est connue qu'à partir de cette version, et veut dire « téléchargement lancé » : Chrome ne dit pas si le fichier a été gardé.
+- Annonce disparue : la chaîne des republications vient de `vr_drafts` (200) et `vr_history` (500), qui ne sont pas dans la sauvegarde. Après une réinstallation, une ancienne republication peut passer pour disparue.
+- Au-delà de 1 180 annonces lues, la lecture est traitée comme peut-être incomplète (plafond de 60 pages du panel).
+- Les erreurs du service worker, de vinted.fr et de `report.html` ne sont pas capturées, seulement celles de `panel.html`.
+- Expurgation volontairement large : un message peut devenir peu lisible. Le type, le fichier et la ligne restent.
+- « Ignorer » porte sur un type de problème, pas sur un cas précis ; son nombre reste visible dans « Problèmes ignorés ».
+- Coût comparé au prix seulement pour les annonces en euros.
+
+</details>
 
 ## Garde-fous
 
@@ -119,6 +179,14 @@ Idées et pistes étudiées : [docs/IDEES.md](docs/IDEES.md).
 | `sales-lib.js` / `sales-ui.js` / `sales-lifecycle-ui.js` | Ventes (`vp_sales`, `vp_sales_goals`) : rentabilité, versements et rapprochement, après-vente (annulation, retour, remboursement, remise en stock), temps avant vente, objectifs, export CSV. |
 | `analytics-lib.js` / `analytics-ui.js` | Onglet Analyse : classements, évolution sur 7 / 14 / 30 jours et signaux d'après `vp_snaps` ; catégories privées (`vp_listing_categories`). |
 | `listing-tags-lib.js` | Étiquettes privées des annonces (`vp_listing_tags`), fonctions pures testées. |
+| `lbc-lib.js` / `lbc-ui.js` | Onglet Leboncoin : prix, texte, photos, suivi et alertes (`lbc_ads`, `lbc_settings`). Calculs purs testés. |
+| `lbc-deposit.js` | Volet affiché sur `leboncoin.fr/deposer-une-annonce` : insère sur ton clic, sans aucune requête ni envoi. |
+| `sourcing-lib.js`, `sourcing-ui.js`, `sourcing.css` | « Avant d'acheter », en haut de l'onglet Prix (`#sourcing-app`) : bénéfice, ROI, prix d'achat maximum, verdict, cas ressemblants (`vp_sales`, `vp_cache`, lecture seule) et liste « Mes trouvailles » (`vp_sourcing`). Aucune requête. |
+| `repricing-lib.js`, `repricing-ui.js`, `repricing.css` | « Prix à revoir » (onglet Prix) : relevé local des prix (`vp_price_log`), règles, planchers et mises de côté (`vp_repricing`), liste triée, ligne « À faire » `repricing`. Se charge après `panel-lib.js` et `lbc-lib.js`, avant `backup-lib.js` et `dashboard-ui.js`. Aucune requête ni écriture sur Vinted. |
+| `replies-lib.js`, `replies-ui.js`, `replies.css` | Onglet Messages : modèles à copier, variables, aide à la négociation (`negotiate`) et journal des offres. Aucun envoi, aucune requête. `replies-lib.js` se charge après `lbc-lib.js` et avant `backup-lib.js`. |
+| `money-lib.js`, `money-ui.js`, `money.css` | Bloc « Argent » en haut de l'onglet Analyse (`#money-app`) : comparaison des plateformes, argent bloqué, mouvements, évolution. Lecture seule, sauf la période (`vp_money`). |
+| `health-lib.js`, `health-log.js`, `health-ui.js`, `health.css` | Fenêtre Diagnostic. `health-log.js` capture les erreurs du panel dans `vp_health` (20, expurgées) et se charge juste après `health-lib.js`, **avant tous les autres scripts** ; `health-lib.js` lit donc les autres libs à l'appel (`dep()`), jamais au chargement. Nouveau contrôle = une entrée dans `ISSUES` (`needs: true` s'il dépend de la liste des annonces) et son calcul dans `analyze()`. |
+| `home-lib.js` | Éléments masqués de l’Accueil (`vp_home`) : lignes « À faire » et chiffres, fonctions pures testées. |
 | `dashboard-lib.js` / `dashboard-ui.js` | Onglet Accueil : chiffres du mois, liste « À faire », courbes vues / favoris, blocs personnalisables (fonctions pures testées). |
 | `nav-ui.js` | Onglets : une rubrique visible à la fois, événements `vp:tab` (rubrique affichée) et `vp:go` (aller à un onglet avec un filtre). |
 | `checklist-lib.js` / `checklist-ui.js` | Liste de contrôle de préparation d'annonce : points automatiques et manuels, synthèse, cases cochées stockées dans `vp_checklist`. |
@@ -184,6 +252,12 @@ Chaque test du service worker a été vérifié en réintroduisant le bug qu'il 
 ```bash
 npm run test:e2e-panel
 npm run test:e2e-autodelete
+npm run test:e2e-lbc
+npm run test:e2e-sourcing
+npm run test:e2e-repricing
+npm run test:e2e-replies
+npm run test:e2e-money
+npm run test:e2e-health
 npm run test:e2e-accept
 ```
 Vérifications du panel dans Chromium : seules les requêtes relevées, en-têtes du site, pagination, stats, recherche, filtres, tri, cache, arrêt net sur 429, endormies, vues gagnées, marques, mode Gestion, assistant de prix (coût / SKU / prix affiché, comparaison avec une vente enregistrée, négociation, historique), menu Outils, mode sombre, sélection et lot lancé depuis le panel puis arrêté.
