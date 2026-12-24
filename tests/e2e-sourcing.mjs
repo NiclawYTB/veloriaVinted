@@ -63,7 +63,7 @@ try {
   // ---- Calcul
   await panel.click('[data-tab="pricing"]');
   const order = await panel.evaluate(() => { const p = document.querySelector('[data-pane="pricing"]'); return [p.firstElementChild.id, p.children[1].id]; });
-  check('calculateur tout en haut de l’onglet Prix, avant l’assistant', order.join() === 'sourcing-app,pricing-assistant', order.join());
+  check('calculateur tout en haut de l’onglet Prix, avant l’assistant', order.join() === 'sourcing-app,repricing-app', order.join());
   const labels = await panel.evaluate(() => [...document.querySelectorAll('#sourcing-app input, #sourcing-app select, #sourcing-app textarea')].filter((x) => !x.labels.length && !x.getAttribute('aria-label')).map((x) => x.name || x.id));
   check('chaque champ a un libellé', labels.length === 0, labels.join());
   const text = async (s) => (await panel.textContent(s)).replace(/[\u00a0\u202f]/g, ' ');
