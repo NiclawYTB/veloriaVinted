@@ -58,3 +58,5 @@
   .rp-later { flex: 1 1 100%; grid-template-columns: auto repeat(3, 1fr); align-items: center; }
   .rp-later span { grid-column: auto; }
 }
+
+.rp-broken { margin: 0; padding: var(--space-3); border: 1px solid var(--red-line); border-left: 4px solid var(--red); border-radius: var(--radius); background: var(--red-soft); font-size: var(--text-sm); }

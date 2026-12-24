@@ -213,3 +213,79 @@ test('sauvegarde complète : règles, planchers et historique gardés, le reste 
   assert.equal(R.cleanLog(JSON.parse('{"__proto__":[[1,2]]}')).skipped, 1);
   for (const key of ['vp_price_log', 'vp_repricing']) assert.throws(() => B.parseFullBackup(JSON.stringify({ app: 'veloria-vinted', kind: 'full', schemaVersion: 1, data: { [key]: [1] } })), /illisible/);
 });
+
+// ------------------------------------------------------------------ relecture : saisies, arrondi, données illisibles
+test('prix saisi : écritures françaises acceptées, tout ce qui est ambigu est refusé', () => {
+  for (const [text, value] of [['25', 25], ['25,5', 25.5], ['25.50', 25.5], ['25€50', 25.5], ['25 €', 25], ['25,50€', 25.5], ['1 200', 1200], ['1\u202f200,50 €', 1200.5], ['1.200', 1200], ['1.200,50', 1200.5], ['0', 0], [' 7 ', 7]])
+    assert.equal(R.money(text), value, text);
+  for (const text of ['25 50', '25 5', '1 20', '12 3456', '1.2.3', '1.200 300', '1.200.50', '1,250', '1,250.00', '0.100', '€25', '25€5', '25€€', '25 € 50', '2€5€', '25,', ',5', '-3', '+3', '1e3', '0x10', '12 euros', 'abc', '', ' ', '€', '. 5'])
+    assert.equal(R.money(text), null, JSON.stringify(text));
+  const bad = R.parseSettings({ days: '2 1', margin: '2 50', viewsLow: '1 200', smallEur: '1€50', dropPct: '10€' });
+  assert.deepEqual(Object.keys(bad.errors).sort(), ['days', 'dropPct', 'margin']);
+  assert.deepEqual([bad.value.viewsLow, bad.value.smallEur], [1200, 1.5]);
+});
+
+test('arrondi : ignoré s’il dépasse 1,5 fois la baisse voulue, le plancher reste respecté', () => {
+  const r = (price, rounding, o = {}) => propose(it(1, price, o.item), { cost: o.cost, manual: o.manual, settings: { rounding, ...o.settings } });
+  assert.deepEqual([r(2, 'euro').price, r(3, 'euro').price], [1.8, 2.7]);
+  const small = { item: { favourites: 9 } };
+  assert.deepEqual([r(2.9, 'ninety', small).price, r(4.9, 'ninety', small).price], [2.76, 4.66]);
+  assert.deepEqual([r(21, 'euro').price, r(20, 'ninety').price], [19, 17.9]); // arrondi raisonnable : gardé
+  const p = r(3, 'euro', { manual: 2.8 });
+  assert.deepEqual([p.price, p.limited, p.blocked], [2.8, true, null]);
+  for (const rounding of ['ninety', 'ninetynine', 'euro']) for (const unit of ['percent', 'euro']) for (let c = 101; c < 20000; c += 7) for (const manual of [null, Math.round(c / 1.07) / 100]) {
+    const price = c / 100, plain = r(price, 'none', { manual, settings: { unit } }), x = r(price, rounding, { manual, settings: { unit } });
+    if (x.price == null) { assert.equal(plain.price, null); continue; }
+    const wanted = price - (unit === 'euro' ? price - 2 : price * 0.9);
+    assert.ok(price - x.price <= 1.5 * wanted + 0.011 && x.price >= Math.max(1, x.floor || 0) - 1e-9 && x.price < price, JSON.stringify([price, rounding, unit, manual, x]));
+  }
+});
+
+test('historique ou réglages d’une forme illisible : rendus tels quels, jamais remplacés', () => {
+  const cache = read(ago(1), [it(1, 20)]);
+  for (const bad of ['v2', 7, true, [], [[1, 2]]]) {
+    const r = rec(bad, cache);
+    assert.deepEqual([r.log, r.unreadable.log], [bad, true]);
+    const s = rec({}, cache, { state: bad });
+    assert.deepEqual([s.state, s.unreadable.state, s.log], [bad, true, { 1: [[ago(1), 20]] }]);
+    assert.throws(() => R.patchItem(bad, '1', { floor: 5 }), /illisibles/);
+    assert.throws(() => R.saveSettings(bad, R.DEFAULTS), /illisibles/);
+  }
+  for (const bad of [{ items: 'x' }, { items: [] , settings: {} }, { settings: 'x', items: { 1: { floor: 19 } } }]) {
+    assert.deepEqual(rec({}, cache, { state: bad }).state, bad);
+    assert.throws(() => R.patchItem(bad, '1', { floor: 5 }), /illisibles/);
+    const v = over([it(1, 20)], { state: bad }); // plancher peut-être perdu : aucune proposition
+    assert.deepEqual([v.unreadable.state, v.due.length], [true, 0]);
+  }
+  assert.deepEqual([over([it(1, 20)], { log: 'v2' }).unreadable, over([it(1, 20)], { log: 'v2' }).due.length], [{ log: true, state: false }, 1]);
+  assert.equal(over([it(1, 20)], { log: 'v2' }).due[0].past, null); // pas de « aucun changement observé »
+  assert.deepEqual(rec(undefined, cache).unreadable, { log: false, state: false }); // absent n'est pas illisible
+});
+
+test('historique : une entrée isolée illisible est gardée telle quelle, les autres continuent', () => {
+  const log = { 1: [[ago(9), 20]], 2: 'v2', 3: [[ago(9), 5], ['hier', 6], [ago(8), 'x']], x: [[1, 2]], 4: [[9e15, 4]], 5: { a: 1 } };
+  const same = rec(log, read(ago(9), []));
+  assert.deepEqual(same.log, log); // simple ouverture
+  const next = rec(log, read(ago(1), [it(1, 18), it(2, 20), it(3, 4), it(4, 7), it(5, 9)])).log;
+  assert.deepEqual(next, { 1: [[ago(9), 20], [ago(1), 18]], 2: 'v2', 3: [['hier', 6], [ago(8), 'x'], [ago(9), 5], [ago(1), 4]], x: [[1, 2]], 4: [[9e15, 4], [ago(1), 7]], 5: { a: 1 } });
+  assert.deepEqual(rec(next, read(ago(1), [it(1, 18), it(3, 4)])).log, next);
+  // Republication : les points illisibles suivent, un historique d'une autre forme n'est pas écrasé.
+  const moved = rec(log, read(ago(1), [it(7, 4), it(2, 20)]), { drafts: [{ oldId: '3', draftId: '7' }, { oldId: '1', draftId: '2' }] }).log;
+  assert.deepEqual([moved[7], moved[3], moved[2], moved[1]], [[['hier', 6], [ago(8), 'x'], [ago(9), 5], [ago(1), 4]], undefined, 'v2', log[1].concat([[ago(1), null]])]);
+  const v = over([it(1, 20), it(2, 20)], { log });
+  assert.deepEqual(v.due.map((r) => [r.id, r.badLog]).sort(), [['1', false], ['2', true]]);
+});
+
+test('réglages : une entrée isolée illisible est gardée et signalée, même quand on enregistre à côté', () => {
+  const items = { 1: { floor: 12, extra: 1 }, 2: 'x', 3: { floor2: 1 }, 4: { floor: 9, keep: 'x' }, y: { floor: 3 } }, state = { settings: { days: 9, pirate: 1 }, items, autre: 1 };
+  assert.deepEqual(rec({}, read(ago(1), [it(1, 20)]), { state }).state, state);
+  assert.deepEqual(R.patchItem(state, '5', { floor: 4 }), { ...state, items: { ...items, 5: { floor: 4 } } });
+  assert.deepEqual(R.patchItem(state, '2', { floor: 4 }).items[2], { illisible: 'x', floor: 4 });
+  assert.deepEqual(R.patchItem(state, '1', { floor: null }).items[1], { extra: 1 });
+  const saved = R.saveSettings(state, { ...R.DEFAULTS, days: 30 });
+  assert.deepEqual([saved.items, saved.settings.days, saved.settings.pirate, saved.autre], [items, 30, 1, 1]);
+  const v = over([it(1, 20), it(2, 20), it(3, 20), it(4, 20)], { state });
+  assert.deepEqual(v.due.map((r) => [r.id, r.badEntry]).sort(), [['1', false], ['2', true], ['3', true], ['4', true]]);
+  const moved = rec({}, read(ago(1), [it(8, 20)]), { state, drafts: [{ oldId: '4', draftId: '8' }, { oldId: '2', draftId: '8' }] }).state.items;
+  assert.deepEqual([moved[8], moved[4], moved[2]], [{ floor: 9, keep: 'x' }, undefined, 'x']);
+});

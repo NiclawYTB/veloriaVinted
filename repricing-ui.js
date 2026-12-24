@@ -21,14 +21,15 @@
 
   // ---------------------------------------------------------------- enregistrement : une écriture à la fois, relire avant d'écrire
   let queue = Promise.resolve();
-  const later = (work) => (queue = queue.then(work).catch((e) => { note = 'Non enregistré : ' + ((e && e.message) || e); render(); }));
+  const later = (work) => (queue = queue.then(work).then(() => true).catch((e) => { note = 'Non enregistré : ' + ((e && e.message) || e); render(); return false; }));
   const saveState = (fn) => later(async () => chrome.storage.local.set({ [STATE]: fn((await chrome.storage.local.get(STATE))[STATE]) }));
   // Relevé des prix : à l'ouverture et à chaque lecture, quel que soit l'onglet affiché. Rejouer la même lecture n'écrit rien.
   const sync = () => later(async () => {
     const d = await chrome.storage.local.get([LOG, STATE, 'vp_cache', 'vr_drafts']);
     const rec = R.record({ log: d[LOG], state: d[STATE], cache: d.vp_cache, drafts: d.vr_drafts }), out = {};
-    if (JSON.stringify(d[LOG] || {}) !== JSON.stringify(rec.log)) out[LOG] = rec.log;
-    if (JSON.stringify(R.cleanState(d[STATE]).value.items) !== JSON.stringify(rec.state.items)) out[STATE] = rec.state;
+    // Clé d'une forme illisible : jamais réécrite, render() le signale.
+    if (!rec.unreadable.log && JSON.stringify(d[LOG] ?? {}) !== JSON.stringify(rec.log)) out[LOG] = rec.log;
+    if (!rec.unreadable.state && JSON.stringify((d[STATE] && d[STATE].items) ?? {}) !== JSON.stringify(rec.state.items)) out[STATE] = rec.state;
     if (Object.keys(out).length) await chrome.storage.local.set(out);
   });
 
@@ -68,6 +69,8 @@
     if (p.blocked === 'min') notes.push(['stop', 'Veloria ne propose jamais moins de 1 €.']);
     if (p.limited) notes.push(['info', `Baisse limitée par ton plancher de ${euro(p.floor)} (${from}).`]);
     if (p.costUnknown) notes.push(['warn', p.floorFrom === 'manual' ? 'Prix d’achat inconnu : seul ton plancher est respecté.' : 'Prix d’achat inconnu : ce prix peut te faire vendre à perte. Note-le dans Annonces → Gestion, ou fixe un plancher ici.']);
+    if (row.badEntry) notes.push(['warn', 'Une partie des réglages de cette annonce est illisible (gardée telle quelle) : vérifie son plancher.']);
+    if (row.badLog) notes.push(['info', 'Une partie de l’historique des prix de cette annonce est illisible : gardée telle quelle, elle n’est pas comptée ici.']);
     const value = typed ? typed.text : row.entry.floor != null ? typedPrice(row.entry.floor) : '';
     return `<article class="rp-row${row.urgent && !p.blocked ? ' is-late' : ''}" data-rp-id="${esc(id)}">${thumb(it)}
       <div class="rp-main">${title(it)}${price}
@@ -101,7 +104,7 @@
       ${field(f.big, `Baisse plus franche (${u})`, 'Proposée sans aucun favori et avec peu de vues.')}
       ${field('favHigh', 'Beaucoup de favoris : à partir de', 'Au-dessus, le prix est presque bon : petite baisse.')}
       ${field('viewsLow', 'Peu de vues : jusqu’à', 'En dessous et sans favori, photo et titre sont aussi à revoir.')}
-      ${select('rounding', 'Arrondi', 'Termine le prix proposé au plus proche, sans passer sous le plancher.', [['none', 'Sans arrondi'], ['ninety', 'En ,90 (18,90 €)'], ['ninetynine', 'En ,99 (18,99 €)'], ['euro', 'À l’euro (19 €)']])}
+      ${select('rounding', 'Arrondi', 'Termine le prix au plus proche, sans passer sous le plancher. Ignoré s’il creuse trop la baisse.', [['none', 'Sans arrondi'], ['ninety', 'En ,90 (18,90 €)'], ['ninetynine', 'En ,99 (18,99 €)'], ['euro', 'À l’euro (19 €)']])}
       ${field('margin', 'Marge minimale (€)', 'Jamais de proposition sous ton prix d’achat plus cette somme.')}
       <div class="rp-settings-acts"><button class="btn primary" type="submit">Enregistrer</button><button class="btn" type="button" data-rp-defaults>Valeurs conseillées</button><span id="rp-settings-msg" class="sales-hint" role="status">${draft ? 'Pas encore enregistré.' : esc(settingsNote)}</span></div></form>`;
   }
@@ -114,8 +117,12 @@
     const cut = s.unit === 'euro' ? euro(s.dropEur) : text(s.dropPct) + ' %';
     const empty = !(cache.items || []).length ? 'Clique sur « Actualiser » en haut à droite pour lire tes annonces Vinted.'
       : some ? 'Rien d’autre à revoir pour l’instant.' : `Rien à revoir : aucun prix n’attend depuis ${s.days} jour${s.days > 1 ? 's' : ''}.`;
-    const html = `<div class="sales-head"><h2>Prix à revoir${v.due.length ? ` <span class="rp-count">${v.due.length}</span>` : ''}</h2><span class="sales-hint">Veloria propose, tu changes le prix toi-même sur Vinted. Clique ensuite sur « Actualiser » : l’annonce sort de la liste.</span></div>
+    // Règles et planchers illisibles : ni liste ni formulaire, pour ne rien proposer sous un plancher ni rien écraser.
+    const broken = `<div class="sales-head"><h2>Prix à revoir</h2></div><p class="rp-status" role="status">${esc(note)}</p>
+      <p class="rp-broken" role="alert"><b>Tes règles et tes planchers sont illisibles.</b> Ils sont laissés tels quels et aucun prix n’est proposé : Veloria pourrait passer sous un plancher que tu avais fixé. Pour repartir : Outils → « Restaurer une sauvegarde… ».</p>`;
+    const html = v.unreadable.state ? broken : `<div class="sales-head"><h2>Prix à revoir${v.due.length ? ` <span class="rp-count">${v.due.length}</span>` : ''}</h2><span class="sales-hint">Veloria propose, tu changes le prix toi-même sur Vinted. Clique ensuite sur « Actualiser » : l’annonce sort de la liste.</span></div>
       <p id="rp-status" class="rp-status" role="status" tabindex="-1">${esc(note)}</p>
+      ${v.unreadable.log ? '<p class="rp-broken" role="alert"><b>Ton historique des prix est illisible.</b> Il est laissé tel quel et aucun nouveau prix n’est noté. Les jours affichés ne tiennent pas compte de tes derniers changements de prix. Pour repartir : Outils → « Restaurer une sauvegarde… ».</p>' : ''}
       ${cache.partial ? '<p class="sales-hint">Ta dernière lecture est incomplète : la liste peut manquer des annonces.</p>' : ''}
       <div class="rp-list" id="rp-due">${v.due.length ? list('due', rowHtml) : `<p class="muted">${esc(empty)}</p>`}</div>
       ${v.undated ? `<p class="sales-hint">${v.undated} annonce${v.undated > 1 ? 's' : ''} sans date connue, laissée${v.undated > 1 ? 's' : ''} de côté : une lecture complète suffit pour commencer à compter.</p>` : ''}
@@ -174,8 +181,8 @@
     const typed = floors.get(id);
     if (!typed || typed.error) return;
     const raw = typed.text.trim(), value = raw ? R.money(raw) : null;
-    if (raw && !(value > 0)) { floors.set(id, { ...typed, error: 'Prix illisible : écris par exemple 12 ou 12,50.' }); redraw(); return; }
-    await saveState((st) => R.patchItem(st, id, { floor: value }));
+    if (raw && !(value > 0)) { floors.set(id, { ...typed, error: 'Prix illisible : écris par exemple 12, 12,50 ou 1 200.' }); redraw(); return; }
+    if (!(await saveState((st) => R.patchItem(st, id, { floor: value })))) return; // refusé : la saisie reste
     if (floors.get(id) === typed) floors.delete(id); // rien de nouveau tapé entre-temps
     await load(); redraw();
   }
@@ -186,7 +193,7 @@
     const typed = readForm(), r = R.parseSettings(typed, view.settings);
     errors = r.errors;
     if (Object.keys(errors).length) { draft = { ...draft, ...typed }; redraw(); $('[aria-invalid="true"]')?.focus(); return; }
-    await saveState((st) => ({ ...R.cleanState(st).value, settings: r.value }));
+    if (!(await saveState((st) => R.saveSettings(st, r.value)))) return; // refusé : la saisie reste, le message est affiché
     draft = null; settingsNote = 'Règles enregistrées.'; limits = { due: PAGE, blocked: PAGE, aside: PAGE };
     await load(); redraw();
   });
