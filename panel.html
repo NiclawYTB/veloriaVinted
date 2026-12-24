@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="panel.css">
   <link rel="stylesheet" href="customer-crm.css">
   <link rel="stylesheet" href="procurement.css">
+  <link rel="stylesheet" href="replies.css">
 </head>
 <body>
   <!-- En-tête : marque, plateformes, compte et actions globales -->
@@ -66,6 +67,7 @@
     <button class="tab" role="tab" data-tab="analytics" aria-selected="false">📊 Analyse</button>
     <button class="tab" role="tab" data-tab="operations" aria-selected="false">🎯 Opérations</button>
     <button class="tab" role="tab" data-tab="lbc" aria-selected="false">🟠 Leboncoin</button>
+    <button class="tab" role="tab" data-tab="replies" aria-selected="false">💬 Messages</button>
     <button id="sales-toggle" class="tab" role="tab" data-tab="sales" aria-selected="false">💶 Ventes</button>
     <button class="tab" role="tab" data-tab="customers" aria-selected="false">👥 Acheteurs</button>
     <button class="tab" role="tab" data-tab="expenses" aria-selected="false">🧾 Dépenses</button>
@@ -100,6 +102,11 @@
     <!-- 🟠 Leboncoin : préparation et suivi, aucune requête vers Leboncoin -->
     <div class="pane" data-pane="lbc">
       <section id="lbc-app" class="sales-app lbc-app" aria-label="Annonces Leboncoin"></section>
+    </div>
+
+    <!-- 💬 Messages : modèles à copier et journal des offres, aucun envoi -->
+    <div class="pane" data-pane="replies">
+      <section id="replies-app" class="sales-app replies-app" aria-label="Modèles de messages et journal des offres"></section>
     </div>
 
     <!-- 💶 Ventes -->
@@ -395,6 +402,8 @@
   <script src="ai-lib.js"></script>
   <script src="home-lib.js"></script> <!-- avant backup-lib et dashboard-ui -->
   <script src="lbc-ui.js"></script>
+  <script src="replies-lib.js"></script> <!-- avant backup-lib -->
+  <script src="replies-ui.js"></script>
   <script src="backup-lib.js"></script>
   <script src="backup-ui.js"></script>
   <script src="procurement-lib.js"></script>
