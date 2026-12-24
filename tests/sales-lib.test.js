@@ -56,3 +56,26 @@ test('export CSV : statuts et versements distincts',()=>{const csv=S.toCSV([fina
 
 test('comparaison mensuelle : chiffre d’affaires inconnu si un versement reste en attente',()=>{const p=S.monthlyComparison([financialBase], '2026-12');assert.equal(p.delta.revenue,null)});
 test('statut financier vide : déduit du montant versé (ancien formulaire et saisie rapide)',()=>{assert.equal(S.normalizeSale({...base,financialStatus:''}).financialStatus,'received');assert.equal(S.calculate({...base,financialStatus:''}).revenue,25);assert.equal(S.normalizeSale({...base,receivedAmount:'',financialStatus:''}).financialStatus,'concluded')});
+
+const filterRows=S.normalizeCollection([
+ {id:'f1',title:'Zelda',category:'Jeux vidéo',soldAt:'2026-12-01',receivedAmount:20,paidAt:'2026-12-05'},
+ {id:'f2',title:'Mario',category:'jeux  VIDEO',soldAt:'2026-12-02',receivedAmount:30,lifecycle:{status:'annulation'}},
+ {id:'f3',title:'Pull',category:'Vêtements',soldAt:'2026-12-03',financialStatus:'pending'},
+ {id:'f4',title:'Divers',soldAt:'2026-12-04',receivedAmount:5}]);
+const filterIds=f=>S.filterSales(filterRows,f).map(s=>s.id);
+test('catégories des ventes : casse, accents et espaces regroupés, « Sans catégorie » en dernier',()=>assert.deepEqual(S.saleCategories(filterRows).map(c=>[c.label,c.count]),[['Jeux vidéo',2],['Vêtements',1],['Sans catégorie',1]]));
+test('filtre des ventes par catégorie, y compris sans catégorie',()=>{assert.deepEqual(filterIds({category:S.categoryKey('JEUX VIDÉO')}),['f1','f2']);assert.deepEqual(filterIds({category:S.NO_CATEGORY}),['f4']);assert.deepEqual(filterIds({}),['f1','f2','f3','f4']);assert.notEqual(S.categoryKey('sans'),S.NO_CATEGORY)});
+test('filtres des ventes cumulés : après-vente, versement, texte et dates',()=>{assert.deepEqual(filterIds({lifecycle:'annulation'}),['f2']);assert.deepEqual(filterIds({status:'pending'}),['f3']);assert.deepEqual(filterIds({category:S.categoryKey('jeux vidéo'),lifecycle:'conclue'}),['f1']);assert.deepEqual(filterIds({q:' vêtements '}),['f3']);assert.deepEqual(filterIds({from:'2026-12-05'}),['f1'])});
+
+test('une vente illisible n’est pas effacée par une écriture',()=>{
+ const bad={id:'x1',title:'À réparer',soldAt:'2026-99-01'},raw=[{id:'ok',title:'A',soldAt:'2026-12-01'},bad,null];
+ const list=S.normalizeCollection(raw);assert.equal(list.length,1);
+ assert.deepEqual(S.withUnreadable(list,raw).at(-1),bad);assert.equal(S.withUnreadable(list,raw).length,2);
+ assert.equal(S.withUnreadable(list,undefined),list);
+});
+test('une vente illisible ne casse ni l’Accueil ni le rapport du mois',()=>{
+ const D=require('../dashboard-lib.js'),R=require('../report-lib.js');
+ const rows=[{id:'ok',title:'A',soldAt:'2026-12-01',receivedAmount:20,purchaseCost:5,platformFees:0,shippingCost:0},{id:'x',title:'B',soldAt:'2026-12-10',paidAt:'2026-12-01',receivedAmount:9}];
+ assert.equal(S.summarize(rows).salesCount,1);assert.equal(S.monthlyHistory(rows,{},12).months.length,1);S.monthlyComparison(rows,'2026-12');S.analyzeTimeToSale(rows,{});
+ assert.equal(D.monthSummary({sales:rows,month:'2026-12'}).salesCount,1);assert.ok(R.monthlyReport({month:'2026-12',sales:rows,expenses:[],goals:{},items:[]}));
+});

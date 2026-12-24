@@ -15,7 +15,7 @@
     <div class="brand"><img src="icons/icon32.png" alt="" width="24" height="24"><span>Mes annonces</span></div>
     <nav class="sites" aria-label="Plateformes">
       <button class="site on" data-site="vinted">Vinted</button>
-      <button class="site" data-site="lbc" disabled title="Prochaine étape : il faut d’abord une capture HAR de Leboncoin">Leboncoin <small>bientôt</small></button>
+      <button class="site" data-site="lbc">Leboncoin</button>
     </nav>
     <div class="account">
       <div class="account-id">
@@ -65,6 +65,7 @@
     <button class="tab" role="tab" data-tab="listings" aria-selected="false">📦 Annonces</button>
     <button class="tab" role="tab" data-tab="analytics" aria-selected="false">📊 Analyse</button>
     <button class="tab" role="tab" data-tab="operations" aria-selected="false">🎯 Opérations</button>
+    <button class="tab" role="tab" data-tab="lbc" aria-selected="false">🟠 Leboncoin</button>
     <button id="sales-toggle" class="tab" role="tab" data-tab="sales" aria-selected="false">💶 Ventes</button>
     <button class="tab" role="tab" data-tab="customers" aria-selected="false">👥 Acheteurs</button>
     <button class="tab" role="tab" data-tab="expenses" aria-selected="false">🧾 Dépenses</button>
@@ -94,6 +95,11 @@
     <!-- 🎯 Centre de contrôle : interventions uniquement, sans recopier les tableaux de bord -->
     <div class="pane" data-pane="operations">
       <section id="operations-app" class="operations-app" aria-label="Centre de contrôle des opérations"></section>
+    </div>
+
+    <!-- 🟠 Leboncoin : préparation et suivi, aucune requête vers Leboncoin -->
+    <div class="pane" data-pane="lbc">
+      <section id="lbc-app" class="sales-app lbc-app" aria-label="Annonces Leboncoin"></section>
     </div>
 
     <!-- 💶 Ventes -->
@@ -287,6 +293,23 @@
     </div>
   </dialog>
 
+  <!-- Préparer une annonce pour Leboncoin -->
+  <dialog id="lbc-prep" class="lbc-dlg" aria-labelledby="lbc-prep-title">
+    <form method="dialog">
+      <h2 id="lbc-prep-title">Préparer pour Leboncoin</h2>
+      <p id="lbc-prep-status" class="muted" role="status"></p>
+      <div class="dlg-fields">
+        <label>Titre <input name="title" type="text" maxlength="200" required></label>
+        <label>Prix (€) <input name="price" type="text" inputmode="decimal"></label>
+        <label>Description <textarea name="description" rows="8" maxlength="10000"></textarea></label>
+      </div>
+      <div id="lbc-prep-photos" class="lbc-photos"></div>
+      <p id="lbc-prep-count" class="muted"></p>
+      <ul id="lbc-prep-warn" class="lbc-warn"></ul>
+      <div class="dlg-acts"><button id="lbc-prep-cancel" class="btn" type="button">Annuler</button><button name="go" class="btn primary" type="submit">Ouvrir Leboncoin</button></div>
+    </form>
+  </dialog>
+
   <!-- Échange avec une IA : export des annonces, import de ses propositions -->
   <dialog id="ai-export-dialog" aria-labelledby="ai-export-title">
     <form method="dialog">
@@ -335,6 +358,7 @@
 
   <script src="lib.js"></script>
   <script src="panel-lib.js"></script>
+  <script src="lbc-lib.js"></script> <!-- avant panel.js (cartes), backup-lib et dashboard-ui -->
   <script src="listing-tags-lib.js"></script>
   <script src="inventory-lib.js"></script>
   <script src="reminders-lib.js"></script>
@@ -369,6 +393,8 @@
   <script src="expenses-lib.js"></script>
   <script src="expenses-ui.js"></script>
   <script src="ai-lib.js"></script>
+  <script src="home-lib.js"></script> <!-- avant backup-lib et dashboard-ui -->
+  <script src="lbc-ui.js"></script>
   <script src="backup-lib.js"></script>
   <script src="backup-ui.js"></script>
   <script src="procurement-lib.js"></script>

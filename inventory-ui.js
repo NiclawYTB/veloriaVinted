@@ -18,12 +18,13 @@
     if (!root || $('.inventory-stats', root)) return;
     const items = [...(window.__vpItems || [])];
     const totals = V.summarize(items, costs);
-    for (const [value, label] of [
-      [money(totals.trackedCost), `Coût d'achat suivi (${totals.trackedCount})`],
-      [money(totals.onlineEstimatedDelta), `Écart estimé en ligne (${totals.onlineTrackedCount})`],
+    for (const [key, value, label] of [
+      ['cost', money(totals.trackedCost), `Coût d'achat suivi (${totals.trackedCount})`],
+      ['delta', money(totals.onlineEstimatedDelta), `Écart estimé en ligne (${totals.onlineTrackedCount})`],
     ]) {
       const card = document.createElement('div');
       card.className = 'stat inventory-stats';
+      card.dataset.tile = key;
       const strong = document.createElement('b');
       strong.textContent = value;
       const span = document.createElement('span');

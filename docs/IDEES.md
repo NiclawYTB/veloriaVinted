@@ -38,7 +38,7 @@ Sources : [VintedCRM](https://vintedcrm.com/fonctionnalites/), [avis VintedCRM](
 1. **Ventes réelles** : la liste des commandes/ventes, avec prix encaissé, frais et date. C'est la base de la marge vraie, des objectifs mensuels et du temps avant vente. HAR de la page « Mes commandes » ou « Ventes ».
 2. **Baisse de prix en masse** : modifier le prix d'une annonce. HAR de la modification d'un prix.
 3. **Publication d'un brouillon** : pour proposer « publier » après relecture, toujours avec un clic humain par lot.
-4. **Leboncoin** : HAR de « Mes annonces » puis HAR d'un dépôt d'annonce (voir AGENTS.md, feuille de route).
+4. **Leboncoin** (préparation et suivi faits en v1.29.0, sans requête) — pour lire les annonces du compte : HAR de « Mes annonces » puis HAR d'un dépôt d'annonce (voir AGENTS.md, feuille de route).
 5. **Offres aux favoris** : l'endpoint officiel `POST /api/v2/offers/request_options` est déjà relevé. Il manque l'envoi de l'offre. Toujours en manuel, une annonce à la fois.
 
 ### À ne pas faire

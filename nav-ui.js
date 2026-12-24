@@ -1,7 +1,7 @@
 // Onglets du panel : une rubrique visible à la fois. Chargé en dernier.
 // Événements : « vp:tab » (rubrique affichée) pour les modules, « vp:go » (aller quelque part) depuis l'Accueil.
 (() => {
-  const TABS = ['home', 'listings', 'analytics', 'operations', 'sales', 'customers', 'expenses', 'procurement', 'pricing'];
+  const TABS = ['home', 'listings', 'analytics', 'operations', 'lbc', 'sales', 'customers', 'expenses', 'procurement', 'pricing'];
   let current = null;
   let hidden = new Set(); // onglets des modules non activés dans « Mon activité » (Accueil)
   const D = self.VPDashboard;
@@ -17,6 +17,7 @@
       b.classList.toggle('on', on);
       b.setAttribute('aria-selected', String(on));
     });
+    document.querySelectorAll('.sites [data-site]').forEach((b) => b.classList.toggle('on', (b.dataset.site === 'lbc') === (tab === 'lbc')));
     document.querySelectorAll('.pane[data-pane]').forEach((p) => p.classList.toggle('on', p.dataset.pane === tab));
     if (tab === 'pricing') { const d = document.getElementById('pricing-assistant'); if (d) d.open = true; }
     document.dispatchEvent(new CustomEvent('vp:tab', { detail: { tab } }));
@@ -26,6 +27,12 @@
   document.querySelector('.tabs')?.addEventListener('click', (e) => {
     const b = e.target.closest('[data-tab]');
     if (b) setTab(b.dataset.tab);
+  });
+
+  // « Vinted / Leboncoin » dans l'en-tête : raccourcis vers l'Accueil et l'onglet Leboncoin.
+  document.querySelector('.sites')?.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-site]');
+    if (b && !b.classList.contains('on')) setTab(b.dataset.site === 'lbc' ? 'lbc' : 'home');
   });
 
   // Flèches gauche / droite pour passer d'un onglet à l'autre au clavier.

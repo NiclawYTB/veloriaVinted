@@ -68,6 +68,7 @@
     if (!s.applicable) return;
     const card = document.createElement('div');
     card.className = 'stat checklist-stats';
+    card.dataset.tile = 'checklist';
     const value = document.createElement('b');
     value.textContent = String(s.incomplete);
     const label = document.createElement('span');

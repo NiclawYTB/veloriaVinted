@@ -75,6 +75,9 @@ try {
   let [sw] = context.serviceWorkers();
   if (!sw) sw = await context.waitForEvent('serviceworker');
   const extId = new URL(sw.url()).host;
+  // Un onglet créé par l'extension doit laisser à Playwright le temps de brancher le faux Vinted avant de naviguer :
+  // sans ça, le test échouait au hasard.
+  await sw.evaluate(() => { const update = chrome.tabs.update.bind(chrome.tabs); chrome.tabs.update = async (id, o) => { if (o && o.url) await new Promise((r) => setTimeout(r, 700)); return update(id, o); }; });
   const vt = await context.newPage();
   await vt.goto('https://www.vinted.fr/');
   const now = Date.now();
