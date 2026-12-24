@@ -34,7 +34,7 @@
   }
   // Entre l'appui et le relâchement de la souris, redessiner ferait disparaître le bouton visé et perdrait le clic.
   let pressing = false, waiting = null;
-  root.addEventListener('pointerdown', () => { pressing = true; });
+  root.addEventListener('pointerdown', (e) => { if (e.button === 0) pressing = true; }); // clic droit : son relâchement peut ne jamais arriver
   for (const ev of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(ev, () => { if (pressing) setTimeout(() => { pressing = false; const w = waiting; waiting = null; if (w) render(w); }, 0); });
 
   const ACTIONS = {
@@ -200,7 +200,11 @@
     if (act === 'forget') { if (confirm('Oublier cette annonce dans Veloria ? Rien ne change sur Leboncoin.')) await save((ads) => L.removeAd(ads, id)); return; }
     if (act === 'sold') await patch(id, { status: 'sold' });
     if (act === 'sold' || act === 'sale') {
-      document.dispatchEvent(new CustomEvent('vp:sale-prefill', { detail: { itemId: r.item ? String(r.item.id) : id, title: r.title, saleAmount: r.price, platform: 'leboncoin', notes: 'Vendu sur Leboncoin' } }));
+      const d = await chrome.storage.local.get([ADS, 'vp_sales']), S = self.VPSales, ids = [id, r.item && String(r.item.id)];
+      const done = S.normalizeCollection(d.vp_sales).find((s) => ids.includes(s.itemId) && !S.isCancelled(s));
+      if (done && !confirm('Une vente de cette annonce est déjà notée (' + done.soldAt.split('-').reverse().join('/') + '). En noter une autre ?')) return;
+      const price = (L.cleanAds(d[ADS]).value[id] || r).price; // relu : le prix a pu être corrigé juste avant
+      document.dispatchEvent(new CustomEvent('vp:sale-prefill', { detail: { itemId: r.item ? String(r.item.id) : id, title: r.title, saleAmount: price, platform: 'leboncoin', notes: 'Vendu sur Leboncoin' } }));
       document.dispatchEvent(new CustomEvent('vp:go', { detail: { tab: 'sales' } }));
     }
   });

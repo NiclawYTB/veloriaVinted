@@ -8,7 +8,12 @@
   const STATUSES = { prepared: 'Préparée', online: 'En ligne', sold: 'Vendue', removed: 'Retirée' };
   const ID_RE = /^\d{1,32}$/;
   const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
-  const money = (v) => { const n = typeof v === 'string' ? Number(v.replace(/[\s€]/g, '').replace(/^(\d{1,3})((?:\.\d{3})+)(?=,|$)/, (_, a, b) => a + b.replace(/\./g, '')).replace(',', '.') || NaN) : typeof v === 'number' ? v : NaN; return Number.isFinite(n) && n >= 0 && n <= 1e6 ? Math.round(n * 100) / 100 : null; };
+  // « 25,50 », « 25.50 » (pavé numérique), « 25€50 », « 1 200 € », « 1.200,50 ». Tout le reste (« 25 50 ») est refusé, jamais deviné.
+  function readAmount(text) {
+    const m = /^(\d+|\d{1,3}(?:[ .\u00a0\u202f]\d{3})+)(?:[.,](\d{1,2})|€(\d{2}))?$/.exec(String(text).trim().replace(/\s*€$/, ''));
+    return m ? Number(m[1].replace(/\D/g, '') + '.' + (m[2] || m[3] || '0')) : NaN;
+  }
+  const money = (v) => { const n = typeof v === 'string' ? readAmount(v) : typeof v === 'number' ? v : NaN; return Number.isFinite(n) && n >= 0 && n <= 1e6 ? Math.round(n * 100) / 100 : null; };
   const clamp = (v, min, max, def) => (v !== '' && v != null && Number.isFinite(Number(v)) ? Math.min(max, Math.max(min, Math.round(Number(v)))) : def);
 
   function normalizeSettings(raw) {
@@ -154,7 +159,8 @@
       const it = currentItem(ad.itemId, byId, drafts);
       if (!it || it.status === 'draft') continue;
       const id = String(it.id);
-      if (!out[id] || out[id].updatedAt < ad.updatedAt) out[id] = { ...ad, itemId: id };
+      // Une fiche « En ligne » n'est jamais remplacée par une simple préparation.
+      if (!out[id] || (ad.status === 'online' && out[id].status === 'prepared') || (out[id].updatedAt < ad.updatedAt && !(out[id].status === 'online' && ad.status === 'prepared'))) out[id] = { ...ad, itemId: id };
       delete out[ad.itemId];
       changed = true;
     }
@@ -182,7 +188,7 @@
       .sort((a, b) => b.stale - a.stale || (b.price || 0) - (a.price || 0));
   }
 
-  const api = { DEPOSIT_URL, DEFAULTS, STATUSES, money, normalizeSettings, price, describe, buildKit, cleanKit, warnings, cleanUrl, cleanAds, patchAd, removeAd, chain, currentItem, migrate, overview, summary, candidates };
+  const api = { DEPOSIT_URL, DEFAULTS, STATUSES, readAmount, money, normalizeSettings, price, describe, buildKit, cleanKit, warnings, cleanUrl, cleanAds, patchAd, removeAd, chain, currentItem, migrate, overview, summary, candidates };
   if (isNode) module.exports = api;
   else root.VPLbc = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

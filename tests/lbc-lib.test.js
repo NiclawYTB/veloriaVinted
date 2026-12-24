@@ -101,8 +101,13 @@ test('suivi déplacé sous le nouveau numéro, seulement quand c’est sûr', ()
   assert.equal(L.migrate({ ads: ad(1), items: [it(3)], drafts }), null);
 });
 
+test('migration : une fiche en ligne n’est pas perdue au profit d’une préparation', () => {
+  const moved = L.migrate({ ads: { ...ad(1), ...ad(2, { status: 'prepared', updatedAt: 9 }) }, items: [it(2)], drafts: [{ oldId: '1', draftId: '2' }] });
+  assert.deepEqual([Object.keys(moved), moved[2].status], [['2'], 'online']);
+});
+
 test('prix tapés à la française et hashtags collés', () => {
-  assert.deepEqual(['45 €', '1.200', '1 200,50', '12.5', '1.200,50 €', '-3', '1,2,3'].map(L.money), [45, 1200, 1200.5, 12.5, 1200.5, null, null]);
+  assert.deepEqual(['45 €', '1.200', '1 200,50', '12.5', '25.50', '1.200,50 €', '25€50', '25 50', '25€5', '-3', '1,2,3'].map(L.money), [45, 1200, 1200.5, 12.5, 25.5, 1200.5, 25.5, null, null, null, null]);
   assert.equal(L.describe('Manette #ps4#manette#sony', {}), 'Manette');
 });
 
