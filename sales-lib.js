@@ -43,16 +43,18 @@ function isCancelled(raw){return normalizeSale(raw).lifecycle.status==='annulati
 // Montant réellement gardé : versement reçu moins remboursements effectués ; inconnu tant que rien n'est reçu.
 function effectiveRevenue(raw){const s=normalizeSale(raw);return s.financialStatus==='received'&&s.receivedAmount!=null?round(Math.max(0,s.receivedAmount-s.lifecycle.refundedAmount)):null}function confirmRestock(raw,records,quantity,at=new Date().toISOString()){const s=normalizeSale(raw),l=s.lifecycle;if(l.status!=='retour_recu'&&l.status!=='dossier_cloture')throw Error('Confirme d’abord la réception du retour.');if(!['recu','inspecte','recuperable'].includes(l.returnState))throw Error('Confirme explicitement que le retour a bien été reçu.');if(l.returnState==='non_recuperable')throw Error('Article non récupérable.');if(l.restock.applied)throw Error('Ce retour a déjà été remis en stock.');if(!s.itemId)throw Error('Identifiant article manquant.');const q=Number(quantity);if(!Number.isSafeInteger(q)||q<1||q>s.quantity)throw Error('Quantité récupérable invalide.');const stock=records&&typeof records==='object'?records:{},old=stock[s.itemId]||{},n=Number(old.quantity||0);if(!Number.isSafeInteger(n)||n<0||n+q>1000000)throw Error('Quantité de stock invalide.');const updatedStock={...stock,[s.itemId]:{...old,sku:old.sku||s.sku||'VL-'+s.itemId,quantity:n+q}},restock={confirmedAt:at,quantity:q,itemId:s.itemId,applied:true};return {sale:normalizeSale({...s,lifecycle:{...l,restock}}),stock:updatedStock}}
 function calculate(raw){const s=normalizeSale(raw),revenue=effectiveRevenue(s),feesKnown=s.actualFees!=null||(s.platformFees!=null&&s.shippingCost!=null),feesTotal=s.actualFees!=null?s.actualFees:feesKnown?round(s.platformFees+s.shippingCost):null,profit=revenue!=null&&s.purchaseCost!=null&&feesKnown?round(revenue-s.purchaseCost-feesTotal):null;return {revenue,itemCost:s.purchaseCost,feesTotal,profit,marginPercent:profit!=null&&revenue>0?round(profit/revenue*100):null,roiPercent:profit!=null&&s.purchaseCost>0?round(profit/s.purchaseCost*100):null,complete:profit!=null}}
-function summarize(rows){const list=(Array.isArray(rows)?rows:[]).map(normalizeSale).filter(s=>!isCancelled(s)).map(s=>({sale:s,calc:calculate(s)})),known=list.filter(x=>x.calc.profit!=null),received=list.filter(x=>x.calc.revenue!=null);return {salesCount:list.length,revenue:round(received.reduce((a,x)=>a+x.calc.revenue,0)),receivedCount:received.length,unknownReceiptCount:list.length-received.length,knownProfit:round(known.reduce((a,x)=>a+x.calc.profit,0)),completeCount:known.length,incompleteCount:list.length-known.length}}
+function summarize(rows){const list=readable(rows).filter(s=>!isCancelled(s)).map(s=>({sale:s,calc:calculate(s)})),known=list.filter(x=>x.calc.profit!=null),received=list.filter(x=>x.calc.revenue!=null);return {salesCount:list.length,revenue:round(received.reduce((a,x)=>a+x.calc.revenue,0)),receivedCount:received.length,unknownReceiptCount:list.length-received.length,knownProfit:round(known.reduce((a,x)=>a+x.calc.profit,0)),completeCount:known.length,incompleteCount:list.length-known.length}}
 function median(values){if(!values.length)return null;const a=values.slice().sort((x,y)=>x-y),m=Math.floor(a.length/2);return a.length%2?a[m]:round((a[m-1]+a[m])/2)}
 function analyzeTimeToSale(rows,filters={}){
- const all=(Array.isArray(rows)?rows:[]).map(normalizeSale).filter(s=>!isCancelled(s)&&(!filters.from||s.soldAt>=filters.from)&&(!filters.to||s.soldAt<=filters.to));
+ const all=readable(rows).filter(s=>!isCancelled(s)&&(!filters.from||s.soldAt>=filters.from)&&(!filters.to||s.soldAt<=filters.to));
  const measured=all.filter(s=>s.listedAt).map(s=>({sale:s,days:Math.round((Date.parse(s.soldAt+'T00:00:00Z')-Date.parse(s.listedAt+'T00:00:00Z'))/86400000)}));
  const values=measured.map(x=>x.days),groups=new Map();
  for(const x of measured){const name=x.sale.category||'Sans catégorie',g=groups.get(name)||[];g.push(x.days);groups.set(name,g)}
  return {measuredCount:values.length,missingDateCount:all.length-measured.length,averageDays:values.length?round(values.reduce((a,b)=>a+b,0)/values.length):null,medianDays:median(values),minDays:values.length?Math.min(...values):null,maxDays:values.length?Math.max(...values):null,byCategory:[...groups.entries()].map(([category,days])=>({category,count:days.length,averageDays:round(days.reduce((a,b)=>a+b,0)/days.length),medianDays:median(days)})).sort((a,b)=>b.count-a.count||a.category.localeCompare(b.category,'fr'))};
 }
 function findDuplicate(rows,candidate){const n=normalizeSale(candidate);if(!n.itemId)return null;return (rows||[]).find(raw=>{const s=normalizeSale(raw);return s.id!==n.id&&s.itemId===n.itemId&&s.soldAt===n.soldAt&&s.receivedAmount===n.receivedAmount})||null}
+// Pour les calculs : une vente illisible est ignorée, elle n'arrête pas l'Accueil ni le rapport.
+function readable(rows){return (Array.isArray(rows)?rows:[]).flatMap(raw=>{try{return [normalizeSale(raw)]}catch(_){return []}})}
 function normalizeCollection(value){if(!Array.isArray(value))return [];const seen=new Set(),out=[];for(const raw of value){try{const s=normalizeSale(raw);if(!seen.has(s.id)){seen.add(s.id);out.push(s)}}catch(_){}}return out}
 // Une vente illisible (date impossible, versement avant la vente…) n'est pas affichée, mais jamais effacée : toute écriture la reprend.
 function withUnreadable(sales,stored){
@@ -62,7 +64,7 @@ function withUnreadable(sales,stored){
 function normalizeGoals(raw={}){if(!raw||typeof raw!=='object'||Array.isArray(raw))throw Error('Objectifs invalides.');const out={};for(const k of ['salesCount','revenue','profit']){const v=raw[k];if(v==null||String(v).trim()===''){out[k]=null;continue}const n=amount(v);if(n==null||n<=0||(k==='salesCount'&&!Number.isInteger(n)))throw Error('Objectif invalide : '+k+'.');out[k]=n}return out}
 function monthlyProgress(rows,goals,month){
  if(typeof month!=='string'||!/^[0-9]{4}-(0[1-9]|1[0-2])$/.test(month))throw Error('Mois invalide.');
- const targets=normalizeGoals(goals),list=(Array.isArray(rows)?rows:[]).map(normalizeSale).filter(s=>s.soldAt.slice(0,7)===month),summary=summarize(list);
+ const targets=normalizeGoals(goals),list=readable(rows).filter(s=>s.soldAt.slice(0,7)===month),summary=summarize(list);
  const progress={salesCount:targets.salesCount==null?null:round(summary.salesCount/targets.salesCount*100),revenue:targets.revenue==null||summary.unknownReceiptCount>0?null:round(summary.revenue/targets.revenue*100),profit:targets.profit==null||summary.completeCount===0?null:round(summary.knownProfit/targets.profit*100)};
  return {month,salesCount:summary.salesCount,revenue:summary.revenue,knownProfit:summary.knownProfit,completeProfitCount:summary.completeCount,incompleteProfitCount:summary.incompleteCount,unknownReceiptCount:summary.unknownReceiptCount,goals:targets,progress};
 }
@@ -103,7 +105,7 @@ function shiftMonth(month,offset){
  return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0');
 }
 function monthlyComparison(rows,month){
- const previousMonth=shiftMonth(month,-1),all=(Array.isArray(rows)?rows:[]).map(normalizeSale);
+ const previousMonth=shiftMonth(month,-1),all=readable(rows);
  const summarizeMonth=m=>summarize(all.filter(s=>s.soldAt.slice(0,7)===m));
  const current=summarizeMonth(month),previous=summarizeMonth(previousMonth);
  const profitComparable=(current.salesCount===0||current.incompleteCount===0)&&(previous.salesCount===0||previous.incompleteCount===0); const delta={salesCount:current.salesCount-previous.salesCount,revenue:current.unknownReceiptCount||previous.unknownReceiptCount?null:round(current.revenue-previous.revenue),knownProfit:profitComparable?round(current.knownProfit-previous.knownProfit):null};
@@ -111,7 +113,7 @@ function monthlyComparison(rows,month){
 }
 function monthlyHistory(rows,goals={},limit=12){
  if(!Number.isSafeInteger(limit)||limit<1||limit>120)throw Error('Limite d’historique invalide.');
- const all=(Array.isArray(rows)?rows:[]).map(normalizeSale),months=[...new Set(all.map(s=>s.soldAt.slice(0,7)))].sort().reverse().slice(0,limit);
+ const all=readable(rows),months=[...new Set(all.map(s=>s.soldAt.slice(0,7)))].sort().reverse().slice(0,limit);
  const history=months.map(month=>monthlyProgress(all,goals,month));
  const comparable=history.filter(x=>x.completeProfitCount>0);
  const bestProfitMonth=comparable.reduce((best,item)=>!best||item.knownProfit>best.knownProfit?item:best,null);
