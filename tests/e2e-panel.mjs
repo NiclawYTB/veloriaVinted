@@ -488,6 +488,17 @@ try {
   await sw.evaluate(async () => { const { vp_sales } = await chrome.storage.local.get('vp_sales'); await chrome.storage.local.set({ vp_sales: vp_sales.map((s) => (s.id === 'sale-1' ? { ...s, notes: 'écriture d’un autre bloc' } : s)) }); });
   await panel.waitForTimeout(300);
   check('filtres ventes : filtre et saisie gardés après une écriture', await panel.inputValue('#sale-lifecycle-filter') === 'remboursement_effectue' && await visibleSales() === filteredCount && await panel.inputValue('#sale-form [name="title"]') === 'Saisie en cours');
+  // Panel resté ouvert toute la nuit : la date proposée doit être celle du jour, pas celle de l'ouverture.
+  await panel.evaluate(() => { const real = Date; window.__date = real; window.Date = class extends real { constructor(...a) { super(...(a.length ? a : [real.now() + 3 * 864e5])); } }; });
+  await sw.evaluate(async () => { const { vp_sales } = await chrome.storage.local.get('vp_sales'); await chrome.storage.local.set({ vp_sales: [...vp_sales, { id: 'illisible', title: 'Vente abîmée', soldAt: '2026-99-99' }] }); });
+  await panel.waitForTimeout(300);
+  const dates = await panel.evaluate(() => { const d = new window.__date(Date.now() + 3 * 864e5); window.Date = window.__date; return [document.querySelector('#sale-form').elements.soldAt.value, d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')]; });
+  check('ventes : la date proposée suit le jour, la saisie reste', dates[0] === dates[1] && await panel.inputValue('#sale-form [name="title"]') === 'Saisie en cours', dates.join(' / '));
+  await panel.click('[data-tab="home"]'); await panel.click('[data-tab="sales"]'); await panel.waitForTimeout(400);
+  check('ventes : une vente illisible n’est pas effacée en ouvrant l’onglet', await sw.evaluate(() => chrome.storage.local.get('vp_sales').then((x) => x.vp_sales.some((s) => s.id === 'illisible'))));
+  await sw.evaluate(async () => { const { vp_sales } = await chrome.storage.local.get('vp_sales'); await chrome.storage.local.set({ vp_sales: vp_sales.filter((s) => s.id !== 'illisible') }); });
+  await panel.waitForTimeout(300);
+  await panel.selectOption('#sale-lifecycle-filter', 'remboursement_effectue');
   await panel.screenshot({ path: process.env.SHOT_SALES || path.join(tmpdir(), 'vp-filtres-ventes.png'), fullPage: true });
   await panel.locator('#sale-form [name="title"]').fill('');
   await panel.click('[data-clear-filters]');
