@@ -42,6 +42,7 @@
     const stored = await chrome.storage.local.get(B.KEYS);
     const date = new Date().toISOString().slice(0, 10);
     download(B.createFullBackup(stored, { extensionVersion: version() }), 'veloria-sauvegarde-complete-' + date + '.json');
+    document.dispatchEvent(new CustomEvent('vp:backup-done')); // date notée par health-ui.js
     say('Sauvegarde complète téléchargée : prix d’achat, stock, ventes, objectifs, assistant de prix et préférences. Elle ne contient ni tes annonces ni tes identifiants Vinted.');
   });
 
