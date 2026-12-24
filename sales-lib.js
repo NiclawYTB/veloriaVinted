@@ -1,6 +1,9 @@
 (function(root){
 const RESERVED=new Set(['__proto__','constructor','prototype']);
 const FINANCIAL_STATUSES=new Set(['concluded','pending','received']);
+// Vente en lot (sales-bundle-lib.js) : simple lien entre les articles d'une même transaction ; null pour une vente seule ou un lien illisible.
+const BUNDLE_METHODS=['equal','proportional'];
+function normalizeBundle(raw){if(!raw||typeof raw!=='object'||Array.isArray(raw))return null;const id=String(raw.id||'').trim(),size=Number(raw.size);return id&&id.length<=128&&BUNDLE_METHODS.includes(raw.method)&&Number.isSafeInteger(size)&&size>=2&&size<=1000?{id,method:raw.method,size}:null}
 const round=n=>Math.round((n+Number.EPSILON)*100)/100;
 function amount(v){if(v==null||String(v).trim()==='')return null;const n=Number(String(v).trim().replace(',','.'));if(!Number.isFinite(n)||n<0||n>1000000000)return null;return round(n)}
 function validDate(v){if(typeof v!=='string'||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(v))return false;const d=new Date(v+'T00:00:00.000Z');return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===v}
@@ -23,7 +26,7 @@ function normalizeSale(raw){
  const quantity=raw.quantity==null||String(raw.quantity).trim()===''?1:Number(raw.quantity);
  if(!Number.isSafeInteger(quantity)||quantity<1||quantity>1000000)throw Error('Quantité vendue invalide.');
  const lifecycle=normalizeLifecycle(raw.lifecycle,{receivedAmount,createdAt:raw.createdAt});
- return {id,itemId:raw.itemId==null||String(raw.itemId).trim()==''?null:String(raw.itemId).trim().slice(0,128),sku:String(raw.sku||'').trim().slice(0,64),title:String(raw.title||'').trim().slice(0,240),category:String(raw.category||'').trim().slice(0,80),listedAt,soldAt,quantity,saleAmount,financialStatus,receivedAmount,actualFees,paidAt,paymentMethod:String(raw.paymentMethod||'').trim().slice(0,80),paymentReference:String(raw.paymentReference||'').trim().slice(0,160),privateNotes:String(raw.privateNotes||'').trim().slice(0,2000),...optional,notes:String(raw.notes||'').trim().slice(0,2000),lifecycle,createdAt:raw.createdAt||new Date().toISOString()};
+ return {id,itemId:raw.itemId==null||String(raw.itemId).trim()==''?null:String(raw.itemId).trim().slice(0,128),sku:String(raw.sku||'').trim().slice(0,64),title:String(raw.title||'').trim().slice(0,240),category:String(raw.category||'').trim().slice(0,80),listedAt,soldAt,quantity,saleAmount,financialStatus,receivedAmount,actualFees,paidAt,paymentMethod:String(raw.paymentMethod||'').trim().slice(0,80),paymentReference:String(raw.paymentReference||'').trim().slice(0,160),privateNotes:String(raw.privateNotes||'').trim().slice(0,2000),...optional,notes:String(raw.notes||'').trim().slice(0,2000),lifecycle,bundle:normalizeBundle(raw.bundle),createdAt:raw.createdAt||new Date().toISOString()};
 }
 // Deux axes indépendants, sans chevauchement :
 // - versement (financialStatus) : vente conclue → paiement en attente → versement reçu ;
@@ -61,7 +64,7 @@ function toCSV(rows){
  const columns=[
   ['Date vente',s=>s.soldAt,true],['Article',s=>s.title,true],['Identifiant annonce',s=>s.itemId,true],['SKU',s=>s.sku,true],['Catégorie',s=>s.category,true],
   ['Statut financier',s=>s.financialStatus,true],['Montant vente (€)',s=>s.saleAmount,false],['Montant versé (€)',s=>s.financialStatus==='received'?s.receivedAmount:null,false],['Date versement',s=>s.paidAt,true],['Moyen de paiement',s=>s.paymentMethod,true],['Référence paiement',s=>s.paymentReference,true],['Frais constatés (€)',s=>s.actualFees,false],['Notes privées',s=>s.privateNotes,true],['Encaissé (€)',s=>s.financialStatus==='received'?s.receivedAmount:null,false],['Coût achat (€)',s=>s.purchaseCost,false],['Frais plateforme (€)',s=>s.platformFees,false],['Port (€)',s=>s.shippingCost,false],
-  ['Total frais (€)',s=>calculate(s).feesTotal,false],['Bénéfice (€)',s=>calculate(s).profit,false],['Marge (%)',s=>calculate(s).marginPercent,false],['ROI (%)',s=>calculate(s).roiPercent,false],['Notes',s=>s.notes,true]
+  ['Total frais (€)',s=>calculate(s).feesTotal,false],['Bénéfice (€)',s=>calculate(s).profit,false],['Marge (%)',s=>calculate(s).marginPercent,false],['ROI (%)',s=>calculate(s).roiPercent,false],['Notes',s=>s.notes,true],['Lot',s=>s.bundle?.id,true]
  ];
  const lines=[columns.map(([label])=>csvCell(label,{text:true})).join(';')];
  for(const raw of Array.isArray(rows)?rows:[]){const s=normalizeSale(raw);lines.push(columns.map(([,read,text])=>csvCell(read(s),{text})).join(';'))}
@@ -91,6 +94,6 @@ function monthlyHistory(rows,goals={},limit=12){
 }
 
 function financialSummary(rows,filters={}){const all=normalizeCollection(rows).filter(s=>!isCancelled(s)&&(!filters.from||s.soldAt>=filters.from)&&(!filters.to||s.soldAt<=filters.to)),pending=all.filter(s=>s.financialStatus==='concluded'||s.financialStatus==='pending'),received=all.filter(s=>s.financialStatus==='received'&&s.receivedAmount!=null),expectedRows=all.filter(s=>s.saleAmount!=null),expected=expectedRows.reduce((n,s)=>n+s.saleAmount,0),collected=received.reduce((n,s)=>n+effectiveRevenue(s),0);return {salesCount:all.length,pendingCount:pending.length,receivedCount:received.length,refundPendingCount:all.filter(s=>s.lifecycle.status==='remboursement_en_attente').length,refundedCount:all.filter(s=>s.lifecycle.refundedAmount>0).length,refundedAmount:round(all.reduce((n,s)=>n+s.lifecycle.refundedAmount,0)),expectedAmount:expectedRows.length?round(expected):null,collectedAmount:received.length?round(collected):null,discrepancies:received.filter(s=>s.saleAmount!=null&&round(s.saleAmount-s.receivedAmount)!==0).map(s=>({id:s.id,expected:s.saleAmount,received:s.receivedAmount,difference:round(s.receivedAmount-s.saleAmount)})),incompleteCount:all.filter(s=>s.saleAmount==null||(s.financialStatus==='received'&&!s.paidAt)).length};}
-const api={amount,validDate,FINANCIAL_STATUSES,normalizeSale,normalizeLifecycle,updateLifecycle,confirmRestock,isCancelled,effectiveRevenue,SALE_STATUSES,RETURN_STATES,calculate,summarize,financialSummary,analyzeTimeToSale,normalizeGoals,monthlyProgress,shiftMonth,monthlyComparison,monthlyHistory,findDuplicate,normalizeCollection,toCSV};
+const api={BUNDLE_METHODS,amount,validDate,FINANCIAL_STATUSES,normalizeSale,normalizeLifecycle,updateLifecycle,confirmRestock,isCancelled,effectiveRevenue,SALE_STATUSES,RETURN_STATES,calculate,summarize,financialSummary,analyzeTimeToSale,normalizeGoals,monthlyProgress,shiftMonth,monthlyComparison,monthlyHistory,findDuplicate,normalizeCollection,toCSV};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.VPSales=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
