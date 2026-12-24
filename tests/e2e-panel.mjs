@@ -101,11 +101,24 @@ try {
   await panel.waitForFunction(() => !document.querySelector('#dash .dash-month'));
   const dashPrefs = await sw.evaluate(() => chrome.storage.local.get('vp_ui').then((x) => x.vp_ui.dashboardWidgets));
   check('personnalisation : bloc Ce mois-ci masqué et préférence mémorisée', dashPrefs && dashPrefs.month === false);
-  await panel.locator('.dash-customize summary').click();
+  check('personnalisation : le volet reste ouvert après un choix', await panel.locator('[data-dashboard-widget="month"]').isVisible());
   await panel.locator('[data-dashboard-widget="month"]').check();
   await panel.waitForSelector('#dash .dash-month');
+  // Lignes « À faire » et tuiles : masquées sans rien effacer.
+  const hide = async (key) => { await panel.locator(`[data-home-key="${key}"]`).uncheck(); await panel.waitForFunction(async (k) => ((await chrome.storage.local.get('vp_home')).vp_home || []).includes(k), key); };
+  await hide('todo:stale'); await hide('tile:value'); await hide('month:revenue');
+  await panel.waitForFunction(() => !document.querySelector('[data-todo="stale"]') && document.querySelector('[data-tile="value"]').hidden);
+  check('personnalisation : ligne « À faire » et chiffres masqués, le reste intact', !(await panel.locator('[data-tile="value"]').isVisible()) && await panel.locator('[data-tile="online"]').isVisible() && await panel.locator('[data-todo="drafts"]').isVisible() && !/Encaissé/.test(await panel.textContent('#dash .dash-month')));
+  await panel.waitForTimeout(400);
+  if (process.env.SHOT_DIR) await panel.screenshot({ path: path.join(process.env.SHOT_DIR, 'accueil.png') });
+  await panel.reload(); await panel.waitForSelector('[data-tile="stock"]', { state: 'attached' }); await panel.waitForSelector('#dash .dash-todo');
+  check('personnalisation : choix gardés après réouverture, même quand les tuiles sont redessinées', !(await panel.locator('[data-tile="value"]').isVisible()) && await panel.locator('[data-todo="stale"]').count() === 0);
   await panel.locator('.dash-customize summary').click();
+  for (const box of await panel.locator('[data-home-key^="todo:"]').evaluateAll((l) => l.filter((x) => x.checked).map((x) => x.dataset.homeKey))) await hide(box);
+  await panel.waitForFunction(() => /lignes masquées ont quelque chose/.test(document.querySelector('.dash-todo').textContent));
+  check('personnalisation : tout masqué, l’Accueil n’annonce pas « tout est à jour »', !/tout est à jour/.test(await panel.textContent('.dash-todo')));
   await panel.locator('[data-dashboard-reset]').click();
+  await panel.waitForFunction(async () => !(await chrome.storage.local.get('vp_home')).vp_home && document.querySelector('[data-todo="stale"]') && !document.querySelector('[data-tile="value"]').hidden);
   await panel.waitForFunction(async () => !(await chrome.storage.local.get('vp_ui')).vp_ui.dashboardWidgets);
   check('personnalisation : réinitialisation des blocs', await sw.evaluate(() => chrome.storage.local.get('vp_ui').then((x) => !x.vp_ui.dashboardWidgets)));
   // « Mon activité » : par défaut l'essentiel Vinted seulement ; les modules s'activent par une case.

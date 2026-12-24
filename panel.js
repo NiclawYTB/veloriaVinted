@@ -151,14 +151,14 @@
     const gainTot = base && base.totals ? s.views - base.totals.views : null;
     const favTot = base && base.totals ? s.favourites - base.totals.favourites : null;
     const tiles = [
-      [s.online, 'En ligne'],
-      [P.money(s.value), 'Valeur en ligne'],
-      [fmt(s.views), 'Vues (en ligne)', gainTot, sparkline(snaps.map((x) => x.totals && x.totals.views))],
-      [fmt(s.favourites), 'Favoris (en ligne)', favTot],
-      [staleN, `Endormies (${ui.staleDays} j et +)`, null, null, staleN ? 'warn' : ''],
-      [s.draft, 'Brouillons'], [s.reserved, 'Réservées'], [s.sold, 'Vendues'],
+      ['online', s.online, 'En ligne'],
+      ['value', P.money(s.value), 'Valeur en ligne'],
+      ['views', fmt(s.views), 'Vues (en ligne)', gainTot, sparkline(snaps.map((x) => x.totals && x.totals.views))],
+      ['favourites', fmt(s.favourites), 'Favoris (en ligne)', favTot],
+      ['stale', staleN, `Endormies (${ui.staleDays} j et +)`, null, null, staleN ? 'warn' : ''],
+      ['draft', s.draft, 'Brouillons'], ['reserved', s.reserved, 'Réservées'], ['sold', s.sold, 'Vendues'],
     ];
-    $('#stats').innerHTML = tiles.map(([v, l, d, spark, cls]) => `<div class="stat ${cls || ''}"><b>${esc(v)}</b><span>${l}</span>${
+    $('#stats').innerHTML = tiles.map(([key, v, l, d, spark, cls]) => `<div class="stat ${cls || ''}" data-tile="${key}"><b>${esc(v)}</b><span>${l}</span>${
       d != null ? `<em class="${d >= 0 ? 'up' : 'down'}" title="depuis ${esc(ago(base.at))}">${esc(signed(d))}</em>` : ''}${spark || ''}</div>`).join('');
 
     $('#brands-body').innerHTML = brandsTable(items);
