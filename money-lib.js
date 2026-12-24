@@ -76,7 +76,7 @@
     if (known.vinted < MIN_SALES || known.leboncoin < MIN_SALES) return { status: 'insufficient', known, min: MIN_SALES };
     const best = (read) => (cents(read(v)) === cents(read(l)) ? null : read(v) > read(l) ? 'vinted' : 'leboncoin');
     // Moins de 10 % d'écart sur quelques ventes ne veut rien dire : pas de gagnant.
-    const a = v.averageProfit.value, b = l.averageProfit.value, close = Math.abs(a - b) < 0.1 * Math.max(Math.abs(a), Math.abs(b));
+    const a = v.averageProfit.value, b = l.averageProfit.value, close = cents(a) !== cents(b) && Math.abs(a - b) < 0.1 * Math.max(Math.abs(a), Math.abs(b));
     const winner = close ? null : best((r) => r.averageProfit.value);
     return { status: winner ? 'winner' : close ? 'close' : 'tie', winner, totalWinner: best((r) => r.profitTotal), known, min: MIN_SALES };
   }

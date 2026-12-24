@@ -74,6 +74,8 @@ try {
   await panel.waitForSelector('[data-todo="repricing"]');
   check('Accueil : 3 annonces dont le prix est à revoir', /3\s*annonces dont le prix est à revoir/.test(await panel.textContent('[data-todo="repricing"]')), await panel.textContent('.dash-todo'));
   await panel.click('[data-todo="repricing"]');
+  await panel.waitForTimeout(400);
+  check('Accueil : « prix à revoir » amène à la liste, pas en haut de la page', await panel.evaluate(() => { const r = document.querySelector('#repricing-app').getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight / 2; }));
   await panel.waitForSelector('#rp-due [data-rp-id]');
   check('la ligne de l’Accueil ouvre l’onglet Prix, au-dessus de l’assistant', await panel.evaluate(() => document.body.dataset.tab === 'pricing' && !!(document.querySelector('#repricing-app').compareDocumentPosition(document.querySelector('#pricing-assistant')) & Node.DOCUMENT_POSITION_FOLLOWING)));
 
