@@ -66,3 +66,10 @@ const filterIds=f=>S.filterSales(filterRows,f).map(s=>s.id);
 test('catégories des ventes : casse, accents et espaces regroupés, « Sans catégorie » en dernier',()=>assert.deepEqual(S.saleCategories(filterRows).map(c=>[c.label,c.count]),[['Jeux vidéo',2],['Vêtements',1],['Sans catégorie',1]]));
 test('filtre des ventes par catégorie, y compris sans catégorie',()=>{assert.deepEqual(filterIds({category:S.categoryKey('JEUX VIDÉO')}),['f1','f2']);assert.deepEqual(filterIds({category:S.NO_CATEGORY}),['f4']);assert.deepEqual(filterIds({}),['f1','f2','f3','f4']);assert.notEqual(S.categoryKey('sans'),S.NO_CATEGORY)});
 test('filtres des ventes cumulés : après-vente, versement, texte et dates',()=>{assert.deepEqual(filterIds({lifecycle:'annulation'}),['f2']);assert.deepEqual(filterIds({status:'pending'}),['f3']);assert.deepEqual(filterIds({category:S.categoryKey('jeux vidéo'),lifecycle:'conclue'}),['f1']);assert.deepEqual(filterIds({q:' vêtements '}),['f3']);assert.deepEqual(filterIds({from:'2026-12-05'}),['f1'])});
+
+test('une vente illisible n’est pas effacée par une écriture',()=>{
+ const bad={id:'x1',title:'À réparer',soldAt:'2026-99-01'},raw=[{id:'ok',title:'A',soldAt:'2026-12-01'},bad,null];
+ const list=S.normalizeCollection(raw);assert.equal(list.length,1);
+ assert.deepEqual(S.withUnreadable(list,raw).at(-1),bad);assert.equal(S.withUnreadable(list,raw).length,2);
+ assert.equal(S.withUnreadable(list,undefined),list);
+});

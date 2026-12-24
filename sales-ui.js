@@ -8,13 +8,15 @@ let sales=[],items=[],costs={},stock={},goals={salesCount:null,revenue:null,prof
 const emptyFilters=()=>({q:'',status:'',lifecycle:'',category:'',from:'',to:''});
 const FILTER_INPUTS={q:'sale-search',status:'sale-status-filter',lifecycle:'sale-lifecycle-filter',category:'sale-category-filter',from:'sale-from',to:'sale-to'};
 let filters=emptyFilters();
-async function persist(){await chrome.storage.local.set({[KEY]:sales})}
+async function persist(){const stored=(await chrome.storage.local.get(KEY))[KEY];await chrome.storage.local.set({[KEY]:S.withUnreadable(sales,stored)})}
 async function load(){const d=await chrome.storage.local.get([KEY,'vp_cache',COSTS,STOCK,GOALS,CATEGORIES]);filters=emptyFilters();categories=d[CATEGORIES]&&typeof d[CATEGORIES]==='object'?d[CATEGORIES]:{};sales=S.normalizeCollection(d[KEY]);items=d.vp_cache&&Array.isArray(d.vp_cache.items)?d.vp_cache.items:[];costs=d[COSTS]||{};stock=d[STOCK]||{};try{goals=S.normalizeGoals(d[GOALS]||{})}catch(_){goals={salesCount:null,revenue:null,profit:null}}await persist();render()}
 function takeDraft(){
  const form=$('#sale-form');if(!form)return null;
  const active=document.activeElement,inForm=form.contains(active),id=Object.values(FILTER_INPUTS).includes(active?.id)?active.id:null;
  let caret=null;try{caret=active.selectionStart}catch(_){}
- return {values:Object.fromEntries(new FormData(form).entries()),item:$('#sale-item').value,focus:inForm&&(active.name||active.id)||null,id,caret};
+ // Seulement ce qui a été touché : la date proposée doit rester celle du jour, même si le panel est ouvert depuis hier.
+ const touched=[...form.elements].filter(el=>el.name&&(el.tagName==='SELECT'?el.selectedIndex!==Math.max(0,[...el.options].findIndex(o=>o.defaultSelected)):el.value!==el.defaultValue));
+ return {values:Object.fromEntries(touched.map(el=>[el.name,el.value])),item:$('#sale-item').value,focus:inForm&&(active.name||active.id)||null,id,caret};
 }
 function restoreDraft(draft){
  const form=$('#sale-form');if(!draft||!form)return;
