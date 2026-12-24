@@ -143,6 +143,26 @@ try {
   check('objectif changé : la liste est recalculée', (await store('vp_sourcing')).settings.minRoi === 200);
   await panel.fill('#src-minRoi', '50'); await panel.press('#src-minRoi', 'Tab');
 
+  // Clic juste après la saisie de l'objectif : l'écriture arrive entre l'appui et le relâchement.
+  await panel.fill('#src-name', ''); await panel.click('#src-reset');
+  for (const [goal, hold] of [['11', 90], ['12', 200]]) {
+    const b = panel.locator(`${row} [data-src-act=edit]`);
+    await b.scrollIntoViewIfNeeded();
+    await panel.locator('#src-minProfit').evaluate((x) => x.focus({ preventScroll: true }));
+    await panel.keyboard.press('Control+A'); await panel.keyboard.type(goal);
+    const r = await b.boundingBox();
+    await panel.mouse.move(r.x + 5, r.y + 5); await panel.mouse.down(); await panel.waitForTimeout(hold); await panel.mouse.up();
+    await panel.waitForTimeout(300);
+    check(`objectif tapé puis « Modifier », appui de ${hold} ms : clic pas perdu, objectif enregistré, liste à jour`, await panel.locator('#src-editing').isVisible() && (await store('vp_sourcing')).settings.minProfit === Number(goal) && /maximum/.test(await text(row)));
+    await panel.click('#src-reset');
+  }
+  await panel.fill('#src-minProfit', '10'); await panel.press('#src-minProfit', 'Tab');
+  await panel.fill('#src-ask', '25 50');
+  check('« 25 50 » : erreur près du champ, jamais 2 550 €', /illisible/.test(await text('#src-ask-err')) && await kind() === 'none');
+  await panel.fill('#src-ask', '25€50'); await panel.fill('#src-resale', '1 200');
+  check('« 25€50 » lu 25,50 € et « 1 200 » lu 1 200 €', await text('[data-src-out=profit]') === '1 174,50 €', await text('#src-numbers'));
+  await panel.fill('#src-name', 'En cours');
+
   accept = false; dialogs.length = 0;
   await panel.click(`${row} [data-src-act=edit]`);
   check('Modifier : la saisie en cours n’est remplacée qu’après accord', dialogs.length === 1 && await panel.inputValue('#src-name') === 'En cours');

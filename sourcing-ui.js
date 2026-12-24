@@ -51,6 +51,16 @@
       <p id="src-list-msg" class="src-err" role="alert" hidden></p><div id="src-list"></div></section>`;
   const form = $('#src-form'), el = form.elements;
 
+  // Rien n'est redessiné entre l'appui et le relâchement : l'élément pressé disparaîtrait et le clic serait perdu.
+  let pressing = false;
+  const waiting = new Set();
+  const redraw = (fn) => { if (pressing) waiting.add(fn); else fn(); };
+  root.addEventListener('pointerdown', () => { pressing = true; });
+  const release = () => { if (pressing) setTimeout(() => { pressing = false; const todo = [...waiting]; waiting.clear(); for (const fn of todo) fn(); }, 0); };
+  for (const ev of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(ev, release);
+  // Une liste déroulante ouverte ne renvoie pas toujours de relâchement. Pas les autres champs : quitter l'objectif émet « change » pendant l'appui.
+  root.addEventListener('change', (e) => { if (e.target.tagName === 'SELECT') release(); });
+
   // ---------------------------------------------------------------- écritures, une à la fois
   let queue = Promise.resolve();
   const save = (fn) => {
@@ -140,7 +150,7 @@
       ${extra}${g.count && g.count < 3 ? `<p class="sales-hint">${caution}</p>` : ''}
       ${g.count ? `<button type="button" class="btn" data-src-use="${g.median}" data-src-from="${esc(median)}">Viser ${euro(g.median)}</button>` : ''}
       ${g.cases.length ? `<ul>${g.cases.slice(0, CASES).map(caseRow).join('')}</ul>${more > 0 ? `<p class="sales-hint">et ${plural(more, 'autre cas', 'autres cas')}, comptés aussi quand le montant est connu.</p>` : ''}` : ''}
-      ${g.near ? `<p class="sales-hint">${plural(g.near, 'cas écarté', 'cas écartés')} : autre modèle, autre type d’objet, lot ou panne.</p>` : ''}</div>`;
+      ${g.near ? `<p class="sales-hint">${plural(g.near, 'cas écarté', 'cas écartés')} : autre modèle, autre type d’objet, lot, panne ou doute.</p>` : ''}</div>`;
   }
   function renderEvidence() {
     clearTimeout(evidenceTimer);
@@ -243,13 +253,13 @@
     if (Object.keys(f.goalErrors).length) return;
     const goal = S.normalizeSettings(f.goal);
     if (JSON.stringify(goal) === JSON.stringify(state.settings)) return;
-    try { await save((s) => ({ ...S.clean(s).value, settings: goal })); renderList(); } catch (e) { message(reason(e), true); }
+    try { await save((s) => ({ ...S.clean(s).value, settings: goal })); redraw(renderList); } catch (e) { message(reason(e), true); }
   }
   form.addEventListener('input', (e) => {
     const name = e.target.name;
     if (name === 'minProfit' || name === 'minRoi') { clearTimeout(goalTimer); goalTimer = setTimeout(saveGoal, 500); } else dirty = true;
     if (name === 'status' && el.status.value === 'bought' && !el.paid.value.trim()) el.paid.value = el.ask.value;
-    if (name === 'name') { clearTimeout(evidenceTimer); evidenceTimer = setTimeout(renderEvidence, 200); }
+    if (name === 'name') { clearTimeout(evidenceTimer); evidenceTimer = setTimeout(() => redraw(renderEvidence), 200); }
     if (name === 'url') setError('url', '');
     message('');
     if (!['url', 'note'].includes(name)) renderResult();
@@ -311,12 +321,12 @@
       state = S.clean(d[KEY]).value;
       // L'objectif enregistré ne remplace pas celui que l'on est en train de taper.
       for (const k of ['minProfit', 'minRoi']) if (!goalTimer && document.activeElement !== el[k] && !el[k].hasAttribute('aria-invalid')) el[k].value = asText(state.settings[k]);
-      renderList();
+      redraw(renderList);
     }
     if (keys.includes('vp_sales') || keys.includes('vp_cache')) {
       const c = d.vp_cache || {}, items = Array.isArray(c.items) ? c.items : [];
       prepared = S.prepare(d.vp_sales, items); partial = !!c.partial; noItems = !items.length; noSales = !prepared.sales.length;
-      renderEvidence();
+      redraw(renderEvidence);
     }
     renderResult();
   }

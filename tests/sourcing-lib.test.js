@@ -15,7 +15,7 @@ test('montants : lus au centime, jamais arrondis en silence', () => {
   assert.deepEqual(S.parseMoney('0'), { value: 0 });
   assert.deepEqual(S.parseMoney(''), { value: null });
   assert.deepEqual(S.parseMoney(null), { value: null });
-  for (const bad of ['abc', '-3', '12,345', '1.250,50', '1e3', '€', ',', '1000001', 'Infinity']) assert.ok(S.parseMoney(bad).error, bad);
+  for (const bad of ['abc', '-3', '12,345', '1e3', '€', ',', '1000001', 'Infinity']) assert.ok(S.parseMoney(bad).error, bad);
   assert.deepEqual(S.parsePercent('33,5 %'), { value: 33.5 });
   assert.ok(S.parsePercent('10001').error && S.parsePercent('x').error);
   assert.deepEqual(S.parseQuantity(''), { value: 1 });
@@ -23,6 +23,13 @@ test('montants : lus au centime, jamais arrondis en silence', () => {
   for (const bad of ['0', '1,5', '-1', '1001', 'x']) assert.ok(S.parseQuantity(bad).error, bad);
   const f = S.readForm({ name: ' PS4 ', ask: '20', resale: 'x', quantity: '2' });
   assert.deepEqual([f.values.name, f.values.ask, f.values.resale, f.values.shipping, f.values.quantity, Object.keys(f.errors)], ['PS4', 20, null, null, 2, ['resale']]);
+});
+
+test('montants : « € » et séparateurs de milliers, jamais 25€50 lu 2550', () => {
+  for (const [t, v] of [['25€50', 25.5], ['25 € 50', 25.5], ['1 200€50', 1200.5], ['25€', 25], ['25,50 €', 25.5], ['25.5', 25.5], ['1 200', 1200], ['1.200', 1200], ['1 200,50', 1200.5], ['1.200,50', 1200.5], ['1\u202f200,50\u00a0€', 1200.5], ['12 345 €', 12345], ['1200', 1200], ['0,99', 0.99]]) assert.deepEqual(S.parseMoney(t), { value: v }, t);
+  for (const t of ['25 50', '25 5', '2 5', '€25', '25€5', '25€500', '25,50€50', '25.50€50', '25€50€', '1 20', '12 00', '1.20.30', '1 200.300', '1200 300', '1,200', '1,250.00', '0.500', '1.200.50', '25,', '25 euros', '2 550 0', '1  200']) assert.ok(S.parseMoney(t).error, t + ' → ' + S.parseMoney(t).value);
+  assert.ok(S.parsePercent('50€').error && S.parsePercent('5 0').error && S.parsePercent('%').error);
+  assert.equal(S.readForm({ ask: '25 50' }).errors.ask, S.parseMoney('25 50').error); // l'erreur arrive près du champ
 });
 
 test('bénéfice, ROI et prix maximum exacts au centime', () => {
@@ -133,6 +140,39 @@ test('rapprochement : accessoire, jeu, lot et panne ne valent pas l’objet cher
   assert.equal(m('PS4 hs', 'Console PS4 en panne'), 'yes');
   assert.equal(m('', 'PS4'), 'no');
   assert.equal(m('de la 4', 'PS4'), 'no');
+});
+
+// Titres réalistes : fautes, majuscules, mots ajoutés. Un faux « oui » fausse la médiane, donc le verdict.
+const SAME = [
+  ['Manette PS5', 'MANETTE PS5 DUALSENSE BLANCHE'], ['Manette PS5', 'Dualsense blanche tbe'], ['manette ps4', 'Manete Playstation 4 noire'], ['Manette PS4', 'DualShock 4 V2 Sony'], ['Manette PS4', 'Manette PS4 avec câble de charge'],
+  ['Manette PS4 noire', 'Manette PS4 rouge comme neuve'], ['PS4', 'PS4 Slim'], ['PS4', 'PS4 500 Go avec 2 manettes et câbles'], ['PS4', 'PS4 sans manette'], ['Console PS5', 'Console PS5 avec manette'], ['Console PS4', 'PS4 slim 500go noire 2 manettes'],
+  ['Nintendo Switch', 'Console Switch grise + chargeur'], ['Zelda Switch', 'ZELDA breath of the wild Nintendo switch'], ['Zelda Switch', 'Jeu Zelda Switch avec boîte et notice'], ['Mario Kart Wii', 'Jeu Wii Mario Kart complet'],
+  ['Mario Kart 8 Switch', 'mario kart 8 deluxe switch TBE'], ['Pokémon Rouge Game Boy', 'pokemon version rouge gameboy'], ['Pokémon Diamant DS', 'POKEMON DIAMAND Nintendo DS'], ['Zelda Ocarina N64', 'Zelda ocarina of time nintendo 64'],
+  ['God of War PS4', 'God Of War ps4 très bon état'], ['GTA V PS4', 'Gta 5 ps4'], ['GTX 1080', 'Carte graphique MSI GTX 1080 8 Go'], ['RTX 3060', 'Asus TUF Gaming RTX 3060 12 Go'], ['RTX 3060', 'rtx3060 gigabyte eagle'],
+  ['PC portable RTX 3060', 'Portable Asus TUF RTX 3060'], ['Lot 3 jeux PS4', 'Lot de 3 jeux PS4'], ['Game Boy Color', 'GAMEBOY COLOR violette'], ['Pull Lacoste', 'Pull Lacoste bleu marine'], ['iPhone 11', 'iPhone 11 64 Go noir'],
+  ['PS4', 'PS4 fat 500go TRÈS bon état avec sa boîte'], ['RTX 3060', 'RTX3060 Zotac Twin Edge'], ['Manette PS4', 'Sony PS4 DualShock 4 noire'], ['Zelda Switch', 'cartouche zelda nintendo switch sous blister'],
+];
+const OTHER = [
+  ['Manette PS5', 'Console PS5 avec manette'], ['Manette PS5', 'Console PS5 + 2 manettes'], ['Manette PS4', 'PS4 500 Go avec 2 manettes et câbles'], ['Manette PS4', 'PS4 slim 2 manettes'], ['Manette PS4', '2 manettes PS4'],
+  ['Console PS4', 'Jeux PS4'], ['Console PS4', 'Jeu PS4 course'], ['Console PS4', 'Jeux PS4 en lot'], ['Console PS4', 'Jeux PS4 aventure'], ['PS4', 'PS4 jeu FIFA 21'], ['PS4', 'PS4 + 10 jeux'], ['PS4', 'Housse console PS4'],
+  ['Zelda Switch', 'Nintendo Switch avec Zelda'], ['Zelda Switch', 'Console Switch OLED + Zelda'], ['Zelda Switch', 'Zelda + Mario Kart Switch'], ['Mario Kart 8 Switch', 'Nintendo Switch + Mario Kart 8'], ['Zelda Switch', 'Amiibo Zelda Switch'],
+  ['Mario Kart Wii', 'Mario Party Wii'], ['Mario Kart Wii', 'Console Wii avec Mario Kart'], ['Mario Kart Wii', 'Volant Mario Kart Wii'], ['Pokémon Rouge', 'Pokémon Bleu'], ['Pokémon Rouge Game Boy', 'Pokémon Bleu Game Boy'],
+  ['Pokémon Diamant DS', 'Pokémon Platine DS'], ['Zelda Ocarina N64', 'Zelda Majora N64'], ['God of War PS4', 'Shadow of War PS4'], ['GTX 1080', 'Webcam Logitech 1080p'], ['1080', 'Webcam 1080p'], ['GTX 1080', 'Moniteur Samsung 1080p'],
+  ['RTX 3060', 'Portable Asus RTX 3060'], ['RTX 3060', 'Lenovo Legion RTX 3060'], ['RTX 3060', 'RTX 3060 Ryzen 5 16 Go ram'], ['RTX 3060', 'Tour gamer i5 RTX 3060'], ['RX 580', 'Ryzen 580'], ['PC RTX 3060', 'PC portable RTX 3060'],
+  ['Dualsense', 'Dualshock 4'], ['Dualsense', 'Dualsense Edge'], ['PS5', 'PS5 édition digitale'], ['Game Boy Color', 'Game Boy Advance'], ['Lot 3 jeux PS4', 'Lot de 10 jeux PS4'], ['Lot 3 jeux PS4', 'Jeu PS4'], ['Jeu PS4', 'Jeu PS4 FIFA'], ['Final Fantasy VII PS4', 'Final Fantasy XV PS4'], ['Zelda Switch', 'Zelda livre collector'],
+  ['Manette PS4', 'PS4 slim manette'], ['Joycon Switch', 'Nintendo Switch joycon bleu et rouge'], ['iPhone 12', 'Vitre iPhone 12'], ['Pokémon Rouge', 'Carte Pokémon rouge'], ['Pokémon Rouge', 'Pokémon Rouge Feu'], ['Pokémon Rouge', 'Pokemon rouge et bleu'],
+  ['Call of Duty PS4', 'Call of Duty Black Ops 3 PS4'], ['3060', 'Portable gamer 3060'], ['RTX 3060', 'Asus ROG Strix 15 RTX 3060'], ['RTX 3060', 'RTX 3060 16 Go 512 Go'], ['Zelda Switch', 'Nintendo Switch édition Zelda'],
+];
+test('rapprochement : titres réalistes, bons cas gardés et faux cas écartés', () => {
+  const wrong = [];
+  for (const [a, b] of SAME) if (m(a, b) !== 'yes') wrong.push(`manqué : ${a} / ${b} (${m(a, b)})`);
+  for (const [a, b] of OTHER) if (m(a, b) === 'yes') wrong.push(`à tort : ${a} / ${b}`);
+  assert.deepEqual(wrong, []);
+});
+test('médiane : les jeux ne comptent plus dans « Console PS4 »', () => {
+  const list = [['Console PS4', 120], ['Jeux PS4', 8], ['Jeux PS4 en lot', 25], ['Jeux PS4 aventure', 10], ['Jeu PS4 course', 9]].map(([title, price], i) => ({ id: String(i), title, price, status: 'online' }));
+  const e = S.evidence('Console PS4', S.prepare([], list)).items;
+  assert.deepEqual([e.count, e.median, e.near], [1, 12000, 4]);
 });
 
 const sale = (id, title, o = {}) => ({ id, title, soldAt: '2026-11-20', listedAt: '2026-11-10', saleAmount: 30, receivedAmount: 30, financialStatus: 'received', purchaseCost: 10, actualFees: 0, quantity: 1, ...o });
