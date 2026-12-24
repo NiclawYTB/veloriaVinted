@@ -1,7 +1,7 @@
 // Onglets du panel : une rubrique visible à la fois. Chargé en dernier.
 // Événements : « vp:tab » (rubrique affichée) pour les modules, « vp:go » (aller quelque part) depuis l'Accueil.
 (() => {
-  const TABS = ['home', 'listings', 'analytics', 'operations', 'lbc', 'sales', 'customers', 'expenses', 'procurement', 'pricing'];
+  const TABS = ['home', 'listings', 'analytics', 'operations', 'lbc', 'replies', 'sales', 'customers', 'expenses', 'procurement', 'pricing'];
   let current = null;
   let hidden = new Set(); // onglets des modules non activés dans « Mon activité » (Accueil)
   const D = self.VPDashboard;
@@ -16,6 +16,8 @@
       const on = b.dataset.tab === tab;
       b.classList.toggle('on', on);
       b.setAttribute('aria-selected', String(on));
+      // Barre plus large que l'écran : l'onglet choisi (en-tête, Accueil, clavier) reste visible.
+      if (on) { const bar = b.parentElement, left = b.offsetLeft - bar.offsetLeft; if (left < bar.scrollLeft || left + b.offsetWidth > bar.scrollLeft + bar.clientWidth) bar.scrollLeft = left - (bar.clientWidth - b.offsetWidth) / 2; }
     });
     document.querySelectorAll('.sites [data-site]').forEach((b) => b.classList.toggle('on', (b.dataset.site === 'lbc') === (tab === 'lbc')));
     document.querySelectorAll('.pane[data-pane]').forEach((p) => p.classList.toggle('on', p.dataset.pane === tab));

@@ -1,0 +1,223 @@
+// Test de bout en bout de l'onglet Messages : modèles, variables, copie, négociation, journal des offres.
+// Faux vinted.fr (DNS des vrais sites bloqué). Environ 20 s. Usage : npm run test:e2e-replies (mêmes variables que tests/e2e.mjs)
+import { createRequire } from 'node:module';
+import { mkdtempSync, readdirSync, readFileSync, existsSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const require = createRequire(import.meta.url);
+const here = path.dirname(fileURLToPath(import.meta.url));
+const extDir = process.env.EXT_DIR ?? path.resolve(here, '..');
+const { chromium } = require(process.env.PLAYWRIGHT_CORE ?? 'C:/Users/ptitp/Claude/Projects/vinted-outreach/node_modules/playwright-core');
+const pwCache = path.join(process.env.LOCALAPPDATA ?? '', 'ms-playwright');
+const chromePath = process.env.CHROME_PATH ?? (existsSync(pwCache)
+  ? readdirSync(pwCache).filter((d) => /^chromium-\d+$/.test(d)).sort().reverse()
+      .map((d) => path.join(pwCache, d, 'chrome-win64', 'chrome.exe')).find((p) => existsSync(p))
+  : undefined);
+if (!chromePath) throw new Error('Chromium introuvable : CHROME_PATH=…\\chrome.exe');
+
+const results = [];
+const check = (name, ok, detail = '') => { results.push(!!ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? ' — ' + detail : ''}`); };
+const ME = 4242;
+const items = [501, 502, 503].map((id, i) => ({
+  id, title: ['Manette DualShock 4', 'Pull laine <b>mérinos</b>', 'Jeu Zelda Switch'][i], url: `/items/${id}-x`, user_id: ME, can_edit: true,
+  is_draft: false, is_closed: false, is_reserved: false, view_count: 5, favourite_count: 1, price: { amount: String([40, 30, 35][i]), currency_code: 'EUR' },
+  brand: 'Marque', size: '', status: 'Très bon état', photos: [{ id: 1, url: 'https://images1.vinted.net/p.jpg', thumbnails: [{ type: 'thumb310x430', url: 'https://images1.vinted.net/t.jpg' }] }],
+}));
+const requests = [];
+const userDataDir = mkdtempSync(path.join(tmpdir(), 'vp-replies-'));
+const context = await chromium.launchPersistentContext(userDataDir, {
+  executablePath: chromePath, headless: true, viewport: { width: 1280, height: 860 }, acceptDownloads: true,
+  args: [`--disable-extensions-except=${extDir}`, `--load-extension=${extDir}`,
+    '--host-resolver-rules=MAP www.vinted.fr ~NOTFOUND, MAP images1.vinted.net ~NOTFOUND, MAP *.leboncoin.fr ~NOTFOUND'],
+});
+try {
+  await context.route('https://images1.vinted.net/**', (r) => r.fulfill({ status: 404 }));
+  await context.route('https://www.vinted.fr/**', (route) => {
+    const u = new URL(route.request().url());
+    requests.push(route.request().method() + ' ' + u.pathname);
+    const json = (b) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(b) });
+    if (u.pathname === '/api/v2/users/current') return json({ user: { id: ME, login: 'nico_test' } });
+    if (u.pathname === `/api/v2/wardrobe/${ME}/items`) return json({ items, pagination: { current_page: 1, total_pages: 1, total_entries: 3 } });
+    return route.fulfill({ contentType: 'text/html', body: '<html><head><meta name="csrf-token" content="c"></head><body>Vinted</body></html>' });
+  });
+  let [sw] = context.serviceWorkers();
+  if (!sw) sw = await context.waitForEvent('serviceworker');
+  const extId = new URL(sw.url()).host;
+  const store = (k) => sw.evaluate((key) => chrome.storage.local.get(key).then((x) => x[key]), k);
+  const put = (o) => sw.evaluate((x) => chrome.storage.local.set(x), o);
+  await put({ vp_purchase_costs: { 501: 12 }, lbc_ads: { 501: { title: 'Manette', price: 44, vintedPrice: 40, status: 'online', at: 1, updatedAt: 1 } } });
+  const vt = await context.newPage(); await vt.goto('https://www.vinted.fr/');
+  const panel = await context.newPage();
+  let answer = true; const dialogs = [];
+  panel.on('dialog', (d) => { dialogs.push(d.message()); return answer ? d.accept() : d.dismiss(); });
+  panel.on('pageerror', (e) => check('aucune erreur dans le panel', false, e.message));
+  await panel.goto(`chrome-extension://${extId}/panel.html`);
+  await panel.waitForFunction(() => document.querySelectorAll('.card').length === 3 && !document.querySelector('#refresh').disabled, null, { timeout: 30000 });
+  const before = requests.length;
+  const shot = async (name, opt = {}) => { if (process.env.SHOT_DIR) { await panel.mouse.move(2, 2); if (opt.fullPage !== false) await panel.evaluate(() => scrollTo(0, 0)); await panel.waitForTimeout(400); await panel.screenshot({ path: path.join(process.env.SHOT_DIR, name), fullPage: true, ...opt }); } };
+  const card = (id) => panel.locator(`.rp-tpl[data-rp-id="${id}"]`);
+  const act = (id, a) => card(id).locator(`[data-rp-act="${a}"]`).click();
+  const until = (fn, arg) => panel.waitForFunction(fn, arg, { timeout: 10000 });
+
+  // ---- Barre d'onglets et raccourci d'en-tête
+  await put({ vp_modules: { pro: true, procurement: true, customers: true, operations: true } });
+  await until(() => [...document.querySelectorAll('.tabs .tab')].every((b) => !b.hidden));
+  const bar = () => panel.evaluate(() => { const t = document.querySelector('.tabs'), on = t.querySelector('.on').getBoundingClientRect(); return { fits: t.scrollWidth <= t.clientWidth, over: t.scrollWidth - t.clientWidth, seen: on.left >= -1 && on.right <= innerWidth + 1, page: document.documentElement.scrollWidth <= innerWidth }; });
+  const wide = await bar();
+  check('1280 px : les 11 onglets tiennent sans défiler', wide.fits && await panel.locator('.tabs .tab').count() === 11, JSON.stringify(wide));
+  check('l’onglet Messages suit Leboncoin', await panel.evaluate(() => document.querySelector('.tabs [data-tab="lbc"]').nextElementSibling.dataset.tab) === 'replies');
+  await panel.click('[data-site="lbc"]');
+  const viaLbc = await panel.evaluate(() => document.body.dataset.tab);
+  await panel.click('.tabs [data-tab="replies"]');
+  const onSite = await panel.evaluate(() => document.querySelector('.sites .on').dataset.site);
+  await panel.click('[data-site="lbc"]'); await panel.click('[data-site="vinted"]');
+  check('raccourci Vinted / Leboncoin de l’en-tête intact', viaLbc === 'lbc' && onSite === 'vinted' && await panel.evaluate(() => document.body.dataset.tab) === 'home');
+  await panel.click('.tabs [data-tab="lbc"]'); await panel.locator('.tabs [data-tab="lbc"]').press('ArrowRight');
+  check('flèche du clavier : Leboncoin → Messages', await panel.evaluate(() => document.body.dataset.tab === 'replies' && document.activeElement.dataset.tab === 'replies'));
+
+  // ---- Variables manquantes, choix d'une annonce, négociation
+  await card('low-counter').waitFor();
+  const missing = card('low-counter');
+  check('aperçu : variables vides signalées', await missing.locator('mark').count() === 2 && /À compléter : offre reçue, contre-offre/.test(await missing.textContent()));
+  await panel.evaluate(() => { window.written = []; const w = navigator.clipboard.writeText.bind(navigator.clipboard); navigator.clipboard.writeText = (t) => { window.written.push(t); return w(t); }; });
+  await act('low-counter', 'copy');
+  check('copie refusée tant qu’il manque une variable : le champ est montré', await panel.evaluate(() => window.written.length === 0 && document.activeElement.id === 'rp-offre' && document.activeElement.getAttribute('aria-invalid') === 'true') && /Pas copié/.test(await missing.textContent()));
+  await panel.fill('#rp-search', 'manette');
+  await panel.click('[data-rp-pick="501"]');
+  check('annonce choisie : article et prix remplis, curseur sur l’offre', await panel.inputValue('#rp-article') === 'Manette DualShock 4' && await panel.inputValue('#rp-prix') === '40' && await panel.evaluate(() => document.activeElement.id) === 'rp-offre');
+  await panel.fill('#rp-offre', '20 €');
+  const nego = () => panel.textContent('#rp-nego');
+  check('négociation : écart, bénéfice estimé et contre-offre dans tes règles', /−50 % \(−20 €\)/.test(await nego()) && /à 20 €8 €/.test((await nego()).replace(/\s*\n\s*/g, '')) && await panel.inputValue('#rp-contre') === '32', await nego());
+  await act('low-counter', 'copy');
+  await until(() => document.querySelector('[data-rp-id="low-counter"] .rp-copy').textContent === 'Copié ✓');
+  const text = 'Bonjour, merci pour votre offre. 20 €, c’est un peu bas pour moi. Je peux descendre à 32 € si ça vous va. Bonne journée !';
+  await panel.evaluate(() => { const a = document.createElement('textarea'); a.id = 'paste'; document.body.append(a); a.focus(); });
+  await panel.keyboard.press('Control+V');
+  check('copie : « Copié ✓ » et texte exact dans le presse-papiers', await panel.inputValue('#paste') === text, await panel.inputValue('#paste'));
+  await panel.evaluate(() => document.querySelector('#paste').remove());
+  await panel.fill('#rp-contre', '15');
+  check('contre-offre changée à la main : gardée, et l’avertissement s’affiche', /Sous ta marge minimale/.test(await nego()) && /plus basse que l’offre/.test(await nego()));
+  await put({ vp_purchase_costs: { 501: 13 } });
+  await until(() => /13 €/.test(document.querySelector('#rp-nego').textContent));
+  check('rafraîchissement : aucune saisie effacée', await panel.inputValue('#rp-contre') === '15' && await panel.inputValue('#rp-offre') === '20 €');
+  await panel.click('[data-rp-act="suggest"]');
+  check('« Reprendre la proposition »', await panel.inputValue('#rp-contre') === '32');
+  await panel.fill('#rp-offre', 'vingt');
+  check('montant illisible : erreur sous le champ', /Montant illisible/.test(await panel.textContent('#rp-offre-err')) && await panel.inputValue('#rp-contre') === '');
+  await panel.fill('#rp-offre', '20');
+  await panel.check('input[name="rp-platform"][value="lbc"]');
+  check('Leboncoin : prix de l’annonce Leboncoin et modèles de ce site', await panel.inputValue('#rp-prix') === '44' && await card('offsite-lbc').count() === 1 && await card('offsite-vinted').count() === 0);
+  await panel.check('input[name="rp-platform"][value="vinted"]');
+  await panel.click('#rp-settings summary');
+  await panel.fill('#rp-max', '10'); await panel.fill('#rp-delay', 'sous 2 jours');
+  await put({ vp_purchase_costs: { 501: 12 } });
+  await until(() => /12 €/.test(document.querySelector('#rp-nego').textContent));
+  check('réglages en cours de saisie : gardés malgré un rafraîchissement', await panel.inputValue('#rp-max') === '10');
+  await panel.click('#rp-settings-form button');
+  await until(() => document.querySelector('#rp-contre').value === '36' && document.querySelector('#rp-delai').value === 'sous 2 jours');
+  check('réglages : contre-offre et délai recalculés', (await store('vp_replies')).settings.maxDiscount === 10);
+
+  // ---- Repli si le presse-papiers refuse
+  await panel.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('refus')); });
+  await act('sold', 'copy');
+  await until(() => document.querySelector('[data-rp-id="sold"] .rp-copy').textContent === 'Copié ✓');
+  check('presse-papiers refusé : copie par l’ancienne méthode', !(await panel.locator('#rp-manual').isVisible()));
+  await panel.evaluate(() => { document.execCommand = () => false; });
+  await act('sold', 'copy');
+  await panel.locator('#rp-manual').waitFor();
+  check('tout est refusé : texte sélectionné à copier à la main', await panel.evaluate(() => { const a = document.querySelector('#rp-manual-text'); return a.selectionEnd - a.selectionStart === a.value.length && a.value.length > 20; }));
+  await panel.locator('#rp-manual button').click();
+
+  // ---- Modèles : modifier, remettre, dupliquer, supprimer, favori, recherche
+  await act('sold', 'edit');
+  await panel.fill('#rp-e-text', 'Vendu à {prixx}'); await panel.click('#rp-editor [type=submit]');
+  check('modèle : variable inconnue refusée près du champ', /\{prixx\}/.test(await panel.textContent('#rp-editor [data-f="text"] .rp-err')));
+  answer = false; await panel.keyboard.press('Escape');
+  check('fermer avec un texte non enregistré : confirmation', await panel.locator('#rp-editor').isVisible() && /sans enregistrer/.test(dialogs.at(-1)));
+  answer = true;
+  await panel.fill('#rp-e-text', 'Désolé, vendu <i>hier</i> : '); await panel.press('#rp-e-text', 'End'); await panel.click('[data-rp-var="article"]');
+  await shot('messages-modele.png', { fullPage: false });
+  await panel.click('#rp-editor [type=submit]');
+  await until(() => /hier/.test(document.querySelector('[data-rp-id="sold"]').textContent));
+  check('modèle modifié : aperçu échappé, seul le texte changé est stocké', await card('sold').locator('i').count() === 0 && JSON.stringify((await store('vp_replies')).edited) === '{"sold":{"text":"Désolé, vendu <i>hier</i> : {article}"}}', JSON.stringify((await store('vp_replies')).edited));
+  await act('sold', 'edit'); await panel.click('#rp-e-reset');
+  await until(() => /déjà vendu/.test(document.querySelector('[data-rp-id="sold"]').textContent));
+  check('« Remettre le texte d’origine »', !(await store('vp_replies')).edited);
+  await act('sold', 'dup'); await panel.fill('#rp-e-label', 'Vendu, version à moi'); await panel.click('#rp-editor [type=submit]');
+  await until(() => /version à moi/.test(document.querySelector('#rp-list').textContent));
+  const mine = (await store('vp_replies')).custom[0].id;
+  await act(mine, 'fav');
+  await until((id) => document.querySelector('.rp-tpl').dataset.rpId === id, mine);
+  check('dupliqué, puis favori en premier, focus gardé sur l’étoile', await panel.evaluate((id) => document.activeElement.dataset.rpAct === 'fav' && document.activeElement.closest('[data-rp-id]').dataset.rpId === id, mine));
+  await panel.click('#rp-fav');
+  check('filtre favoris', await panel.locator('.rp-tpl').count() === 1);
+  await panel.click('#rp-fav');
+  await panel.fill('#rp-q', 'propre'); await until(() => document.querySelectorAll('.rp-tpl').length === 1);
+  check('recherche de modèle', await card('handover-vinted').count() === 1); await panel.fill('#rp-q', '');
+  await card('last-firm').waitFor();
+  await act('last-firm', 'del'); await until(() => !document.querySelector('[data-rp-id="last-firm"]'));
+  await panel.click('[data-rp-act="restore"]'); await card('last-firm').waitFor();
+  check('supprimé puis remis', !(await store('vp_replies')).removed);
+
+  // ---- Journal
+  await panel.click('[data-rp-act="log"]');
+  check('« Noter cette offre » : prérempli, rien n’est écrit avant de valider', await panel.inputValue('#rp-o-title') === 'Manette DualShock 4' && await panel.inputValue('#rp-o-amount') === '20' && !(await store('vp_offers')) && /ni nom complet, ni adresse, ni téléphone/.test(await panel.textContent('#rp-offer')));
+  await panel.fill('#rp-o-pseudo', '06 12 34 56 78'); await panel.click('#rp-offer [type=submit]');
+  check('téléphone refusé', /Retire le téléphone/.test(await panel.textContent('#rp-offer [data-f="pseudo"] .rp-err')) && !(await store('vp_offers')));
+  await panel.fill('#rp-o-pseudo', 'lea_75'); await panel.fill('#rp-o-counter', '30'); await panel.selectOption('#rp-o-status', 'countered');
+  await shot('messages-offre.png', { fullPage: false });
+  await panel.click('#rp-offer [type=submit]');
+  await panel.locator('.rp-offer').waitFor();
+  await panel.locator('.rp-offer select').selectOption('accepted');
+  await until(() => /Conclu à 30 €/.test(document.querySelector('#rp-offers').textContent));
+  const saved = (await store('vp_offers'))[0];
+  check('offre liée à l’annonce, acceptée au prix de la contre-offre (modifiable)', saved.itemId === '501' && saved.agreed === 30 && /Prix conclu noté à 30 €/.test(await panel.textContent('#rp-journal-msg')));
+  await panel.click('#rp-add');
+  await panel.fill('#rp-o-title', 'Pull laine <b>mérinos</b>');
+  check('titre exact d’une annonce : offre liée, prix affiché proposé', /Liée/.test(await panel.textContent('#rp-o-link')) && await panel.inputValue('#rp-o-price') === '30');
+  await panel.fill('#rp-o-amount', '24'); await panel.click('#rp-offer [type=submit]');
+  await until(() => document.querySelectorAll('.rp-offer').length === 2);
+  const stats = await panel.textContent('#rp-stats');
+  check('statistiques avec le nombre de cas', /−35 % \(2 cas\)/.test(stats) && /−25 % \(1 cas\)/.test(stats) && /Moins de 5 cas/.test(stats), stats.replace(/\s+/g, ' '));
+  check('texte échappé dans le journal', await panel.locator('#rp-offers b b, #rp-stats th b').count() === 0);
+  await panel.selectOption('#rp-ostatus', 'accepted');
+  const [dl] = await Promise.all([panel.waitForEvent('download'), panel.click('#rp-export')]);
+  const csv = readFileSync(await dl.path(), 'utf8');
+  check('filtre et export CSV : seulement l’offre affichée', await panel.locator('.rp-offer').count() === 1 && csv.split('\r\n').length === 2 && /"30,00";"Acceptée";"lea_75"/.test(csv), csv);
+  await panel.selectOption('#rp-ostatus', '');
+
+  // ---- Captures, mobile et sombre
+  await panel.click('#rp-settings summary');
+  await shot('messages-1280.png');
+  await panel.evaluate(() => scrollTo(0, 700)); await panel.fill('#rp-contre', '14'); await shot('messages-defile.png', { fullPage: false });
+  check('la conversation reste visible en faisant défiler', await panel.evaluate(() => { const r = document.querySelector('#rp-offre').getBoundingClientRect(); return r.top > 100 && r.bottom < innerHeight; }));
+  await panel.click('[data-rp-act="suggest"]');
+  await panel.evaluate(() => document.body.classList.add('dark')); await shot('messages-sombre.png'); await panel.evaluate(() => document.body.classList.remove('dark'));
+  await panel.setViewportSize({ width: 420, height: 860 });
+  await panel.click('.tabs [data-tab="home"]'); await panel.click('[data-site="lbc"]');
+  const lbcSeen = await bar();
+  await panel.locator('.tabs [data-tab="lbc"]').press('ArrowRight');
+  const small = await bar();
+  check('420 px : la barre défile seule, l’onglet choisi reste visible, la page ne déborde pas', !small.fits && small.seen && small.page && lbcSeen.seen, JSON.stringify([lbcSeen, small]));
+  check('420 px : aucun élément ne dépasse', await panel.evaluate(() => [...document.querySelectorAll('#replies-app *')].filter((e) => e.offsetParent && !e.closest('.rp-table') && e.getBoundingClientRect().right > innerWidth + 1).length) === 0);
+  await shot('messages-420.png');
+  await panel.click('#rp-add'); await shot('messages-offre-420.png', { fullPage: false }); await panel.click('#rp-offer [data-rp-close]');
+  await panel.setViewportSize({ width: 1280, height: 860 });
+
+  // ---- 800 annonces
+  await sw.evaluate(async () => { const c = (await chrome.storage.local.get('vp_cache')).vp_cache; const items = Array.from({ length: 800 }, (_, i) => ({ ...c.items[0], id: String(9000 + i), title: 'Article numéro ' + i })); await chrome.storage.local.set({ vp_cache: { ...c, items: [...c.items, ...items] } }); });
+  await panel.click('[data-rp-act="unlink"]');
+  // Plus longue tâche du navigateur (dessin compris) pendant la saisie, recherche puis offre.
+  const slow = await panel.evaluate(async () => { let max = 0; new PerformanceObserver((l) => { for (const e of l.getEntries()) max = Math.max(max, e.duration); }).observe({ type: 'longtask' }); const type = async (sel, list) => { const q = document.querySelector(sel); for (const x of list) { q.value = x; q.dispatchEvent(new Event('input', { bubbles: true })); await new Promise((r) => setTimeout(r, 220)); } }; await type('#rp-search', ['a', 'ar', 'art', 'article 79']); await type('#rp-prix', ['4', '40']); await type('#rp-offre', ['2', '25']); return max; });
+  check('800 annonces : 8 résultats au plus, aucune lettre bloquante', await panel.locator('[data-rp-pick]').count() === 8 && slow < 150, 'plus longue tâche : ' + (slow ? Math.round(slow) + ' ms' : 'moins de 50 ms'));
+  await shot('messages-recherche.png', { fullPage: false });
+  check('aucune requête vers Vinted depuis l’onglet Messages', requests.length === before, requests.slice(before).join(', '));
+} finally {
+  await context.close();
+  rmSync(userDataDir, { recursive: true, force: true });
+}
+const ok = results.filter(Boolean).length;
+console.log(`\n${ok}/${results.length} vérifications OK`);
+process.exit(ok === results.length ? 0 : 1);
