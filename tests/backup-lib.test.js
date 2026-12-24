@@ -73,8 +73,9 @@ test('entrées invalides ignorées et comptées, clés dangereuses refusées', (
   assert.deepEqual(parsed.data.vp_purchase_costs, { 2: 4 });
   assert.equal(Object.getPrototypeOf(parsed.data.vp_purchase_costs), Object.prototype);
   assert.equal(parsed.sections.find((s) => s.key === 'vp_purchase_costs').skipped, 3);
-  assert.equal(parsed.data.vp_sales.length, 1);
-  assert.equal(parsed.sections.find((s) => s.key === 'vp_sales').skipped, 1);
+  // Une vente illisible n'est pas ignorée : elle revient telle quelle, et l'aperçu le dit.
+  assert.deepEqual(parsed.data.vp_sales[1], { id: 'bad', soldAt: '2026-02-30', receivedAmount: 1 });
+  assert.deepEqual([parsed.sections.find((s) => s.key === 'vp_sales').skipped, parsed.sections.find((s) => s.key === 'vp_sales').kept], [0, 1]);
   assert.deepEqual(parsed.data.vp_ui, { view: 'grid' });
 });
 
@@ -147,4 +148,41 @@ test('sauvegarde complète : fiches CRM et liens vers les ventes sont conservés
 test('ancienne sauvegarde sans CRM reste valide et ne crée pas de fiche acheteur',()=>{
  const parsed=B.parseFullBackup(B.createFullBackup({vp_sales:stored.vp_sales}));
  assert.equal(parsed.data.vp_customer_crm,undefined);
+});
+
+// ---------------------------------------------------------------- entrées illisibles
+const Sales=require('../sales-lib.js');
+const full=(data)=>JSON.stringify({app:'veloria-vinted',kind:'full',schemaVersion:1,data});
+const section=(p,key)=>p.sections.find((s)=>s.key===key);
+const badSale={id:'b',title:'Versée trop tôt',soldAt:'2026-12-10',paidAt:'2026-12-01',receivedAmount:50,inconnu:{a:[1]}};
+const noId={soldAt:'2026-12-10',receivedAmount:7};
+
+test('ventes illisibles : aller-retour à l’identique, comptées, puis gardées par la première écriture',()=>{
+ const stock={vp_sales:[stored.vp_sales[0],badSale,noId]};
+ const p=B.parseFullBackup(B.createFullBackup(stock));
+ assert.deepEqual(p.data.vp_sales.slice(1),[badSale,noId]);
+ assert.deepEqual([section(p,'vp_sales').count,section(p,'vp_sales').kept,section(p,'vp_sales').skipped],[3,2,0]);
+ assert.deepEqual(B.parseFullBackup(B.createFullBackup(p.data)).data.vp_sales,p.data.vp_sales);
+ assert.deepEqual(Sales.withUnreadable(Sales.normalizeCollection(p.data.vp_sales),p.data.vp_sales).slice(1),[badSale,noId]);
+ assert.deepEqual(B.exportNotes(stock).kept.map((n)=>[n.label,n.kept]),[['Ventes enregistrées',2]]);
+ assert.deepEqual(B.exportNotes({vp_sales:[stored.vp_sales[0]]}),{kept:[],lost:[]});
+});
+
+test('fichier importé : entrée illisible trop grosse, trop profonde ou à clé dangereuse refusée et comptée',()=>{
+ const deep=(n)=>'{"a":'.repeat(n)+'1'+'}'.repeat(n);
+ const rows=['{"id":"p","soldAt":"x","__proto__":{"pollue":1}}','{"id":"c","soldAt":"x","n":{"constructor":1}}','{"id":"q","soldAt":"x","n":[{"prototype":1}]}',
+  '{"id":"d","soldAt":"x","n":'+deep(20)+'}','{"id":"t","title":'+'['.repeat(100000)+']'.repeat(100000)+'}','{"id":"g","soldAt":"x","n":"'+'a'.repeat(300000)+'"}','{"id":"ok","soldAt":"x","n":'+deep(5)+'}','null','"texte"'];
+ const p=B.parseFullBackup('{"app":"veloria-vinted","kind":"full","schemaVersion":1,"data":{"vp_sales":['+rows.join(',')+']}}');
+ assert.deepEqual(p.data.vp_sales.map((s)=>s.id),['ok']);
+ assert.deepEqual([section(p,'vp_sales').kept,section(p,'vp_sales').skipped],[1,8]);
+ assert.equal({}.pollue,undefined);
+ const many=B.parseFullBackup(full({vp_sales:Array.from({length:1200},(_,i)=>({id:'x'+i}))}));
+ assert.deepEqual([section(many,'vp_sales').kept,section(many,'vp_sales').skipped],[1000,200]);
+ for(const v of [undefined,()=>1,NaN,10n])assert.equal(B.safeRaw({v}),false);
+});
+
+test('clé entière illisible : jamais exportée vide sans le dire',()=>{
+ const text=B.createFullBackup({vp_sales:'v2',vp_offers:'v2',vp_seen:{}});
+ assert.deepEqual(Object.keys(B.parseFullBackup(text).data),['vp_seen']); // le reste du fichier reste importable
+ assert.deepEqual(B.exportNotes({vp_sales:'v2',vp_offers:'v2',vp_seen:{}}).lost.map((n)=>[n.label,n.invalid]),[['Ventes enregistrées',true],['Journal des offres',true]]);
 });
