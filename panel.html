@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="panel.css">
   <link rel="stylesheet" href="customer-crm.css">
   <link rel="stylesheet" href="procurement.css">
+  <link rel="stylesheet" href="sourcing.css">
 </head>
 <body>
   <!-- En-tête : marque, plateformes, compte et actions globales -->
@@ -124,6 +125,7 @@
 
     <!-- 🏷️ Prix -->
     <div class="pane" data-pane="pricing">
+    <section id="sourcing-app" class="sourcing" aria-labelledby="sourcing-title"></section>
     <details id="pricing-assistant" class="pricing-assistant disclosure" open>
       <summary>Assistant de prix <span class="muted">· calcul local, sans prix de marché inventés</span></summary>
       <div class="pricing-content">
@@ -386,6 +388,8 @@
   <script src="customer-crm-ui.js"></script>
   <script src="operations-lib.js"></script> <!-- après sales-lib (VPSales), avant backup-lib -->
   <script src="operations-ui.js"></script>
+  <script src="sourcing-lib.js"></script> <!-- après sales-lib (VPSales), avant backup-lib -->
+  <script src="sourcing-ui.js"></script>
   <script src="pricing-lib.js"></script>
   <script src="pricing-ui.js"></script>
   <script src="checklist-lib.js"></script>

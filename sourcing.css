@@ -1,0 +1,74 @@
+/* « Avant d'acheter » (onglet Prix) : calculateur, cas ressemblants et trouvailles. Variables du panel seulement. */
+.sourcing { display: grid; gap: var(--space-4); min-width: 0; scroll-margin-top: calc(var(--space-6) * 5); } /* sous l'en-tête collant */
+.sourcing h3, .sourcing h4 { margin: 0; }
+.sourcing h3 { font-size: var(--text-md); }
+.sourcing h4 { font-size: var(--text-sm); }
+.src-form { display: grid; gap: var(--space-4); min-width: 0; padding: var(--space-5); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--card); }
+.src-editing { margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius); background: var(--tint); color: var(--accent-text); overflow-wrap: anywhere; }
+.src-grid, .src-goal, .src-keep { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); align-items: start; }
+.src-goal, .src-keep { min-width: 0; margin: 0; padding: var(--space-3) var(--space-4) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius); }
+.src-goal { background: var(--surface-2); }
+.src-goal legend, .src-keep legend { padding: 0 var(--space-2); font-weight: var(--weight-semibold); }
+.src-goal legend .muted { font-weight: 400; font-size: var(--text-xs); }
+.src-field { display: grid; gap: var(--space-1); align-content: start; min-width: 0; }
+.src-field label { color: var(--muted); font-size: var(--text-xs); font-weight: var(--weight-medium); }
+.src-field input, .src-field select, .src-field textarea { width: 100%; min-width: 0; }
+.src-field textarea { resize: vertical; }
+.src-field [aria-invalid="true"] { border-color: var(--red); }
+.src-wide { grid-column: 1 / -1; }
+.src-hint { color: var(--muted); font-size: var(--text-xs); }
+.src-err { margin: 0; color: var(--red); font-size: var(--text-xs); }
+.src-verdict { display: grid; gap: var(--space-1); padding: var(--space-4); border: 1px solid var(--line); border-left: 4px solid var(--line-strong); border-radius: var(--radius); background: var(--surface-2); }
+.src-verdict b { font-size: var(--text-xl); line-height: 1.25; }
+.src-verdict[data-kind="good"] { border-color: var(--green); background: var(--green-soft); }
+.src-verdict[data-kind="good"] b { color: var(--green); }
+.src-verdict[data-kind="negotiate"], .src-verdict[data-kind="max"] { border-color: var(--orange); background: var(--orange-soft); }
+.src-verdict[data-kind="negotiate"] b, .src-verdict[data-kind="max"] b { color: var(--orange); }
+.src-verdict[data-kind="drop"] { border-color: var(--red); background: var(--red-soft); }
+.src-verdict[data-kind="drop"] b { color: var(--red); }
+.src-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); margin-bottom: var(--space-2); }
+.src-tiles small { display: block; margin-top: var(--space-1); color: var(--muted); font-size: var(--text-xs); }
+.src-evidence { display: grid; gap: var(--space-3); min-width: 0; }
+.src-evidence p { margin: 0; }
+.src-compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); margin-top: var(--space-2); }
+.src-cases { display: grid; gap: var(--space-2); align-content: start; justify-items: start; min-width: 0; padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius); }
+.src-cases ul { display: grid; gap: var(--space-2); width: 100%; margin: var(--space-1) 0 0; padding: 0; list-style: none; }
+.src-cases li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 var(--space-3); padding-top: var(--space-2); border-top: 1px solid var(--line); font-size: var(--text-sm); }
+.src-cases li small { grid-column: 1 / -1; color: var(--muted); }
+.src-case { overflow-wrap: anywhere; }
+.src-cases a, .src-name a { color: var(--accent-text); }
+.src-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.src-finds { display: grid; gap: var(--space-3); min-width: 0; }
+.src-finds-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.src-finds-head h3 { flex: 1 1 auto; }
+#src-list { display: grid; gap: var(--space-2); min-width: 0; }
+.src-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: var(--space-2) var(--space-4); align-items: center; padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--card); }
+.src-main { min-width: 0; }
+.src-main p { margin: var(--space-1) 0; font-size: var(--text-sm); overflow-wrap: anywhere; }
+.src-main .src-note { color: var(--muted); white-space: pre-line; }
+.src-name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); font-weight: var(--weight-semibold); overflow-wrap: anywhere; }
+.src-badge { padding: 2px var(--space-2); border-radius: var(--radius-pill); background: var(--surface-2); color: var(--muted); font-size: var(--text-xs); font-weight: var(--weight-medium); }
+.src-row[data-kind="good"] .src-badge { background: var(--green-soft); color: var(--green); }
+.src-row[data-kind="negotiate"] .src-badge, .src-row[data-kind="max"] .src-badge { background: var(--orange-soft); color: var(--orange); }
+.src-row[data-kind="drop"] .src-badge { background: var(--red-soft); color: var(--red); }
+.src-gain { text-align: right; font-variant-numeric: tabular-nums; }
+.src-gain b { font-size: var(--text-lg); white-space: nowrap; }
+.src-gain small { display: block; color: var(--muted); }
+.src-row-acts { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.src-pay { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding-top: var(--space-3); border-top: 1px solid var(--line); }
+.src-pay label { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.src-pay input { width: 110px; }
+@media (max-width: 900px) {
+  .src-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .src-row-acts { grid-column: 1 / -1; }
+}
+@media (max-width: 640px) {
+  .src-form { padding: var(--space-4); }
+  .src-finds-head h3 { flex-basis: 100%; }
+  .src-finds-head select { flex: 1 1 0; min-width: 0; }
+  .src-grid, .src-goal, .src-keep { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .src-keep .src-field[data-src-field="url"], .src-compare { grid-column: 1 / -1; }
+  .src-compare { grid-template-columns: minmax(0, 1fr); }
+  .src-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .src-tiles > :last-child { grid-column: 1 / -1; }
+}
