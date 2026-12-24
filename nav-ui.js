@@ -51,6 +51,12 @@
     const go = e.detail || {};
     setTab(go.tab);
     if (go.status != null || go.manage != null) document.dispatchEvent(new CustomEvent('vp:filter', { detail: { status: go.status, manage: go.manage } }));
+    // Bloc précis dans l'onglet : placé sous l'en-tête et la barre d'onglets, qui restent collés en haut.
+    const target = go.anchor && document.getElementById(go.anchor);
+    if (target) requestAnimationFrame(() => {
+      const bars = [...document.querySelectorAll('.top, .tabs')].filter((x) => getComputedStyle(x).position === 'sticky').reduce((n, x) => n + x.offsetHeight, 0);
+      window.scrollTo({ top: target.getBoundingClientRect().top + window.scrollY - bars - 12 });
+    });
   });
 
   async function applyModules() {

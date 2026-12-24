@@ -50,7 +50,7 @@
       { key: 'toShip', count: Shipping.toShipCount(sales), label: ['colis à expédier', 'colis à expédier'], go: { tab: 'sales' } },
       { key: 'stale', count: staleIds.length, label: ['annonce endormie à relancer', 'annonces endormies à relancer'], go: { tab: 'listings', status: 'stale' } },
       // Compté par repricing-lib.js : en ligne sans vente depuis le délai choisi.
-      { key: 'repricing', count: repricing, label: ['annonce dont le prix est à revoir', 'annonces dont le prix est à revoir'], go: { tab: 'pricing' } },
+      { key: 'repricing', count: repricing, label: ['annonce dont le prix est à revoir', 'annonces dont le prix est à revoir'], go: { tab: 'pricing', anchor: 'repricing-app' } },
       { key: 'drafts', count: list.filter((it) => it.status === 'draft').length, label: ['brouillon à publier sur Vinted', 'brouillons à publier sur Vinted'], go: { tab: 'listings', status: 'draft' } },
       { key: 'checklist', count: checklist.incomplete, label: ['fiche à compléter (photos, prix d’achat, défauts…)', 'fiches à compléter (photos, prix d’achat, défauts…)'], go: { tab: 'listings', status: 'all', manage: true } },
       { key: 'noCost', count: online.filter((it) => !has(costs, String(it.id))).length, label: ['annonce en ligne sans prix d’achat', 'annonces en ligne sans prix d’achat'], go: { tab: 'listings', status: 'online', manage: true } },

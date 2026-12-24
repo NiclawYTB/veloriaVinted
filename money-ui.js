@@ -68,6 +68,7 @@
     const v = c.verdict, row = (k) => c.rows.find((r) => r.key === k), name = (k) => S.platformLabel(k), other = (k) => (k === 'vinted' ? 'leboncoin' : 'vinted');
     let text;
     if (v.status === 'insufficient') text = `<b>Pas encore de comparaison fiable.</b> Il faut au moins ${v.min} ventes au bénéfice connu de chaque côté (Vinted : ${v.known.vinted}, Leboncoin : ${v.known.leboncoin}).`;
+    else if (v.status === 'close') text = `<b>À peu près pareil</b> : ${esc(euro(row('vinted').averageProfit.value))} de bénéfice moyen par vente sur Vinted, ${esc(euro(row('leboncoin').averageProfit.value))} sur Leboncoin. Trop peu d’écart pour choisir.`;
     else if (v.status === 'tie') text = `<b>Égalité</b> : ${esc(euro(row('vinted').averageProfit.value))} de bénéfice moyen par vente des deux côtés.`;
     else text = `<b>${name(v.winner)} rapporte plus par vente</b> : ${esc(euro(row(v.winner).averageProfit.value))} de bénéfice moyen, contre ${esc(euro(row(other(v.winner)).averageProfit.value))} sur ${name(other(v.winner))}.`;
     if (v.status !== 'insufficient') text += ` Au total, bénéfice connu : Vinted ${esc(euro(row('vinted').profitTotal))}, Leboncoin ${esc(euro(row('leboncoin').profitTotal))}.`;

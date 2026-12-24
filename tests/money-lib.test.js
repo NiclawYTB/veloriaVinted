@@ -105,6 +105,7 @@ test('gagnant : jamais sous 5 ventes au bénéfice connu de chaque côté', () =
   const v = M.comparePlatforms([...many('vinted', 20, 20), ...many('leboncoin', 5, 30)], DEC).verdict;
   assert.deepEqual([v.status, v.winner, v.totalWinner], ['winner', 'leboncoin', 'vinted'], 'plus par vente ≠ plus au total');
   assert.equal(M.comparePlatforms([...many('vinted', 5, 20), ...many('leboncoin', 5, 20)], DEC).verdict.status, 'tie');
+  assert.equal(M.comparePlatforms([...many('vinted', 7, 40), ...many('leboncoin', 7, 39)], DEC).verdict.status, 'close', 'moins de 10 % : pas de gagnant');
   assert.equal(M.comparePlatforms(null, DEC).verdict.status, 'insufficient');
 });
 

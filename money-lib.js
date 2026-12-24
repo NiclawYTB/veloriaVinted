@@ -75,8 +75,10 @@
     const known = { vinted: v.averageProfit.count, leboncoin: l.averageProfit.count };
     if (known.vinted < MIN_SALES || known.leboncoin < MIN_SALES) return { status: 'insufficient', known, min: MIN_SALES };
     const best = (read) => (cents(read(v)) === cents(read(l)) ? null : read(v) > read(l) ? 'vinted' : 'leboncoin');
-    const winner = best((r) => r.averageProfit.value);
-    return { status: winner ? 'winner' : 'tie', winner, totalWinner: best((r) => r.profitTotal), known, min: MIN_SALES };
+    // Moins de 10 % d'écart sur quelques ventes ne veut rien dire : pas de gagnant.
+    const a = v.averageProfit.value, b = l.averageProfit.value, close = Math.abs(a - b) < 0.1 * Math.max(Math.abs(a), Math.abs(b));
+    const winner = close ? null : best((r) => r.averageProfit.value);
+    return { status: winner ? 'winner' : close ? 'close' : 'tie', winner, totalWinner: best((r) => r.profitTotal), known, min: MIN_SALES };
   }
 
   // ------------------------------------------------------------------ argent bloqué
