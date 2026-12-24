@@ -16,6 +16,7 @@
   const Sourcing = isNode ? require('./sourcing-lib.js') : root.VPSourcing;
   const Repricing = isNode ? require('./repricing-lib.js') : root.VPRepricing;
   const Replies = isNode ? require('./replies-lib.js') : root.VPReplies;
+  const Money = isNode ? require('./money-lib.js') : root.VPMoney;
   const Operations = isNode ? require('./operations-lib.js') : root.VPOperations;
 
   const APP = 'veloria-vinted';
@@ -210,6 +211,7 @@
     { key: 'lbc_settings', label: 'Réglages Leboncoin', clean: (v) => (isPlainObject(v) ? { value: Lbc.normalizeSettings(v), skipped: 0 } : { value: {}, skipped: 0, invalid: v != null }) },
     { key: 'vp_replies', label: 'Modèles de messages (modifiés, créés, réglages)', clean: (v) => Replies.clean(v) },
     { key: 'vp_offers', label: 'Journal des offres', clean: (v) => Replies.cleanOffers(v) },
+    { key: 'vp_money', label: 'Période du bloc Argent', clean: (v) => Money.clean(v) },
     { key: 'vp_modules', label: 'Mon activité (modules affichés)', clean: (v) => { const out = {}; let skipped = 0; if (!isPlainObject(v)) return { value: out, skipped: 0, invalid: v != null }; for (const k of ['pro', 'procurement', 'customers', 'operations']) { if (v[k] === undefined) continue; if (typeof v[k] === 'boolean') out[k] = v[k]; else skipped++; } return { value: out, skipped }; } },
     { key: 'vp_reminder_settings', label: 'Rappels quotidiens', clean: cleanReminderSettings },
     { key: 'vp_seen', label: 'Dates de première observation des annonces', clean: cleanSeen },
