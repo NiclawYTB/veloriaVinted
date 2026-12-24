@@ -193,7 +193,7 @@
   const LISTINGS = (status) => ({ tab: 'listings', status, manage: true });
   // needs : le contrôle s'appuie sur la liste des annonces, donc sur une lecture complète.
   const ISSUES = [
-    { key: 'saleUnreadable', label: ['vente illisible', 'ventes illisibles'], why: 'Versement daté d’avant la vente, ou date ou montant invalide : l’onglet Ventes ne sait pas les lire et les retire en s’ouvrant. Recopie-les d’abord.', go: { tab: 'sales' }, button: 'Ouvrir Ventes', warn: 'L’onglet Ventes retire de sa liste les ventes qu’il ne sait pas lire. As-tu recopié celles affichées ici ?' },
+    { key: 'saleUnreadable', label: ['vente illisible', 'ventes illisibles'], why: 'Versement daté d’avant la vente, ou date ou montant invalide : l’onglet Ventes ne sait pas les lire. Elles restent enregistrées mais ne comptent nulle part : ressaisis-les.', go: { tab: 'sales' }, button: 'Ouvrir Ventes', warn: 'L’onglet Ventes retire de sa liste les ventes qu’il ne sait pas lire. As-tu recopié celles affichées ici ?' },
     { key: 'saleFuture', label: ['vente avec une date future', 'ventes avec une date future'], why: 'La vente ou son versement est daté après aujourd’hui : elle fausse les chiffres du mois.', go: { tab: 'sales' }, button: 'Ouvrir Ventes' },
     { key: 'saleDuplicate', label: ['vente notée peut-être deux fois', 'ventes notées peut-être deux fois'], why: 'Même annonce, même jour et même montant versé qu’une autre vente.', go: { tab: 'sales' }, button: 'Ouvrir Ventes' },
     { key: 'saleNoCost', label: ['vente sans coût d’achat', 'ventes sans coût d’achat'], why: 'Sans ce coût, le bénéfice reste inconnu.', go: { tab: 'sales' }, button: 'Ouvrir Ventes' },
