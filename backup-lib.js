@@ -14,6 +14,7 @@
   const Home = isNode ? require('./home-lib.js') : root.VPHome;
   const Lbc = isNode ? require('./lbc-lib.js') : root.VPLbc;
   const Sourcing = isNode ? require('./sourcing-lib.js') : root.VPSourcing;
+  const Repricing = isNode ? require('./repricing-lib.js') : root.VPRepricing;
   const Operations = isNode ? require('./operations-lib.js') : root.VPOperations;
 
   const APP = 'veloria-vinted';
@@ -200,6 +201,8 @@
     { key: 'vp_pricing_settings', label: 'Réglages de l’assistant de prix', clean: cleanPricingSettings },
     { key: 'vp_pricing_history', label: 'Historique des estimations de prix', clean: cleanPricingHistory },
     { key: 'vp_sourcing', label: 'Avant d’acheter (objectif et trouvailles)', clean: (v) => Sourcing.clean(v) },
+    { key: 'vp_repricing', label: 'Prix à revoir (règles, planchers, mises de côté)', clean: (v) => Repricing.cleanState(v) },
+    { key: 'vp_price_log', label: 'Historique des prix observés', clean: (v) => Repricing.cleanLog(v) },
     { key: 'vp_ui', label: 'Préférences d’affichage', clean: cleanUi },
     { key: 'vp_home', label: 'Accueil (lignes et tuiles masquées)', clean: (v) => Home.clean(v) },
     { key: 'lbc_ads', label: 'Annonces suivies sur Leboncoin', clean: (v) => Lbc.cleanAds(v) },

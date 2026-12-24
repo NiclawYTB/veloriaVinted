@@ -1,0 +1,60 @@
+/* Onglet Prix, « Prix à revoir ». Variables du panel seulement : le mode sombre suit. */
+.rp-app { min-width: 0; }
+.rp-app .rp-count { display: inline-block; min-width: 26px; padding: 1px var(--space-2); border-radius: var(--radius-pill); background: var(--tint); color: var(--accent-text); font-size: var(--text-sm); text-align: center; vertical-align: middle; }
+.rp-status { margin: 0; color: var(--accent-text); font-size: var(--text-sm); outline: none; }
+.rp-status:empty { display: none; }
+.rp-list { display: grid; gap: var(--space-2); }
+.rp-list > .muted { margin: 0; }
+.rp-block > summary { padding: var(--space-1) 0; cursor: pointer; font-weight: var(--weight-semibold); }
+.rp-block > summary .muted { font-weight: 400; }
+.rp-block > .rp-list, .rp-block > .sales-hint { margin-top: var(--space-2); }
+
+.rp-row { display: grid; grid-template-columns: 72px minmax(0, 1fr) 190px; gap: var(--space-3) var(--space-4); align-items: start; padding: var(--space-3); border: 1px solid var(--line); border-left: 4px solid var(--line-strong); border-radius: var(--radius-lg); background: var(--card); }
+.rp-row.is-late { border-left-color: var(--orange); }
+.rp-row img, .rp-ph { display: block; width: 72px; height: 90px; object-fit: cover; border-radius: var(--radius); background: var(--ph); }
+.rp-small { grid-template-columns: 48px minmax(0, 1fr) 190px; align-items: center; }
+.rp-small img, .rp-small .rp-ph { width: 48px; height: 48px; }
+.rp-main { min-width: 0; }
+.rp-main p { margin: var(--space-1) 0 0; }
+.rp-title { color: var(--text); font-weight: var(--weight-semibold); text-decoration: none; overflow-wrap: anywhere; }
+.rp-title:hover { text-decoration: underline; }
+.rp-price { font-size: var(--text-md); font-variant-numeric: tabular-nums; }
+.rp-price b { font-size: var(--text-lg); }
+.rp-price small { color: var(--muted); font-size: var(--text-sm); }
+.rp-reason, .rp-past { color: var(--muted); font-size: var(--text-sm); }
+.rp-advice { font-size: var(--text-sm); }
+.rp-main .rp-note { width: fit-content; margin-top: var(--space-2); padding: var(--space-1) var(--space-2); border-radius: var(--radius); background: var(--surface-2); font-size: var(--text-sm); }
+.rp-main .rp-note.is-warn { background: var(--orange-soft); color: var(--orange); }
+.rp-past { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); margin-top: var(--space-2); font-variant-numeric: tabular-nums; }
+.rp-chart { flex: none; }
+.rp-chart path { fill: none; stroke: var(--teal); stroke-width: 2; stroke-linejoin: round; }
+.rp-chart circle { fill: var(--teal); stroke: var(--card); stroke-width: 2; paint-order: stroke; }
+.rp-floor { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); margin-top: var(--space-2); color: var(--muted); font-size: var(--text-sm); }
+.rp-floor input { width: 104px; min-height: var(--control-h-sm); }
+.rp-app input[aria-invalid="true"] { border-color: var(--red); }
+.rp-main .rp-err, .rp-err { margin: var(--space-1) 0 0; color: var(--red); font-size: var(--text-sm); }
+.rp-acts { display: grid; gap: var(--space-2); }
+.rp-acts .btn { justify-content: center; text-align: center; }
+.rp-later { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-1); }
+.rp-later span { grid-column: 1 / -1; color: var(--muted); font-size: var(--text-xs); }
+.rp-later .btn { min-width: 0; padding: 0 var(--space-1); }
+.rp-more { justify-self: start; }
+.rp-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.rp-settings { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: var(--space-4); margin-top: var(--space-3); padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--card); }
+.rp-field { display: grid; align-content: start; gap: var(--space-1); }
+.rp-field label { font-size: var(--text-sm); font-weight: var(--weight-medium); }
+.rp-field input, .rp-field select { width: 100%; min-width: 0; }
+.rp-field p { margin: 0; }
+.rp-help { color: var(--muted); font-size: var(--text-xs); line-height: 1.4; }
+.rp-settings-acts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+
+@media (max-width: 760px) {
+  .rp-row, .rp-small { grid-template-columns: 56px minmax(0, 1fr); }
+  .rp-row img, .rp-ph { width: 56px; height: 70px; }
+  .rp-acts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; }
+  .rp-acts > .btn { flex: 1 1 120px; }
+  .rp-acts > .btn.primary { flex-basis: 100%; }
+  .rp-later { flex: 1 1 100%; grid-template-columns: auto repeat(3, 1fr); align-items: center; }
+  .rp-later span { grid-column: auto; }
+}
