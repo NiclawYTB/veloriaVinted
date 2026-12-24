@@ -163,8 +163,10 @@ try {
   await panel.click('[data-status="all"]');
 
   await panel.fill('#q', 'noel');
+  await panel.waitForFunction(() => document.querySelectorAll('.card').length < 27); // la grille se redessine à la pause de la saisie
   check('recherche sans accent', await panel.locator('.card').count() === 1 && /Pull Noël/.test(await panel.locator('.card .title').first().textContent()));
   await panel.fill('#q', '');
+  await panel.waitForFunction((n) => document.querySelectorAll('.card').length === n, N);
   await panel.click('[data-status="draft"]');
   check('filtre Brouillons', await panel.locator('.card').count() === 1);
   await panel.click('[data-status="all"]');
@@ -507,7 +509,8 @@ try {
   // ---- Vente en lot : répartition, total de contrôle, versement global
   const bundleSales = () => sw.evaluate(() => chrome.storage.local.get('vp_sales').then((x) => x.vp_sales.filter((s) => s.bundle)));
   const bundleCents = (list, key) => list.reduce((a, s) => a + Math.round(s[key] * 100), 0);
-  await panel.click('.bundle-box > summary');
+  // Les blocs au-dessus finissent de se dessiner : le premier clic peut tomber à côté.
+  for (let i = 0; i < 3 && !(await panel.evaluate(() => document.querySelector('.bundle-box').open)); i++) { await panel.click('.bundle-box > summary'); await panel.waitForTimeout(200); }
   await panel.selectOption('#bundle-pick', '1002');
   await panel.selectOption('#bundle-pick', '1003');
   check('lot : annonces ajoutées avec leur prix, retirées du choix', await panel.locator('.bundle-item').count() === 2 && await panel.locator('[data-bundle-row="0"] [data-bundle-field="listedPrice"]').inputValue() === '12' && await panel.locator('#bundle-pick option[value="1002"]').count() === 0);

@@ -6,7 +6,7 @@
 
   // Mêmes clés que VPDashboard.todo() (vérifié par les tests).
   const TODO = [
-    ['reserved', 'Annonces réservées'], ['toShip', 'Colis à expédier'], ['stale', 'Annonces endormies'],
+    ['reserved', 'Annonces réservées'], ['crossSold', 'Double vente à éviter (Leboncoin)'], ['toShip', 'Colis à expédier'], ['stale', 'Annonces endormies'],
     ['drafts', 'Brouillons à publier'], ['checklist', 'Fiches à compléter'], ['noCost', 'Sans prix d’achat'],
     ['noStock', 'Stock noté à 0'], ['pendingPayments', 'Versements en attente'], ['incompleteSales', 'Ventes au bénéfice inconnu'],
   ];

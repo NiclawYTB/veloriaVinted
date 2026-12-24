@@ -17,7 +17,7 @@ Extension Opera/Chrome **Manifest V3**, sans aucune dépendance ni étape de bui
   - 🚚 **Approvisionnement** : fournisseurs, lots et rentabilité des sources d’achat ;
   - 🏷️ **Prix** : assistant de prix.
   - Menu **Outils** (exports, sauvegarde complète, rappel quotidien), mode sombre.
-- **Prochaine étape** : Leboncoin dans le même panel (lecture des annonces, puis publication croisée Vinted + Leboncoin). Voir « Feuille de route ».
+- **Leboncoin** : préparation et suivi faits sans aucune requête (v1.29.0). **Prochaine étape** : lecture des annonces, seulement avec un HAR. Voir « Feuille de route ».
 
 L'interface et les messages sont **en français**, en tutoiement, en langage simple.
 
@@ -47,6 +47,8 @@ L'interface et les messages sont **en français**, en tutoiement, en langage sim
 | `pricing-lib.js`, `pricing-ui.js` | Assistant de prix (PR #7) : calculs purs, comparaison avec les ventes réelles, simulateur, suggestions et historique local. Aucun accès réseau ni écriture sur Vinted. |
 | `nav-ui.js` | Onglets du panel (Accueil, Annonces, Analyse, Opérations, Ventes, Acheteurs, Dépenses, Approvisionnement, Prix) : `.pane[data-pane]`, `body[data-tab]`. Émet `vp:tab` ; les modules s'y abonnent pour se charger quand leur onglet s'affiche. `vp:go` (depuis l'Accueil) → `vp:filter` géré par `panel.js`. Une nouvelle rubrique = un nouvel onglet, pas un bloc empilé. |
 | `operations-lib.js`, `operations-ui.js` | Centre de contrôle : alertes calculées à partir des données locales, tâches manuelles et historique des actions (`vp_ops_state`). Aucune requête réseau et aucune modification Vinted. |
+| `lbc-lib.js`, `lbc-ui.js` | Onglet Leboncoin : kit (prix, texte, photos), suivi `lbc_ads` et alertes de double vente ; suit une annonce republiée par `vr_drafts`. `lbc-lib.js` se charge avant `panel.js`. |
+| `lbc-deposit.js` | Volet sur la page de dépôt officielle. Interdits, vérifiés par un test : requête réseau, `.click()`, `.submit()`. Aucun sélecteur deviné : il remplit le champ où l’utilisateur a cliqué. |
 | `home-lib.js` | Personnalisation de l’Accueil : clés des lignes « À faire » et des tuiles, liste des éléments masqués (`vp_home`). Nouvelle ligne dans `todo()` = l’ajouter à `TODO` (un test le vérifie) ; nouvelle tuile dans `#stats` = attribut `data-tile` et entrée dans `LISTING_TILES`. |
 | `dashboard-lib.js`, `dashboard-ui.js` | Onglet Accueil : chiffres du mois, ventes en attente de versement et liste « À faire » cliquable. Lecture seule. |
 | `checklist-lib.js`, `checklist-ui.js` | Liste de contrôle de préparation sur les cartes (mode Gestion) ; cases manuelles dans `vp_checklist`. |
@@ -118,7 +120,7 @@ Plusieurs agents (ChatGPT/Codex, Claude…) travaillent sur ce dépôt. Les PR o
 
 En-têtes : `x-csrf-token` (meta `csrf-token` ou `CSRF_TOKEN` du flux Next), `x-anon-id` (cookie `anon_id`), `locale`.
 
-**Leboncoin : aucune requête connue pour l'instant.**
+**Leboncoin : aucune requête connue pour l'instant.** Le module v1.29.0 n’en fait aucune : il ouvre la page de dépôt et le service worker (`lbcRead`) lit la page « Modifier » de Vinted déjà listée ci-dessus.
 
 ## Tester (obligatoire avant de dire « c'est fait »)
 
@@ -126,6 +128,7 @@ En-têtes : `x-csrf-token` (meta `csrf-token` ou `CSRF_TOKEN` du flux Next), `x-
 npm test                 # tests unitaires + service worker simulé (≈ 3 s)
 npm run test:e2e-panel   # panel dans Chromium, faux vinted.fr (≈ 20 s)
 npm run test:e2e-autodelete   # suppression auto de l'ancienne depuis le panel (≈ 15 s)
+npm run test:e2e-lbc     # préparation, volet sur un faux Leboncoin, suivi et double vente (≈ 15 s)
 npm run test:e2e-accept       # « Accepter » un brouillon depuis le panel : publication puis suppression (≈ 20 s)
 npm run test:e2e-studio       # couverture studio IA : Replicate simulé, aperçu, lot (≈ 15 s)
 npm run test:e2e         # republication de bout en bout (≈ 5 min)
@@ -133,8 +136,8 @@ npm run test:e2e         # republication de bout en bout (≈ 5 min)
 
 - Les e2e ont besoin de `playwright-core` et d'un Chromium : variables `PLAYWRIGHT_CORE` et `CHROME_PATH` (valeurs par défaut adaptées au PC du propriétaire). Le DNS des vrais sites est bloqué dans les e2e : **aucun test ne doit toucher le vrai Vinted ou Leboncoin**.
 - Tout nouveau comportement a son test. Une correction de bug a un test qui échoue sans la correction.
-- Pour une page simulée, s'inspirer de `tests/e2e-panel.mjs` (`context.route`). Un onglet créé par `chrome.tabs.create` n'est pas intercepté par Playwright : ouvrir d'abord l'onglet du site avec `context.newPage()`.
-- **Lancer les 6 commandes, pas seulement `npm test`**, et après avoir fusionné `main` dans ta branche : la plupart des bugs trouvés en revue n'apparaissaient qu'en e2e ou après fusion. N'écrire dans la PR que les résultats réellement obtenus (nombre de vérifications).
+- Pour une page simulée, s'inspirer de `tests/e2e-panel.mjs` (`context.route`). Un onglet créé par `chrome.tabs.create` n'est pas intercepté tout de suite par Playwright : ouvrir d'abord l'onglet du site avec `context.newPage()`, ou retarder `chrome.tabs.update` de 700 ms dans le service worker (voir `e2e-lbc.mjs`, `e2e-accept.mjs`).
+- **Lancer les 7 commandes, pas seulement `npm test`**, et après avoir fusionné `main` dans ta branche : la plupart des bugs trouvés en revue n'apparaissaient qu'en e2e ou après fusion. N'écrire dans la PR que les résultats réellement obtenus (nombre de vérifications).
 
 ### Couverture studio IA (Replicate)
 
@@ -142,6 +145,7 @@ Seul appel hors Vinted : `api.replicate.com` (API publique documentée), **seule
 
 ### Pièges déjà rencontrés en revue (19/12/2026)
 
+- **Redessiner la grille à chaque lettre** : 5 s de blocage pour 7 lettres avec 800 annonces. Attendre la pause de saisie (150 ms) et garder `content-visibility` sur les cartes.
 - **Variable lue avant sa déclaration** (`const`/`let`, « Cannot access 'x' before initialization ») : l'onglet Opérations plantait dès qu'il y avait des annonces. Déclarer en haut du module tout état lu par une fonction de rendu.
 - **Ordre des `<script>` dans `panel.html`** : une lib qui lit `root.VPSales` (ou autre) à son chargement doit venir **après** cette lib, sinon elle garde `undefined`. Vérifier l'ordre à chaque nouveau module.
 - **Formulaire bloqué sans message** : un `<select required>` sans valeur empêche l'envoi en silence. Présélectionner une valeur sensée, ou afficher l'erreur.
@@ -154,7 +158,7 @@ Seul appel hors Vinted : `api.replicate.com` (API publique documentée), **seule
 
 - JavaScript simple, aucune dépendance, aucun bundler. Les fichiers `*-lib.js` sont purs (pas de DOM, pas de `chrome.*`) et chargés à la fois par le navigateur et par Node (motif UMD en bas de fichier).
 - Service worker : toute écriture de la file passe par `locked()`. Tout état qui doit survivre va dans `chrome.storage` (le worker s'endort).
-- Préfixes de stockage : `vr_` (republication), `vp_` (panel). Un futur module Leboncoin : `lbc_`. Clés du panel : `vp_cache` (dernière lecture), `vp_ui` (réglages d'affichage), `vp_seen` (premier jour où une annonce est vue), `vp_snaps` (une photo vues/favoris par jour, 45 j), `vp_purchase_costs`, `vp_stock_records`, `vp_stock_moves`, `vp_sales`, `vp_customer_crm`, `vp_pricing_settings`, `vp_pricing_history`, `vp_sales_goals`, `vp_expenses`, `vp_checklist`, `vp_listing_categories`, `vp_reminder_settings`, `vp_listing_tags`, `vp_ai_suggestions`, `vp_procurement`, `vp_ops_state`, `vp_replicate_key` (clé Replicate de l’utilisateur : JAMAIS dans la sauvegarde, un log, un test ou le dépôt), `vr_studio_{id}` (couverture studio IA acceptée, effacée une fois le brouillon créé), `vr_refusals` / `vr_refusals_seen` (refus 403 des dernières actions, bandeau du panel ; `VR.noteRefusal`, `VR.refusalSummary`, message commun `VR.REFUSED_403`), `vp_modules` (cases « Mon activité » de l’Accueil : modules affichés, voir `VPDashboard.modules` ; jamais dans `vp_ui`, que l’onglet Annonces réécrit), `vp_home` (lignes et tuiles masquées de l’Accueil), `vp_restore_point`. Toute nouvelle clé s'ajoute ici **et** dans `SECTIONS` de `backup-lib.js`.
+- Préfixes de stockage : `vr_` (republication), `vp_` (panel). `lbc_` (Leboncoin : `lbc_ads`, `lbc_settings`, et `lbc_kit` en session). Clés du panel : `vp_cache` (dernière lecture), `vp_ui` (réglages d'affichage), `vp_seen` (premier jour où une annonce est vue), `vp_snaps` (une photo vues/favoris par jour, 45 j), `vp_purchase_costs`, `vp_stock_records`, `vp_stock_moves`, `vp_sales`, `vp_customer_crm`, `vp_pricing_settings`, `vp_pricing_history`, `vp_sales_goals`, `vp_expenses`, `vp_checklist`, `vp_listing_categories`, `vp_reminder_settings`, `vp_listing_tags`, `vp_ai_suggestions`, `vp_procurement`, `vp_ops_state`, `vp_replicate_key` (clé Replicate de l’utilisateur : JAMAIS dans la sauvegarde, un log, un test ou le dépôt), `vr_studio_{id}` (couverture studio IA acceptée, effacée une fois le brouillon créé), `vr_refusals` / `vr_refusals_seen` (refus 403 des dernières actions, bandeau du panel ; `VR.noteRefusal`, `VR.refusalSummary`, message commun `VR.REFUSED_403`), `vp_modules` (cases « Mon activité » de l’Accueil : modules affichés, voir `VPDashboard.modules` ; jamais dans `vp_ui`, que l’onglet Annonces réécrit), `vp_home` (lignes et tuiles masquées de l’Accueil), `vp_restore_point`. Toute nouvelle clé s'ajoute ici **et** dans `SECTIONS` de `backup-lib.js`.
 - CSS du panel : couleurs uniquement par variables (`--card`, `--text`, `--line`, `--tint`…) pour que le mode sombre (`body.dark`) marche ; `[hidden]` est forcé en `display:none`.
 - MV3 : pas de script en ligne ni de `onclick=""` dans les pages de l'extension (CSP).
 - Toujours échapper le texte venu du site avant de l'insérer en HTML (`esc()`).
@@ -170,7 +174,7 @@ Seul appel hors Vinted : `api.replicate.com` (API publique documentée), **seule
 
 ## Feuille de route
 
-1. **Leboncoin : lecture** — afficher ses annonces Leboncoin dans l'onglet « Leboncoin » du panel. Prérequis : un HAR de « Mes annonces » sur leboncoin.fr. Même architecture que `panelFetch` (onglet leboncoin.fr, monde MAIN, liste fermée de requêtes, hôte ajouté au manifest).
+1. **Leboncoin : lecture** — (la préparation et le suivi manuels sont faits, v1.29.0) afficher ses annonces Leboncoin dans l'onglet « Leboncoin » du panel. Prérequis : un HAR de « Mes annonces » sur leboncoin.fr. Même architecture que `panelFetch` (onglet leboncoin.fr, monde MAIN, liste fermée de requêtes, hôte ajouté au manifest).
 2. **Leboncoin : publication** — créer une annonce Leboncoin à partir d'une annonce Vinted. Prérequis : un HAR complet d'un dépôt d'annonce (photos comprises). Il faudra une table de correspondance catégories / états / livraison Vinted → Leboncoin, au moins pour les catégories habituelles (jeux vidéo, vêtements). La localisation et les règles de Leboncoin (nombre d'annonces gratuites, modération) sont à respecter.
 3. **Publication croisée** — depuis le panel : sélectionner des annonces et les mettre sur les deux sites, avec les garde-fous de la règle 5 et les brouillons de la règle 6.
 4. **Publication Vinted directe** — seulement après un HAR de la publication d'un brouillon.

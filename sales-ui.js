@@ -9,7 +9,18 @@ const emptyFilters=()=>({q:'',status:'',lifecycle:'',category:'',from:'',to:''})
 const FILTER_INPUTS={q:'sale-search',status:'sale-status-filter',lifecycle:'sale-lifecycle-filter',category:'sale-category-filter',from:'sale-from',to:'sale-to'};
 let filters=emptyFilters();
 async function persist(){await chrome.storage.local.set({[KEY]:sales})}
-async function load(){const d=await chrome.storage.local.get([KEY,'vp_cache',COSTS,STOCK,GOALS,CATEGORIES]);filters=emptyFilters();categories=d[CATEGORIES]&&typeof d[CATEGORIES]==='object'?d[CATEGORIES]:{};sales=S.normalizeCollection(d[KEY]);items=d.vp_cache&&Array.isArray(d.vp_cache.items)?d.vp_cache.items:[];costs=d[COSTS]||{};stock=d[STOCK]||{};try{goals=S.normalizeGoals(d[GOALS]||{})}catch(_){goals={salesCount:null,revenue:null,profit:null}}await persist();render()}
+async function load(){const d=await chrome.storage.local.get([KEY,'vp_cache',COSTS,STOCK,GOALS,CATEGORIES]);filters=emptyFilters();categories=d[CATEGORIES]&&typeof d[CATEGORIES]==='object'?d[CATEGORIES]:{};sales=S.normalizeCollection(d[KEY]);items=d.vp_cache&&Array.isArray(d.vp_cache.items)?d.vp_cache.items:[];costs=d[COSTS]||{};stock=d[STOCK]||{};try{goals=S.normalizeGoals(d[GOALS]||{})}catch(_){goals={salesCount:null,revenue:null,profit:null}}await persist();render();applyPrefill()}
+// Vente notée depuis un autre onglet (Leboncoin) : formulaire prérempli, à vérifier puis enregistrer.
+let prefill=null;
+document.addEventListener('vp:sale-prefill',e=>{prefill=e.detail||null;if(prefill&&document.body.dataset.tab==='sales')applyPrefill()});
+function applyPrefill(){
+ const p=prefill,f=$('#sale-form');if(!p||!f)return;prefill=null;
+ $('#sale-item').value=items.some(x=>String(x.id)===p.itemId)?p.itemId:'';fillItem();
+ if(!$('#sale-item').value){f.elements.title.value=p.title||'';f.elements.itemId.value=p.itemId||'';f.elements.sku.value=stock[p.itemId]?.sku||'';f.elements.purchaseCost.value=costs[p.itemId]==null?'':String(costs[p.itemId]).replace('.',',')}
+ if(p.saleAmount!=null)f.elements.saleAmount.value=String(p.saleAmount).replace('.',',');
+ f.elements.notes.value=p.notes||'';
+ $('#sale-message').textContent='Vérifie le montant et les frais, puis enregistre.';f.scrollIntoView({block:'center'});f.elements.saleAmount.focus({preventScroll:true});
+}
 function takeDraft(){
  const form=$('#sale-form');if(!form)return null;
  const active=document.activeElement,inForm=form.contains(active),id=Object.values(FILTER_INPUTS).includes(active?.id)?active.id:null;

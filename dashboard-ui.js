@@ -2,10 +2,11 @@
 (() => {
   const D = self.VPDashboard;
   const H = self.VPHome;
+  const L = self.VPLbc;
   const P = self.VPLib;
   const root = document.getElementById('dash');
   if (!root) return;
-  const KEYS = ['vp_cache', 'vp_snaps', 'vp_sales', 'vp_sales_goals', 'vp_expenses', 'vp_purchase_costs', 'vp_stock_records', 'vp_checklist', 'vp_seen', 'vp_ui', 'vr_history', 'vp_home', 'vp_modules', 'vp_procurement', 'vp_customer_crm', 'vp_ops_state'];
+  const KEYS = ['vp_cache', 'vp_snaps', 'vp_sales', 'vp_sales_goals', 'vp_expenses', 'vp_purchase_costs', 'vp_stock_records', 'vp_checklist', 'vp_seen', 'vp_ui', 'vr_history', 'vr_drafts', 'lbc_ads', 'vp_home', 'vp_modules', 'vp_procurement', 'vp_customer_crm', 'vp_ops_state'];
   const money = (n) => (n == null ? '—' : new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(n));
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const thisMonth = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
@@ -41,7 +42,8 @@
     const staleIds = items.filter((it) => { const s = P.staleInfo(it, { relistAt: relistAt[it.id], seenAt: seen[it.id], now, days }); return s && s.stale; }).map((it) => it.id);
     hidden = H.hidden(d.vp_home);
     applyTiles();
-    const allTodo = D.todo({ items, staleIds, costs: d.vp_purchase_costs || {}, stock: d.vp_stock_records || {}, manual: (self.VPChecklist.normalizeManual(d.vp_checklist).value), sales: d.vp_sales || [] });
+    const allTodo = D.todo({ items, staleIds, costs: d.vp_purchase_costs || {}, stock: d.vp_stock_records || {}, manual: (self.VPChecklist.normalizeManual(d.vp_checklist).value), sales: d.vp_sales || [],
+      crossSold: L.summary(L.overview({ ads: d.lbc_ads, items, drafts: d.vr_drafts, partial: !!(d.vp_cache && d.vp_cache.partial) })).urgent });
     const { visible: todo, masked } = H.splitTodo(allTodo, d.vp_home);
 
     const ui = d.vp_ui || {};

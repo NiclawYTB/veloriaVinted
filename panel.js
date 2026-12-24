@@ -26,7 +26,7 @@
 
   let data = null; // { uid, login, origin, items, at }
   let ui = { q: '', status: 'all', sort: 'vinted', view: 'grid', theme: null, manage: false, staleDays: 14 };
-  let seen = {}, snaps = [], relistAt = {}, queue = null, listingTags = {};
+  let seen = {}, snaps = [], relistAt = {}, queue = null, listingTags = {}, lbcAds = {}, lbcOnline = new Set(); // lbc_ads : annonces suivies sur Leboncoin (lbc-ui.js)
   let acceptingAll = false, stopAll = false; // « Tout accepter » en cours / arrêt demandé
   let drafts = []; // vr_drafts : brouillons créés par la republication
   let tagFilter = 'all';
@@ -169,6 +169,8 @@
       return `<button class="chip${ui.status === k ? ' on' : ''}${k === 'stale' ? ' stale' : ''}" data-status="${k}">${l} · ${n}</button>`;
     }).join('');
 
+    // Suit aussi une annonce republiée (nouveau numéro).
+    lbcOnline = new Set(self.VPLbc.overview({ ads: lbcAds, items, drafts }).filter((r) => r.status === 'online' && r.item).map((r) => String(r.item.id)));
     const list = Tags.filter(P.filterSort(items, ui), listingTags, tagFilter);
     $('#tag-filter').value = tagFilter;
     $('#count').textContent = data ? `${list.length} annonce${list.length > 1 ? 's' : ''} affichée${list.length > 1 ? 's' : ''}` : '';
@@ -207,6 +209,7 @@
     const edit = `${data.origin}/items/${it.id}/edit`;
     const can = it.canEdit && it.status === 'online';
     const ageTxt = it.age == null ? '' : `${it.ageFrom === 'relist' ? 'republiée' : 'vue'} il y a ${it.age} j`;
+    const onLbc = lbcOnline.has(String(it.id));
     const tagId = listingTags[String(it.id)] || '';
     const tagOptions = '<option value="">Aucune</option>' + Tags.DEFINITIONS.map((tag) => `<option value="${tag.id}"${tag.id === tagId ? ' selected' : ''}>${esc(tag.label)}</option>`).join('');
     return `<article class="card${selected.has(it.id) ? ' picked' : ''}${it.stale ? ' is-stale' : ''}" data-item-id="${esc(it.id)}">
@@ -225,6 +228,7 @@
           ${it.canEdit && it.status !== 'sold' ? `<a href="${esc(edit)}" target="_blank" rel="noopener" title="Ouvrir la page Modifier sur Vinted">Modifier ↗</a>` : ''}
           ${it.thumb ? `<button type="button" data-studio-one="${esc(it.id)}" title="Couverture studio IA : voir et télécharger, sans republier (payant, ta clé Replicate)">✨ Studio</button>` : ''}
           ${can ? `<button type="button" data-relist-one="${esc(it.id)}" title="Republier cette annonce (brouillon à valider ensuite)">↻ Republier</button>` : ''}
+          ${can ? `<button type="button" data-lbc-card="${esc(it.id)}" title="${onLbc ? 'Déjà suivie en ligne sur Leboncoin' : 'Préparer cette annonce pour Leboncoin'}">${onLbc ? '✓' : '→'} Leboncoin</button>` : ''}
         </div>
       </div></article>`;
   }
@@ -558,7 +562,9 @@
   // Fusion avec l’existant : vp_ui porte aussi les blocs de l’Accueil (dashboardWidgets), qu’on effaçait.
   const saveUi = async () => { const prev = (await chrome.storage.local.get(UI_KEY))[UI_KEY]; await chrome.storage.local.set({ [UI_KEY]: { ...(prev && typeof prev === 'object' ? prev : {}), status: ui.status, sort: ui.sort, view: ui.view, theme: ui.theme, manage: ui.manage, staleDays: ui.staleDays } }); };
   $('#refresh').onclick = load;
-  $('#q').oninput = (e) => { ui.q = e.target.value; render(); };
+  // Redessiner toute la grille à chaque lettre bloquait la saisie avec beaucoup d'annonces : une seule fois, à la pause.
+  let typing = null;
+  $('#q').oninput = (e) => { ui.q = e.target.value; clearTimeout(typing); typing = setTimeout(render, 150); };
   $('#sort').onchange = (e) => { ui.sort = e.target.value; saveUi(); render(); };
   $('#chips').onclick = (e) => { const b = e.target.closest('[data-status]'); if (b) { ui.status = b.dataset.status; saveUi(); render(); } };
   $('#tag-filter').onchange = (e) => { tagFilter = e.target.value; render(); };
@@ -681,6 +687,7 @@
       if (drafts.some((d) => d.published && !was.has(d.draftId)) && !loading) setTimeout(load, 1500); // la nouvelle en ligne, l’ancienne retirée
     }
     if (ch[TAGS_KEY]) { listingTags = Tags.normalize(ch[TAGS_KEY].newValue); render(); }
+    if (ch.lbc_ads) { lbcAds = ch.lbc_ads.newValue || {}; render(); }
     if (ch[HISTORY_KEY]) { relistAt = P.lastRelist(ch[HISTORY_KEY].newValue || []); render(); }
   });
   setInterval(renderQueue, 30000);
@@ -698,7 +705,7 @@
 
   // Au démarrage : affiche la dernière lecture tout de suite, relit si elle date de plus de 30 min.
   (async () => {
-    const st = await chrome.storage.local.get([CACHE_KEY, UI_KEY, SEEN_KEY, SNAPS_KEY, QUEUE_KEY, HISTORY_KEY, REMINDER_KEY, TAGS_KEY, 'vr_drafts']);
+    const st = await chrome.storage.local.get([CACHE_KEY, UI_KEY, SEEN_KEY, SNAPS_KEY, QUEUE_KEY, HISTORY_KEY, REMINDER_KEY, TAGS_KEY, 'vr_drafts', 'lbc_ads']);
     data = st[CACHE_KEY] || null;
     drafts = st.vr_drafts || [];
     renderRefusal();
@@ -707,6 +714,7 @@
     seen = st[SEEN_KEY] || {};
     snaps = st[SNAPS_KEY] || [];
     listingTags = Tags.normalize(st[TAGS_KEY]);
+    lbcAds = st.lbc_ads || {};
     queue = st[QUEUE_KEY] || null;
     relistAt = P.lastRelist(st[HISTORY_KEY] || []);
     $('#sort').value = ui.sort;

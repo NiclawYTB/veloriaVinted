@@ -6,7 +6,7 @@
 //   de cet onglet reçoit la tâche. Une page ouverte à la main ne déclenche jamais rien.
 // - Lit le flux Next.js de la page dans le monde MAIN (canal de l'extension, non falsifiable
 //   par la page), télécharge les photos (images*.vinted.net), notifie, affiche un badge.
-importScripts('lib.js', 'panel-lib.js', 'reminders-lib.js');
+importScripts('lib.js', 'panel-lib.js', 'reminders-lib.js', 'lbc-lib.js');
 const VR = self.VRLib;
 const P = self.VPLib;
 const Reminders = self.VPReminders;
@@ -627,6 +627,83 @@ HANDLERS.publishDone = (msg, sender) => locked(async () => {
   if (msg.deleted) patch.deleted = true;
   if (msg.deleteError) patch.deleteError = String(msg.deleteError).slice(0, 200);
   await endPublish(job, patch);
+  return { ok: true };
+});
+
+// ------------------------------------------------------------------ Leboncoin
+// Aucune requête vers Leboncoin : on lit TON annonce Vinted, on ouvre la page de dépôt, et lbc-deposit.js
+// y affiche les textes et photos à insérer. Le kit vit dans storage.session (oublié à la fermeture du navigateur).
+const LBC_KIT_KEY = 'lbc_kit';
+const LBC_KIT_MS = 3 * 60 * 60 * 1000;
+const fromLbc = (sender) => { try { return !!sender.tab && new URL(sender.url).origin === 'https://www.leboncoin.fr'; } catch (_) { return false; } };
+async function lbcKit() {
+  const k = (await chrome.storage.session.get(LBC_KIT_KEY))[LBC_KIT_KEY];
+  return k && Date.now() - k.at < LBC_KIT_MS ? k.kit : null;
+}
+
+// Description et photos : seulement sur la page « Modifier » de l'annonce, ouverte une fois dans un onglet inactif puis fermée.
+HANDLERS.lbcRead = async (msg, sender) => {
+  if (!fromPanelPage(sender)) return { ok: false, error: 'réservé au panel' };
+  const itemId = String(msg.itemId || ''), origin = vintedOrigin(String(msg.origin || ''));
+  if (!/^\d+$/.test(itemId) || !origin) return { ok: false, error: 'annonce ou site Vinted inconnu : actualise le panel.' };
+  const t = await chrome.tabs.create({ url: 'about:blank', active: false });
+  const base = `${origin}/items/${itemId}/edit`;
+  try {
+    await chrome.tabs.update(t.id, { url: base });
+    let ready = 0;
+    for (const end = Date.now() + 30000; Date.now() < end;) {
+      await new Promise((r) => setTimeout(r, 400));
+      const tab = await chrome.tabs.get(t.id).catch(() => null);
+      if (!tab) return { ok: false, error: 'L’onglet Vinted a été fermé.' };
+      if (tab.status !== 'complete' || !/^https:/.test(tab.url || '')) continue;
+      if (!tab.url.startsWith(base)) return { ok: false, error: 'Vinted n’a pas ouvert la page « Modifier » (session expirée ?).' };
+      const [res] = await chrome.scripting.executeScript({
+        target: { tabId: t.id }, world: 'MAIN',
+        func: () => ({ status: (performance.getEntriesByType('navigation')[0] || {}).responseStatus || 0,
+          text: Array.isArray(self.__next_f) ? self.__next_f.filter((x) => x && x[0] === 1 && typeof x[1] === 'string').map((x) => x[1]).join('') : '' }),
+      });
+      const r = (res && res.result) || {};
+      if (r.status === 403) { await HANDLERS.noteRefusal({ what: 'Lecture d’une annonce', status: 403 }); return { ok: false, error: PANEL_ERRORS[403] }; }
+      if (r.status >= 400) return { ok: false, error: PANEL_ERRORS[r.status] || `Réponse inattendue de Vinted (${r.status}).` };
+      const page = VR.readEditPage(r.text);
+      if (page && String(page.model.id) === itemId) {
+        return { ok: true, description: String(page.model.description || ''), photos: page.photos.map((p) => ({ id: p.id, url: p.url })) };
+      }
+      if (++ready >= 8) return { ok: false, error: 'Description introuvable sur la page Vinted (format changé ?).' };
+    }
+    return { ok: false, error: 'Vinted met trop de temps à répondre.' };
+  } catch (e) {
+    return { ok: false, error: `Lecture impossible : ${(e && e.message) || e}` };
+  } finally { await chrome.tabs.remove(t.id).catch(() => {}); }
+};
+
+// Ton clic « Ouvrir Leboncoin » : l'onglet passe devant, c'est voulu.
+HANDLERS.lbcOpen = async (msg, sender) => {
+  if (!fromPanelPage(sender)) return { ok: false, error: 'réservé au panel' };
+  const kit = self.VPLbc.cleanKit(msg.kit);
+  if (!kit) return { ok: false, error: 'Annonce incomplète : il faut au moins un titre.' };
+  await chrome.storage.session.set({ [LBC_KIT_KEY]: { kit, at: Date.now() } });
+  await chrome.tabs.create({ url: self.VPLbc.DEPOSIT_URL });
+  return { ok: true };
+};
+HANDLERS.lbcKit = async (msg, sender) => ({ kit: fromLbc(sender) ? await lbcKit() : null });
+HANDLERS.lbcPhoto = async (msg, sender) => {
+  const kit = fromLbc(sender) ? await lbcKit() : null;
+  const url = kit && kit.photos[Number(msg.index)];
+  if (!url) return { ok: false, error: 'photo inconnue' };
+  try {
+    const r = await fetch(url);
+    if (!r.ok) return { ok: false, error: 'HTTP ' + r.status };
+    return { ok: true, dataUrl: await blobToDataUrl(await toListingJpeg(await r.blob())) };
+  } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
+};
+HANDLERS.lbcClear = async (msg, sender) => { if (fromLbc(sender)) await chrome.storage.session.remove(LBC_KIT_KEY); return { ok: true }; };
+HANDLERS.lbcDeposited = (msg, sender) => locked(async () => {
+  const kit = fromLbc(sender) ? await lbcKit() : null;
+  if (!kit || kit.itemId !== String(msg.itemId)) return { ok: false, error: 'Annonce préparée oubliée : marque-la « En ligne » dans Veloria.' };
+  const ads = (await chrome.storage.local.get('lbc_ads')).lbc_ads;
+  await chrome.storage.local.set({ lbc_ads: self.VPLbc.patchAd(ads, kit.itemId, { title: kit.title, price: kit.price, status: 'online' }, Date.now()) });
+  await chrome.storage.session.remove(LBC_KIT_KEY);
   return { ok: true };
 });
 

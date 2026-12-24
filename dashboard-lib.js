@@ -36,7 +36,7 @@
   }
 
   // Liste « À faire » : chaque ligne dit combien, quoi, et où aller pour le traiter.
-  function todo({ items = [], staleIds = [], costs = {}, stock = {}, manual = {}, sales = [] }) {
+  function todo({ items = [], staleIds = [], costs = {}, stock = {}, manual = {}, sales = [], crossSold = 0 }) {
     const list = Array.isArray(items) ? items : [];
     const online = list.filter((it) => it.status === 'online');
     const has = (o, id) => Object.prototype.hasOwnProperty.call(o || {}, id) && o[id] != null;
@@ -45,6 +45,8 @@
     for (const s of Sales.normalizeCollection(sales)) { if (!Sales.calculate(s).complete) incompleteSales++; if ((s.financialStatus === 'concluded' || s.financialStatus === 'pending') && !(s.lifecycle && s.lifecycle.status === 'annulation')) pendingPayments++; }
     const rows = [
       { key: 'reserved', count: list.filter((it) => it.status === 'reserved').length, label: ['annonce réservée : pense à préparer l’envoi', 'annonces réservées : pense à préparer les envois'], go: { tab: 'listings', status: 'reserved' } },
+      // Vendue sur un site, encore en vente sur l'autre (compté par lbc-lib.js).
+      { key: 'crossSold', count: crossSold, label: ['annonce vendue encore en ligne sur l’autre site : à retirer', 'annonces vendues encore en ligne sur l’autre site : à retirer'], go: { tab: 'lbc' } },
       { key: 'toShip', count: Shipping.toShipCount(sales), label: ['colis à expédier', 'colis à expédier'], go: { tab: 'sales' } },
       { key: 'stale', count: staleIds.length, label: ['annonce endormie à relancer', 'annonces endormies à relancer'], go: { tab: 'listings', status: 'stale' } },
       { key: 'drafts', count: list.filter((it) => it.status === 'draft').length, label: ['brouillon à publier sur Vinted', 'brouillons à publier sur Vinted'], go: { tab: 'listings', status: 'draft' } },

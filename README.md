@@ -39,7 +39,7 @@ Réglages du formulaire (mémorisés) :
 
 ![Formulaire](docs/3-formulaire.png)
 
-## Le panel en détail (v1.28.0)
+## Le panel en détail (v1.29.0)
 
 **✨ Couverture studio IA** (fenêtre Republier, case à cocher) : la photo de couverture est refaite par l’IA avec **ta clé Replicate** : fond blanc, gris clair, bois clair, ou pour les vêtements **mannequin invisible, buste, mannequin complet, cintre, à plat sur tapis**. Qualité Standard (Kontext Pro) ou Max (Kontext Max, détails plus fins), option **Netteté +** (recraft-crisp-upscale) et consigne perso ; tes réglages sont retenus. Dans l’aperçu : **↻ Refaire** (nouvelle génération si le résultat ne va pas) et **⬇ Télécharger** (pour réutiliser l’image ailleurs) ; un compteur 📊 affiche les générations du mois. Sur chaque carte, **✨ Studio** refait la couverture avec tes derniers réglages, juste pour la voir et la télécharger, sans republier. Pour les **objets** (consoles, jeux, manettes, téléphones…) : fond noir premium, bureau ou plantes. L’extension devine au titre s’il s’agit d’un vêtement, de chaussures ou d’un objet et protège ce qui compte (écran, ports, boutons et rayures d’une console ; semelle et lacets d’une basket) ; un mannequin demandé pour un objet devient un fond blanc. Les consignes suivent les conseils officiels de FLUX Kontext : l’article est nommé par le titre de l’annonce, et tout ce qui ne doit pas changer (couleurs, logos, étiquettes, défauts) est listé. Tu vois chaque photo **avant/après** et tu gardes seulement celles où l’article est identique ; la couverture gardée passe en tête du brouillon et **toutes les vraies photos restent derrière**. La clé reste sur ce PC (jamais dans la sauvegarde). Vinted demande des photos fidèles : vérifie bien chaque image.
 
@@ -90,6 +90,16 @@ Refonte visuelle (v1.1.0) : interface type tableau de bord, système de design u
 
 Idées et pistes étudiées : [docs/IDEES.md](docs/IDEES.md).
 
+### Leboncoin (v1.29.0)
+
+Veloria **prépare**, tu **déposes**. Aucune requête n’est faite vers Leboncoin et rien n’est lu sur ton compte Leboncoin.
+
+1. **Préparer** — onglet « 🟠 Leboncoin » ou bouton « → Leboncoin » d’une carte. La description et les photos sont lues sur la page « Modifier » de ton annonce Vinted (un onglet en arrière-plan, un seul essai, refermé aussitôt). Prix calculé avec ta marge et ton arrondi, hashtags retirés, texte de fin ajouté. Tout est modifiable ; une alerte apparaît si le texte cite Vinted.
+2. **Déposer** — « Ouvrir Leboncoin » ouvre la page de dépôt officielle avec un petit volet : clique dans un champ, puis « Insérer » (ou « Copier »). « Ajouter les photos » les donne au formulaire en JPEG. Le volet ne clique sur aucun bouton du site.
+3. **Suivre** — « J’ai déposé l’annonce » la note en ligne. Tu peux coller son lien. Veloria signale : vendue sur un site mais encore en ligne sur l’autre (**double vente**, aussi dans « À faire »), réservée, introuvable, ou prix Vinted changé. Le suivi continue après une republication sur Vinted. « Vendue ici » préremplit la vente, à vérifier avant d’enregistrer.
+
+Limites : Veloria ne sait pas si une annonce est vraiment en ligne sur Leboncoin, il se fie à ce que tu notes. La catégorie, l’état et la livraison se choisissent sur Leboncoin.
+
 ## Garde-fous
 
 - **Rien n'est publié automatiquement.**
@@ -119,6 +129,8 @@ Idées et pistes étudiées : [docs/IDEES.md](docs/IDEES.md).
 | `sales-lib.js` / `sales-ui.js` / `sales-lifecycle-ui.js` | Ventes (`vp_sales`, `vp_sales_goals`) : rentabilité, versements et rapprochement, après-vente (annulation, retour, remboursement, remise en stock), temps avant vente, objectifs, export CSV. |
 | `analytics-lib.js` / `analytics-ui.js` | Onglet Analyse : classements, évolution sur 7 / 14 / 30 jours et signaux d'après `vp_snaps` ; catégories privées (`vp_listing_categories`). |
 | `listing-tags-lib.js` | Étiquettes privées des annonces (`vp_listing_tags`), fonctions pures testées. |
+| `lbc-lib.js` / `lbc-ui.js` | Onglet Leboncoin : prix, texte, photos, suivi et alertes (`lbc_ads`, `lbc_settings`). Calculs purs testés. |
+| `lbc-deposit.js` | Volet affiché sur `leboncoin.fr/deposer-une-annonce` : insère sur ton clic, sans aucune requête ni envoi. |
 | `home-lib.js` | Éléments masqués de l’Accueil (`vp_home`) : lignes « À faire » et chiffres, fonctions pures testées. |
 | `dashboard-lib.js` / `dashboard-ui.js` | Onglet Accueil : chiffres du mois, liste « À faire », courbes vues / favoris, blocs personnalisables (fonctions pures testées). |
 | `nav-ui.js` | Onglets : une rubrique visible à la fois, événements `vp:tab` (rubrique affichée) et `vp:go` (aller à un onglet avec un filtre). |
@@ -185,6 +197,7 @@ Chaque test du service worker a été vérifié en réintroduisant le bug qu'il 
 ```bash
 npm run test:e2e-panel
 npm run test:e2e-autodelete
+npm run test:e2e-lbc
 npm run test:e2e-accept
 ```
 Vérifications du panel dans Chromium : seules les requêtes relevées, en-têtes du site, pagination, stats, recherche, filtres, tri, cache, arrêt net sur 429, endormies, vues gagnées, marques, mode Gestion, assistant de prix (coût / SKU / prix affiché, comparaison avec une vente enregistrée, négociation, historique), menu Outils, mode sombre, sélection et lot lancé depuis le panel puis arrêté.
